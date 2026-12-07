@@ -35,7 +35,7 @@ export const TT = {
   asChosen: p => `After ${p} · chosen by you`,
   asDone: p => `Adhkār after ${p} done`,
   asEach: " EACH",
-  asQulsRule: (p, n) => (n === 3 ? `After ${p}: each surah 3 times.` : `After ${p}: each surah once (3 times after Fajr and Maghrib).`),
+  asQulsRule: (p, n) => (n === 3 ? `After ${p}: each sūrat 3 times.` : `After ${p}: each sūrat once (3 times after Fajr and Maghrib).`),
   asTasbihHead: "33 · 33 · 33 · 1",
   asTo100: "To make the count 100, once",
   asUndo: "Undo one",
@@ -70,7 +70,7 @@ export const TT = {
   qPartial: "The card gives part of this āyah. The whole āyah is shown.",
   qLoading: "Loading the Qurʾān text…",
   qMissing: "The Qurʾān text could not be loaded. Check that the app files are complete.",
-  nameWhole: "whole surah",
+  nameWhole: "whole sūrat",
   ref: "Ref",
   partCount: n => `${n}×`,
 
@@ -168,8 +168,8 @@ export const TT = {
   pageOf: (n, m) => `Page ${n} of ${m}`,
   pagesOf: (a, b, m) => `Pages ${a}–${b} of ${m}`, // two-page spread (tablet, landscape)
   paraN: n => `Juzʾ\u00a0${n}`, juzN: n => `Juzʾ\u00a0${n}`, // "Juzʾ" for every mushaf (scholar, 18 Nov 2026), never "Para"; no break before the number
-  tabSurah: "Surah", tabPara: "Juzʾ", tabJuz: "Juzʾ", tabPage: "Page",
-  searchSurah: "Search a surah",
+  tabSurah: "Sūrat", tabPara: "Juzʾ", tabJuz: "Juzʾ", tabPage: "Page",
+  searchSurah: "Search a sūrat",
   goPage: "Go to page",
   noBookmarks: "No bookmarks yet. Tap the bookmark in the top bar.",
   bookmarked: "Bookmark added", unbookmarked: "Bookmark removed",

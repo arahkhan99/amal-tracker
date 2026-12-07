@@ -14,6 +14,7 @@ import { tick as hTick } from "../../haptics.js";
 import { timesFor } from "../../times.js";
 import { isNative } from "../../platform.js";
 import { dkey } from "../../util.js";
+import { SURAH_READS } from "../../reading.js";
 
 /* ---------- tablets: a bigger page, and two pages side by side in landscape (docs/build/tablet.md) ---------- */
 const mq = q => (typeof matchMedia === "function" ? matchMedia(q) : null);
@@ -197,7 +198,9 @@ export function quranAfter() {
   if (el) { fitAll(els); quranFontReady(id).then(() => { if (el.isConnected) fitAll(els); }); }
   const st = q();
   if (el) {
-    st.pages[id] = n;
+    // A sūrat opened for its time (Yā-Sīn, al-Mulk, al-Kahf…) never moves "Continue reading": that place is the daily
+    // recitation's (7 Dec 2026). Turning to somewhere else with Go to, a bookmark or the slider counts as reading again.
+    if (!SURAH_READS[T.readItem] || T.free) st.pages[id] = n;
     // read today (the Qurʾān goal): a page counts after 20 s on screen, or on turning on after 10 s; a spread counts both
     trackStart();
     TR.show(ns.map(p => id + ":" + p));
@@ -411,7 +414,7 @@ A.tlQPage = d => {
 A.tlQSlide = (v, live) => {
   const id = quranMushaf(), total = C.index[id]?.pages || 610, ps = shown(id, +v);
   if (live) { const b = document.querySelector("#v-tools .tl-qmeta b"); if (b) b.textContent = ps.length > 1 ? TT.pagesOf(ps[0], ps[1], total) : TT.pageOf(ps[0], total); return; }
-  TR?.turn(false); T.page = Math.min(total, Math.max(1, +v || 1)); redraw(); // the page picked, even the left page of a spread
+  TR?.turn(false); T.free = true; T.page = Math.min(total, Math.max(1, +v || 1)); redraw(); // the page picked, even the left page of a spread
 };
 A.tlQMushaf = () => open("picker");
 /** Night on or off (older callers); the Look sheet is the way in from the reader. */
@@ -440,7 +443,7 @@ A.tlBookmarks = () => {
   openSheet(`<h3>${TT.bookmarks}</h3>${list.length ? `<div class="tl-bms">${list.map((b, i) => `<div class="tl-bm"><button type="button" onclick="A.tlJump(${b.n})"><b>${TT.pageOf(b.n, C.index[b.m]?.pages || 610)}</b></button><button type="button" class="x" aria-label="${COMMON.clear}" onclick="A.tlBmDel(${i})">✕</button></div>`).join("")}</div>` : `<p>${TT.noBookmarks}</p>`}<div class="cta"><button class="btn primary" onclick="A.closeSheet()">${COMMON.done}</button></div>`);
 };
 A.tlBmDel = i => { const s = q(); const own = s.bookmarks.filter(b => b.m === quranMushaf()); const b = own[i]; s.bookmarks = s.bookmarks.filter(x => x !== b); persist(); A.tlBookmarks(); redraw(); };
-A.tlJump = n => { closeSheet(); TR?.turn(false); T.page = n; redraw(); $("#screen").scrollTop = 0; };
+A.tlJump = n => { closeSheet(); TR?.turn(false); T.free = true; T.page = n; redraw(); $("#screen").scrollTop = 0; };
 
 let goTab = "surah";
 A.tlGoTo = (tab = goTab) => {
@@ -463,6 +466,8 @@ A.tlGoPara = async n => { const p = await pageForJuz(quranMushaf(), n); A.tlJump
 A.tlGoPage = () => { const ix = C.index[quranMushaf()]; const v = Math.min(ix?.pages || 610, Math.max(1, parseInt($("#goP").value) || 1)); A.tlJump(v); };
 
 /** From Read: the reader at your last page ("Continuing from page 212" once it is open). */
+/** Read's Continue / Qurʾān recitation: say "Continuing from page N" once the reader is open. */
+export function noteContinue() { cameFromHub = true; }
 export function openQuran() { cameFromHub = true; open("quran", { page: quranPage(), bars: false }); }
 
 A.tlCredits = async () => {

@@ -42,11 +42,20 @@ const ITEM = {
   kahf: { tool: "quran" },
   yasinAm: { tool: "quran" },
   yasinPm: { tool: "quran" },
+  waqiah: { tool: "quran" },
+  dukhan: { tool: "quran" },
   durud: { tool: "durud", deed: "salawat" },
 };
+/**
+ * The sūrats read at a set time for their reward, and the sūrat each opens (7 Dec 2026). Opening one of them never
+ * moves "Continue reading": that place belongs to the daily recitation (views/tools/quran.js).
+ */
+export const SURAH_READS = { yasinAm: 36, yasinPm: 36, mulk: 67, waqiah: 56, kahf: 18, dukhan: 44 };
+/** The ones that show in For today only during their time (al-Kahf and ad-Dukhān have their own days). */
+const TIMED = new Set(["yasinAm", "yasinPm", "mulk", "waqiah"]);
 /** The order on For today before done items move to the end. */
-export const READ_ORDER = ["morning", "evening", "hizb", "quran", "listen", "yasinAm", "yasinPm", "manzil", "mulk", "kahf", "durud"];
-/** Sūrah Yā-Sīn, morning and evening (user, 19 Nov 2026): two readings, each its own good deed. */
+export const READ_ORDER = ["morning", "evening", "hizb", "quran", "listen", "yasinAm", "yasinPm", "manzil", "mulk", "waqiah", "dukhan", "kahf", "durud"];
+/** Sūrat Yā-Sīn, morning and evening (user, 19 Nov 2026): two readings, each its own good deed. */
 export const YASIN = ["yasinAm", "yasinPm"];
 
 /** Whether good deed `id` is ticked in Read (true) or in the Good deeds sheet on Today (false). */
@@ -71,6 +80,11 @@ export function sheetCount(S, key) {
 export function isJumuah(now, settings) {
   return now.getDay() === 5 || (now.getDay() === 4 && now >= timesFor(now, settings).Maghrib);
 }
+/** Thursday night (the night before Jumuʿah, for Sūrat ad-Dukhān): Thursday from Maghrib until Friday's Fajr. */
+export function isThursdayNight(now, settings) {
+  const t = timesFor(now, settings);
+  return (now.getDay() === 4 && now >= t.Maghrib) || (now.getDay() === 5 && now < t.Fajr);
+}
 /** The day key Jumuʿah readings are kept under: Friday (Thursday night already belongs to it). */
 export function jumuahKey(now, settings) {
   return now.getDay() === 4 && now >= timesFor(now, settings).Maghrib ? dkey(addDays(now, 1)) : dkey(now);
@@ -94,7 +108,7 @@ function nativeDone(S, id, now) {
     case "hizb": return hizbWeek(S, now).read?.[manzilFor(now)] || 0;
     case "manzil": return tools(S).manzil?.[key]?.[slotOf(now, set)] || 0;
     case "durud": return tools(S).durud?.[jumuahKey(now, set)]?.done || readDay(S, key).durud || 0;
-    case "kahf": return readDay(S, jumuahKey(now, set)).kahf || 0;
+    case "kahf": case "dukhan": return readDay(S, jumuahKey(now, set))[id] || 0;
     default: return readDay(S, key)[id] || 0;
   }
 }
@@ -128,7 +142,7 @@ function setNative(S, id, on, now) {
       if (!on) store.clearToolStamp(S, `durud/${jumuahKey(now, set)}/done`);
       put(ensure(ensure(t, "read"), key), "durud", `read/${key}/durud`); prune(t.read, 40); return;
     }
-    case "kahf": { const jk = jumuahKey(now, set); put(ensure(ensure(t, "read"), jk), "kahf", `read/${jk}/kahf`); prune(t.read, 40); return; }
+    case "kahf": case "dukhan": { const jk = jumuahKey(now, set); put(ensure(ensure(t, "read"), jk), id, `read/${jk}/${id}`); prune(t.read, 40); return; }
     default: put(ensure(ensure(t, "read"), key), id, `read/${key}/${id}`); prune(t.read, 40);
   }
 }
@@ -171,19 +185,25 @@ export function setReadDone(S, id, on, now = new Date()) {
  */
 export function markRead(S, id, now = new Date()) {
   const set = S.settings;
-  if (id === "kahf") return store.setRead(S, jumuahKey(now, set), "kahf", !!readDay(S, jumuahKey(now, set)).kahf);
+  if (id === "kahf" || id === "dukhan") return store.setRead(S, jumuahKey(now, set), id, !!readDay(S, jumuahKey(now, set))[id]);
   if (id === "manzil") { const m = tools(S).manzil?.[dkey(now)]; return store.setRead(S, dkey(now), "manzil", !!(m?.morning || m?.evening)); }
-  if (id === "hizb" || id === "mulk" || YASIN.includes(id)) return store.setRead(S, dkey(now), id, nativeDone(S, id, now) > 0);
+  if (id === "hizb" || id === "mulk" || id === "waqiah" || YASIN.includes(id)) return store.setRead(S, dkey(now), id, nativeDone(S, id, now) > 0);
   return false;
 }
 
 /* ---------- For today ---------- */
 const P = p => PRAYER_NAME[p] || p;
-/** The morning readings' window (adhkār, Yā-Sīn): from Fajr until ʿAsr. The evening's: from ʿAsr until Fajr. */
+/** The morning adhkār's window: from Fajr until ʿAsr. The evening's (adhkār, Yā-Sīn): from ʿAsr until Fajr. */
 const isMorning = (now, t) => now >= t.Fajr && now < t.Asr;
 const isEvening = (now, t) => now >= t.Asr || now < t.Fajr;
 const morningSub = (now, t) => (now < t.Fajr ? READ.fromP(P("Fajr")) : isMorning(now, t) ? READ.nowUntil(P("Asr")) : READ.earlierToday);
 const eveningSub = (now, t) => (now >= t.Asr && now < t.Maghrib ? READ.nowUntil(P("Maghrib")) : isEvening(now, t) ? READ.tonight : READ.fromAt(P("Asr"), fmt12(t.Asr)));
+/** Sūrat Yā-Sīn in the morning (7 Dec 2026): from Fajr until Zuhr. */
+const isYasinMorning = (now, t) => now >= t.Fajr && now < t.Dhuhr;
+const yasinAmSub = (now, t) => (now < t.Fajr ? READ.fromP(P("Fajr")) : isYasinMorning(now, t) ? READ.nowUntil(P("Dhuhr")) : READ.earlierToday);
+/** The night sūrats (al-Mulk, al-Wāqiʿah): from Maghrib until Fajr. */
+const isNight = (now, t) => now >= t.Maghrib || now < t.Fajr;
+const nightSub = (now, t) => (isNight(now, t) ? READ.tonight : READ.fromAt(P("Maghrib"), fmt12(t.Maghrib)));
 
 /**
  * The For today list for `now`: [{ id, tool, title, sub, now, done, at }], undone first (the one due now on top),
@@ -212,9 +232,10 @@ export function readItems(S, now = new Date(), extra = {}) {
   }
   // The Qurʾān's own passages are left off an excused day's list (still open in the Qurʾān chapter).
   // Yā-Sīn keeps the adhkār's windows: morning from Fajr until ʿAsr, evening from ʿAsr through the night.
-  if (vis("quran") && !excused) { add("yasinAm", morningSub(now, t), isMorning(now, t)); add("yasinPm", eveningSub(now, t), isEvening(now, t)); }
+  if (vis("quran") && !excused) { add("yasinAm", yasinAmSub(now, t), isYasinMorning(now, t)); add("yasinPm", eveningSub(now, t), isEvening(now, t)); }
   if (vis("manzil") && !excused) add("manzil", slotOf(now, set) === "morning" ? READ.manzilMorning : READ.manzilEvening);
-  if (vis("quran") && !excused) add("mulk", READ.beforeSleep);
+  if (vis("quran") && !excused) { add("mulk", isNight(now, t) ? READ.beforeSleep : nightSub(now, t), isNight(now, t)); add("waqiah", nightSub(now, t), isNight(now, t)); }
+  if (vis("quran") && !excused && (isThursdayNight(now, set) || isReadDone(S, "dukhan", now))) add("dukhan", READ.thursdayNight, isThursdayNight(now, set));
   if (vis("quran") && !excused && isJumuah(now, set)) add("kahf", now.getDay() === 4 ? READ.jumuahNight : READ.kahfSub(P("Maghrib")));
   // Durūd / Salawāt (the merged item): daily when chosen as a daily deed, else on Jumuʿah (and always in the sheet)
   if (vis("durud") && (all || store.dailyIds(S).includes("durud") || isJumuah(now, set))) add("durud", isJumuah(now, set) ? READ.durudFriday : READ.durudDaily);
@@ -229,14 +250,15 @@ export function readItems(S, now = new Date(), extra = {}) {
 /**
  * When item `id` is due, against today's windows (the same ones as its sub line): "now" (its window is open, or it
  * has no window: Qurʾān, Hizb, the Manzil's half of the day, durūd, al-Kahf on Jumuʿah), "later" (its window opens
- * later: evening adhkār and Yā-Sīn before ʿAsr, morning before Fajr, al-Mulk before ʿIshāʾ) or "past" (the morning's
+ * later: evening adhkār and Yā-Sīn before ʿAsr, morning before Fajr, al-Mulk and al-Wāqiʿah before Maghrib) or "past" (the morning's
  * window has closed).
  */
 export function readWhen(id, now, settings) {
   const t = timesFor(now, settings);
-  if (id === "morning" || id === "yasinAm") return now < t.Fajr ? "later" : isMorning(now, t) ? "now" : "past";
+  if (id === "morning") return now < t.Fajr ? "later" : isMorning(now, t) ? "now" : "past";
+  if (id === "yasinAm") return now < t.Fajr ? "later" : isYasinMorning(now, t) ? "now" : "past";
   if (id === "evening" || id === "yasinPm") return isEvening(now, t) ? "now" : "later";
-  if (id === "mulk") return now >= t.Isha || now < t.Fajr ? "now" : "later";
+  if (id === "mulk" || id === "waqiah") return isNight(now, t) ? "now" : "later";
   return "now";
 }
 
@@ -258,6 +280,8 @@ export function todayGroups(S, now = new Date(), extra = {}) {
   for (const it of items) {
     if (it.done) { g.done.push(it); continue; }
     const w = readWhen(it.id, now, S.settings);
+    // Yā-Sīn, al-Mulk and al-Wāqiʿah come up only in their time (7 Dec 2026); the Qurʾān chapter always has them
+    if (TIMED.has(it.id) && w !== "now") { g.of--; continue; }
     (w === "now" ? g.now : w === "later" ? g.later : past).push(it);
   }
   g.later.push(...past);

@@ -516,7 +516,7 @@ export function setRemember(S, key, p, on, now = new Date(), { allowed } = {}) {
  * the readers prune their history (points.readsByDay). Not a user log of the day: day.first isn't stamped.
  */
 export function setRead(S, key, id, on) {
-  if (!["hizb", "mulk", "kahf", "manzil", "yasinAm", "yasinPm"].includes(id)) return false;
+  if (!["hizb", "mulk", "kahf", "manzil", "yasinAm", "yasinPm", "waqiah", "dukhan"].includes(id)) return false;
   if (on) {
     const day = ensureDay(S, key);
     if (day.reads?.[id]) return true;

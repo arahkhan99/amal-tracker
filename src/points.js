@@ -46,8 +46,8 @@ export const weightsFor = version => WEIGHTS[version] || WEIGHTS[CURRENT];
  * Readings that count as one good deed each when done that day (scholar, 18 Nov 2026), without being on the
  * editable deeds list. QURAN_READS are left out on an excused day.
  */
-export const READ_IDS = ["hizb", "mulk", "kahf", "manzil", "yasinAm", "yasinPm"];
-const QURAN_READS = new Set(["mulk", "kahf", "manzil", "yasinAm", "yasinPm"]);
+export const READ_IDS = ["hizb", "mulk", "kahf", "manzil", "yasinAm", "yasinPm", "waqiah", "dukhan"];
+const QURAN_READS = new Set(["mulk", "kahf", "manzil", "yasinAm", "yasinPm", "waqiah", "dukhan"]);
 const isKey = k => /^\d{4}-\d{2}-\d{2}$/.test(k);
 
 /**
@@ -63,7 +63,7 @@ export function readsByDay(S) {
   const add = (k, id) => { if (!isKey(k)) return; const l = (out[k] ||= []); if (!l.includes(id)) l.push(id); };
   for (const [k, d] of Object.entries(S.days || {})) for (const id of READ_IDS) if (d?.reads?.[id]) add(k, id);
   const t = S.tools || {};
-  for (const [k, r] of Object.entries(t.read || {})) for (const id of ["mulk", "kahf", "yasinAm", "yasinPm"]) if (r?.[id]) add(k, id);
+  for (const [k, r] of Object.entries(t.read || {})) for (const id of ["mulk", "kahf", "yasinAm", "yasinPm", "waqiah", "dukhan"]) if (r?.[id]) add(k, id);
   for (const [k, m] of Object.entries(t.manzil || {})) if (m?.morning || m?.evening) add(k, "manzil");
   // Durūd / Salawāt (merged 19 Nov 2026): a durūd tick or a finished forty durūd counts on its day, as the
   // salawāt deed (countedReads drops it when day.amal.salawat is ticked too, so it is one good deed a day)

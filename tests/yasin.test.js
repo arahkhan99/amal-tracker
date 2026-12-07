@@ -25,11 +25,11 @@ describe("Yā-Sīn on For today", () => {
     expect(READ.item.yasinPm).toMatch(/Yā-Sīn/);
     expect(READ.item.yasinAm).not.toBe(READ.item.yasinPm);
   });
-  it("morning is due now from Fajr until ʿAsr, like the morning adhkār", () => {
+  it("morning is due now from Fajr until Zuhr (7 Dec 2026)", () => {
     const S = fresh(), now = at(S, "Fajr");
-    const am = readItems(S, now).find(i => i.id === "yasinAm"), mo = readItems(S, now).find(i => i.id === "morning");
-    expect(am.sub).toBe(READ.nowUntil("ʿAsr"));
-    expect(am.sub).toBe(mo.sub);
+    const am = readItems(S, now).find(i => i.id === "yasinAm");
+    expect(am.sub).toBe(READ.nowUntil("Zuhr"));
+    expect(readItems(S, at(S, "Dhuhr")).find(i => i.id === "yasinAm").sub).toBe(READ.earlierToday);
     expect(readItems(S, at(S, "Maghrib")).find(i => i.id === "yasinAm").sub).toBe(READ.earlierToday);
   });
   it("evening is due from ʿAsr, like the evening adhkār", () => {

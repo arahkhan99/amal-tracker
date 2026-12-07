@@ -246,7 +246,7 @@ export const ADHKAR = [
         "ar": null,
         "transliteration": null,
         "translation": null,
-        "name": "Surah al-Ikhlas"
+        "name": "Sūrat al-Ikhlas"
       },
       {
         "kind": "quran",
@@ -258,7 +258,7 @@ export const ADHKAR = [
         "ar": null,
         "transliteration": null,
         "translation": null,
-        "name": "Surah al-Falaq"
+        "name": "Sūrat al-Falaq"
       },
       {
         "kind": "quran",
@@ -270,7 +270,7 @@ export const ADHKAR = [
         "ar": null,
         "transliteration": null,
         "translation": null,
-        "name": "Surah an-Nas"
+        "name": "Sūrat an-Nas"
       }
     ],
     "virtueUr": "ہر کام کے لئے کافی ہونا",

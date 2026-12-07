@@ -290,7 +290,7 @@ export function deedGroups(S, key, now = new Date(), extra = {}) {
 
 /** Everything "Choose daily deeds" offers: { reading: [ids], deeds: [amal], nafl: [keys] } (whatever the day shows). */
 export function dailyChoices(S) {
-  const reading = ["morning", "evening", "hizb", "quran", "yasinAm", "yasinPm", "manzil", "mulk", "kahf", "durud"].filter(id => {
+  const reading = ["morning", "evening", "hizb", "quran", "yasinAm", "yasinPm", "manzil", "mulk", "waqiah", "dukhan", "kahf", "durud"].filter(id => {
     const tool = { morning: "adhkar", evening: "adhkar", hizb: "hizb", manzil: "manzil", durud: "durud" }[id] || "quran";
     return toolVisible(S, tool) || (id === "durud" && S.amalList.some(a => a.id === "salawat")) || (READ_DEEDS[id] && S.amalList.some(a => a.id === id));
   });

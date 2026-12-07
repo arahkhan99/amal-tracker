@@ -28,16 +28,16 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(
 
 describe("Read → For today", () => {
   beforeEach(() => { S.tools = {}; delete S.days["2026-11-20"]; });
-  it("lists Yā-Sīn morning and evening (chosen as daily readings), each with Read and a tick", () => {
+  it("lists Yā-Sīn in its time (chosen as daily readings), with Read and a tick: at ʿAsr the evening's, not the morning's", () => {
     S.settings.dailyDeeds = [...store.dailyIds({ ...S, settings: { ...S.settings, dailyDeeds: undefined } }), "yasinAm", "yasinPm"];
-    _grp.later = true; // the morning's half is past at ʿAsr: under "Later today", opened
+    _grp.later = true;
     const h = R.today(clock.now);
     _grp.later = false; delete S.settings.dailyDeeds;
-    for (const id of ["yasinAm", "yasinPm"]) {
-      expect(h).toContain(esc(READ.item[id]));
-      expect(h).toContain(`onclick="A.readOpen('${id}')"`);
-      expect(h).toContain(`onclick="A.readTick('${id}')"`);
-    }
+    // the morning's Yā-Sīn is from Fajr until Zuhr (7 Dec 2026): out of For today at ʿAsr (the Qurʾān chapter still has it)
+    expect(h).not.toContain(`onclick="A.readTick('yasinAm')"`);
+    expect(h).toContain(esc(READ.item.yasinPm));
+    expect(h).toContain(`onclick="A.readOpen('yasinPm')"`);
+    expect(h).toContain(`onclick="A.readTick('yasinPm')"`);
   });
   it("ends with the voluntary note", () => {
     const h = R.today(clock.now);

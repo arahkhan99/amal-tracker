@@ -246,7 +246,7 @@ function deedList(from, end) {
   const order = [...S.amalList.map(a => a.id), "listen", "dua"];
   return [...ids.values()].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
-const READ_TOOL = { hizb: "hizb", mulk: "quran", kahf: "quran", manzil: "manzil", yasinAm: "quran", yasinPm: "quran" };
+const READ_TOOL = { hizb: "hizb", mulk: "quran", kahf: "quran", manzil: "manzil", yasinAm: "quran", yasinPm: "quran", waqiah: "quran", dukhan: "quran" };
 /** The week's salawāt and sadaqah (no daily target, counted apart): days with each, and salawāt counted in all. */
 function noTargetTally(ser) {
   let sal = 0, sad = 0, salN = 0;

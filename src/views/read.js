@@ -15,7 +15,7 @@ import { S, A, NOW, todayKey, esc, I, T, open, redraw, openSheet, toast, COMMON 
 import { UI, commit, avatarBtn, render, onRender } from "../app.js";
 import * as store from "../store.js";
 import { makeChapters, setHTML } from "./chapters.js";
-import { readItems, todayGroups, setReadDone, isReadDone, isJumuah, slotOf, jumuahKey } from "../reading.js";
+import { readItems, todayGroups, setReadDone, isReadDone, isJumuah, isThursdayNight, slotOf, jumuahKey, SURAH_READS } from "../reading.js";
 import { toolVisible, isOn, visibleTools } from "../features.js";
 import { READ, GUIDE, PRAYER_NAME, NAV, QGOAL, WEEK_UI } from "../strings.js";
 import { timesFor } from "../times.js";
@@ -24,7 +24,7 @@ import { thisWeek, contentReady, whenContent, loadContent, setSahabiStart, month
 import { getMushaf, pageForSurah } from "../tools/quran-data.js";
 import { ADHKAR } from "../tools/data/adhkar.js";
 import { TT } from "./tools/strings-tools.js";
-import { loadQuranMeta, surahName, quranMushaf, quranPage, quranHasStarted, mushafName, pagesToday } from "./tools/quran.js";
+import { loadQuranMeta, surahName, quranMushaf, quranPage, quranHasStarted, mushafName, pagesToday, noteContinue } from "./tools/quran.js";
 import { DURUD } from "../tools/data/durud.js";
 import { loadHizb, manzilToday } from "./tools/hizb.js";
 import { goalLine, goalBar, goalCard } from "./quran-goal.js";
@@ -38,9 +38,9 @@ const ICON = {
   durud: ic('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
   afterSalah: I.beads, info: I.info, leaf: ic('<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l7-7"/>'),
 };
-ICON.kahf = ICON.yasinAm = ICON.yasinPm = ICON.mulk;
+ICON.kahf = ICON.yasinAm = ICON.yasinPm = ICON.waqiah = ICON.dukhan = ICON.mulk;
 /** Sūrah numbers of the Qurʾān readings that open the mushaf at their first page. */
-const SURAH = { mulk: 67, kahf: 18, yasinAm: 36, yasinPm: 36 };
+const SURAH = SURAH_READS; // the sūrats read at a set time (reading.js); they never move "Continue reading"
 const dot = '<i class="zt-dot" aria-hidden="true"></i>';
 const P = p => PRAYER_NAME[p] || p;
 
@@ -217,6 +217,8 @@ function quranCh(now) {
   if (q) {
     rows.push(linkRow("kahf", READ.kahfRow, READ.kahfRowSub, "A.readOpen('kahf')", { done: !excused && isJumuah(now, S.settings) && isReadDone(S, "kahf", now) }));
     rows.push(linkRow("mulk", READ.mulkRow, READ.mulkRowSub, "A.readOpen('mulk')", { done: !excused && isReadDone(S, "mulk", now) }));
+    rows.push(linkRow("waqiah", READ.waqiahRow, READ.waqiahRowSub, "A.readOpen('waqiah')", { done: !excused && isReadDone(S, "waqiah", now) }));
+    rows.push(linkRow("dukhan", READ.dukhanRow, READ.dukhanRowSub, "A.readOpen('dukhan')", { done: !excused && isThursdayNight(now, S.settings) && isReadDone(S, "dukhan", now) }));
     const ya = !excused && isReadDone(S, "yasinAm", now), yp = !excused && isReadDone(S, "yasinPm", now);
     rows.push(linkRow("yasinAm", READ.yasinRow, ya || yp ? READ.yasinDone(ya, yp) : READ.yasinRowSub, "A.readOpen('yasin')", { done: ya && yp }));
   }
@@ -273,14 +275,14 @@ A.readChapter = id => { UI.readCh = id; if (UI.view !== "tools") A.go("tools"); 
 /* ---------- actions ---------- */
 /** Open the reader for a For today item (or the Qurʾān chapter's rows). Back returns to Read. */
 A.readOpen = id => {
-  T.set = null; T.resumed = false; T.asPrayer = null; T.asKey = null; T.readItem = null; T.entry = null;
+  T.set = null; T.resumed = false; T.asPrayer = null; T.asKey = null; T.readItem = null; T.entry = null; T.free = false;
   // "yasin" (the Qurʾān chapter's row): the reading of this half of the day
   if (id === "yasin") id = slotOf(NOW(), S.settings) === "morning" ? "yasinAm" : "yasinPm";
-  const tool = { morning: "adhkar", evening: "adhkar", hizb: "hizb", quran: "quran", quranCont: "quran", mulk: "quran", kahf: "quran", yasinAm: "quran", yasinPm: "quran", durud: "durud", manzil: "manzil" }[id];
+  const tool = { morning: "adhkar", evening: "adhkar", hizb: "hizb", quran: "quran", quranCont: "quran", mulk: "quran", kahf: "quran", yasinAm: "quran", yasinPm: "quran", waqiah: "quran", dukhan: "quran", durud: "durud", manzil: "manzil" }[id];
   if (!tool || !toolVisible(S, tool)) return;
   if (id === "morning" || id === "evening") { T.set = id; open("adhkar"); return; }
   if (id === "hizb") { loadHizb(); T.entry = "hizbRead"; open("hizbRead", { manzil: manzilToday() }); return; }
-  if (id === "quran" || id === "quranCont") { T.readItem = "quran"; open("quran", { page: quranPage(), bars: false }); return; }
+  if (id === "quran" || id === "quranCont") { T.readItem = "quran"; noteContinue(); open("quran", { page: quranPage(), bars: false }); return; }
   if (SURAH[id]) {
     pageForSurah(quranMushaf(), SURAH[id]).then(p => { T.readItem = id; open("quran", { page: p, bars: false }); }).catch(() => toast(TT.pageFail));
     return;
