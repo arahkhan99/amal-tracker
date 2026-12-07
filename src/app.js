@@ -178,22 +178,25 @@ export function avatarBtn(extra = "") {
  * Show a short message. Pass { undo: fn } to add an Undo button (shown longer, 5 s);
  * tapping it runs fn once and hides the toast.
  */
-export function toast(m, { undo, sub } = {}) {
+/** A short message at the bottom. undo: an Undo button; action: { label, run } for another one-tap choice
+ *  (the reader's "Switch the page to Night?"); sub: a second, smaller line. */
+export function toast(m, { undo, sub, action } = {}) {
   const t = $("#toast");
   t.textContent = m;
   // a second, smaller line (Today's first tap: "Tap the tick again for congregation")
   if (sub) { const w = document.createElement("span"); w.className = "toast-t"; w.append(m); const s = document.createElement("small"); s.textContent = sub; w.append(s); t.textContent = ""; t.append(w); }
-  if (undo) {
+  const btn = undo ? { label: "Undo", run: undo } : action;
+  if (btn) {
     const b = document.createElement("button");
-    b.className = "toast-undo"; b.type = "button"; b.textContent = "Undo";
-    b.onclick = () => { t.classList.remove("on"); clearTimeout(t._h); undo(); };
+    b.className = "toast-undo"; b.type = "button"; b.textContent = btn.label;
+    b.onclick = () => { t.classList.remove("on"); clearTimeout(t._h); btn.run(); };
     t.append(" ", b);
   }
-  t.classList.toggle("has-undo", !!undo);
+  t.classList.toggle("has-undo", !!btn);
   // in a reader with the done bar (views/tools/donebar.js), above the bar
   t.classList.toggle("lift", !!document.querySelector("#v-tools.on .rd-bar"));
   t.classList.add("on");
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), undo ? 5000 : 1800);
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), btn ? 5000 : 1800);
 }
 
 /* Sheets act as modal dialogs: focus moves into them, the page behind is inert, and focus

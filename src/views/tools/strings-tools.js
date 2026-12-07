@@ -159,6 +159,11 @@ export const TT = {
   openQuran: "Open",
   continueReading: "Continue reading",
   goTo: "Go to", bookmarks: "Bookmarks", night: "Night", translationBtn: "Translation",
+  // the reader's page look (7 Dec 2026): Light is the default whatever the app theme; Paper and Night are choices
+  look: "Look", lookTitle: "Page look", lookLight: "Light", lookPaper: "Paper", lookNight: "Night",
+  lookLightSub: "Ivory page, dark text", lookPaperSub: "Warm paper, easy for long reading", lookNightSub: "Dark page, soft text, for a dark room",
+  nightAsk: "It's late. Switch the page to Night?", nightAskBtn: "Night",
+  continuing: n => `Continuing from page ${n}`,
   mushafBtn: "Mushaf",
   pageOf: (n, m) => `Page ${n} of ${m}`,
   pagesOf: (a, b, m) => `Pages ${a}–${b} of ${m}`, // two-page spread (tablet, landscape)

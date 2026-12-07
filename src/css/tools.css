@@ -345,8 +345,6 @@
 .tl-sizes button{flex:1;padding:10px 0;border-radius:var(--r-s);background:var(--inset);font-weight:800;text-align:center;color:var(--ink2)}
 .tl-sizes button.on{background:var(--btn-bg);color:var(--btn-fg)}
 .tl-vu{font-family:var(--serif);font-size:var(--t-title3);line-height:1.9;margin-top:8px}
-:root[data-theme=dark] .tl-qr{--qbg:#1A1710;--qink:#E9DEC2;--qline:#5B7A60}
-:root[data-theme=dark] .tl-qr .ql.qh{background:rgba(201,162,39,.12)}
 .tl-info svg,.tl-info circle,.tl-info path{fill:none;stroke:currentColor}
 .tl-bis{white-space:nowrap;overflow:hidden;font-size:var(--t-title2)}
 .tl-pick-b{font-size:var(--t-foot)}.tl-pick-b button{white-space:nowrap}
@@ -642,3 +640,46 @@
 .rd-wi .rd-cv{color:var(--faint);display:grid}
 .rd-wi .rd-cv svg{width:18px;height:18px}
 .rd-ndot{width:8px;height:8px;border-radius:50%;background:var(--gold-dot);flex:none}
+
+/* ---------- Qurʾān reader, 7 Dec 2026 (views/tools/quran.js) ----------
+   1. Look: Light (the default, whatever the app theme) · Paper · Night. The look also sets the reader's own ink and
+      bar colours, so a light page in a Dark app gets light bars.
+   2. Ruled lines (the user's pick, option A): the page framed on all four sides, a thin rule under every line.
+   3. Full screen (.fs; off while the translation shows): the page runs top to bottom (quran.js fillHeight), and the
+      bars float over it, frosted, sliding in on a tap. "Recitation done" shows only with the bars. */
+.tl-qr.look-light,.tl-qr.look-paper{--ink:#17231E;--ink2:#56625B;--ink3:#5F6A63;--mute:#56625B;--line:#EAE1CC;--ivory:#F8F4EA;--paper:#FFFDF8;--bg:#F8F4EA;--card:#FFFDF8;--acc:#0F3D2E;--acc2:#1B5A43;--gold:#A9821A;--gold-fg:#1B5A43;--btn-bg:#0F3D2E;--btn-fg:#E5C55C;--soft:#E3EBE0;--on-soft:#0F3D2E;--tl-chip:#EFE8D6;--inset:#EFE8D6;color-scheme:light}
+.tl-qr.look-light{--qbg:#FFFDF8;--qink:#17231E;--qline:#1B5A43}
+.tl-qr.look-paper{--qbg:#F2E8CF;--qink:#2A2216;--qline:#9A7B3A}
+.tl-qr.look-paper .ql.qh{background:rgba(154,123,58,.14)}
+.tl-qr.look-night{--qbg:#1A1710;--qink:#E9DEC2;--qline:#5B7A60;--ink:#E9DEC2;--ink2:#B8AE92;--ink3:#A89F86;--mute:#B8AE92;--line:#3A3424;--ivory:#1A1710;--paper:#1A1710;--bg:#1A1710;--card:#24201A;--acc:#D6B868;--acc2:#8FB39C;--gold:#D6B868;--gold-fg:#E0BE62;--btn-bg:#D6B868;--btn-fg:#1A1710;--soft:#2B2A1E;--on-soft:#D6B868;--tl-chip:#2B2A1E;--inset:#2B2A1E;color-scheme:dark}
+.tl-qr.look-night .ql.qh{background:rgba(201,162,39,.12)}
+/* the Look sheet's swatches */
+.tl-lk{width:30px;height:30px;border-radius:9px;flex:none;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.12)}
+.tl-lk.light{background:#FFFDF8}.tl-lk.paper{background:#F2E8CF}.tl-lk.night{background:#1A1710}
+button.opt > .tl-lk{margin-inline-end:4px}
+/* ruled lines */
+.tl-qpage{border:2px solid var(--qline);padding:0 10px}
+.tl-qpage .ql:not(.qh){border-bottom:1px solid color-mix(in srgb,var(--qline) 38%,transparent)}
+.tl-qpage .ql:last-child{border-bottom:0}
+/* full screen */
+#v-tools[data-screen=quran] .tl-qr.fs{position:absolute;inset:0;z-index:12;min-height:0;overflow:hidden}
+.tl-qr.fs .tl-qpagewrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 6px) 8px calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 6px)!important}
+.tl-qr.fs .tl-qpage{margin:0 auto;will-change:transform}
+.tl-qr.fs .tl-qtop,.tl-qr.fs .tl-qbot,.tl-qr.fs .rd-bar{position:absolute!important;left:0;right:0;z-index:5;
+  background:color-mix(in srgb,var(--qbg) 82%,transparent);-webkit-backdrop-filter:saturate(1.5) blur(22px);backdrop-filter:saturate(1.5) blur(22px);
+  transition:transform .32s cubic-bezier(.32,.72,0,1),opacity .2s}
+.tl-qr.fs .tl-qtop{top:0;padding-top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 8px);padding-bottom:8px;border-bottom:.5px solid color-mix(in srgb,var(--qink) 14%,transparent)}
+.tl-qr.fs .tl-qbot{bottom:0;padding:10px 16px calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 10px);border-top:.5px solid color-mix(in srgb,var(--qink) 14%,transparent)}
+.tl-qr.fs.has-done .tl-qbot{bottom:var(--rdh,76px);padding-bottom:8px}
+.tl-qr.fs .rd-bar{bottom:0;border-top:0;margin:0;padding:8px 16px calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 10px);display:flex!important}
+.tl-qr.fs .rd-bar small{display:none}
+.tl-qr.fs:not(.bars) .rd-bar{transform:translateY(100%);opacity:0;pointer-events:none}
+.tl-qr.fs .tl-qmeta{margin-top:2px;font-size:var(--t-foot)}
+.tl-qr.fs .tl-qmeta b{font-weight:600}
+.tl-qr.fs .tl-qact{margin-top:4px;gap:0}
+.tl-qr.fs .tl-qact button{gap:2px;font-size:var(--t-cap);font-weight:500;min-height:48px;justify-content:center}
+.tl-qr.fs .tl-qact i{width:40px;height:28px;background:transparent}
+.tl-qr.fs .tl-qact button.on i{background:transparent;color:var(--qline)}
+.toast{z-index:25}
+@media (prefers-reduced-motion:reduce){.tl-qr.fs .tl-qtop,.tl-qr.fs .tl-qbot,.tl-qr.fs .rd-bar{transition:none}}
+.tl-qr.fs .tl-qpage .ql:not(.qh){padding-top:var(--qpt,0px);padding-bottom:var(--qpb,0px)}

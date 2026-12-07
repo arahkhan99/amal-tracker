@@ -10,6 +10,10 @@ import { TT } from "./strings-tools.js";
 import { doneBar } from "./donebar.js";
 import { listMushafs, getMushaf, getSurahs, getPage, getPageTranslation, getQuranCredits, loadMushafFont, pageForJuz, pageForSurah, juzForPage, manzilForPage, DEFAULT_MUSHAF } from "../../tools/quran-data.js";
 import { readerPages, stepSpread, spreadFirst, TABLET_QUERY, SPREAD_QUERY } from "../../tools/quran-spread.js";
+import { tick as hTick } from "../../haptics.js";
+import { timesFor } from "../../times.js";
+import { isNative } from "../../platform.js";
+import { dkey } from "../../util.js";
 
 /* ---------- tablets: a bigger page, and two pages side by side in landscape (docs/build/tablet.md) ---------- */
 const mq = q => (typeof matchMedia === "function" ? matchMedia(q) : null);
@@ -26,10 +30,14 @@ const NAME = { indopak15: TOOLS_UI.mushaf.indopak15, indopak13: TOOLS_UI.mushaf.
 const SUB = { indopak15: "South Asian · hafizi 15-line", indopak13: "South Asian · 13-line", madani15: "Madani mushaf" };
 export const mushafName = id => NAME[id] || id;
 
-/* ---------- saved state: S.tools.quran = { mushaf, pages:{id:n}, bookmarks:[{m,n}], night, trans, read:{day:[n]} } ----------
+/* ---------- saved state: S.tools.quran = { mushaf, pages:{id:n}, bookmarks:[{m,n}], look, night, trans, read:{day:[n]} } ----------
    read: the pages read each day before the Qurʾān goal (older saves, still counted); pages and minutes are now kept
-   in the day log (day.quran, src/quran-goal.js), counted by the tracker below. */
-const q = () => part("quran", { mushaf: DEFAULT_MUSHAF, pages: {}, bookmarks: [], night: false, trans: false, read: {} });
+   in the day log (day.quran, src/quran-goal.js), counted by the tracker below.
+   look: the page look, "light" | "paper" | "night" (7 Dec 2026). Light is the default even when the app is Dark;
+   an older save's night: true reads as "night". */
+const q = () => part("quran", { mushaf: DEFAULT_MUSHAF, pages: {}, bookmarks: [], look: "", night: false, trans: false, read: {} });
+const LOOKS = ["light", "paper", "night"];
+export const lookOf = st => (LOOKS.includes(st?.look) ? st.look : st?.night ? "night" : "light");
 export const quranMushaf = () => S.tools?.quran?.mushaf || DEFAULT_MUSHAF;
 export const quranPage = (id = quranMushaf()) => S.tools?.quran?.pages?.[id] || 1;
 /** The page numbers on screen in the reader now: [n], or [right, left] in a tablet's landscape spread (feedback reports one of them). */
@@ -150,11 +158,15 @@ export function quranView() {
   else if (!page || !fontOk(id)) body = `<div class="tl-qmsg"><p>${TT.loadingPage}</p></div>`; // never paint the fallback font (it shows boxes)
   else body = ps.length > 1 ? `<div class="tl-qspread">${ps.map((p, i) => pageHtml(pages[i], id, p)).join("")}</div>` : pageHtml(page, id, n);
   const bars = T.bars ? " bars" : "";
-  return `<div class="tl-qr${st.night ? " night" : ""}${bars}">
+  const look = lookOf(st);
+  // fs: full screen (7 Dec 2026): the page runs top to bottom and the bars float over it. With the translation
+  // under the page, the reader scrolls as before instead.
+  const fs = st.trans ? "" : " fs";
+  return `<div class="tl-qr look-${look}${look === "night" ? " night" : ""}${fs}${bars}">
     <div class="tl-qtop"><button type="button" class="tl-back" aria-label="${COMMON.back}" onclick="A.tlBack()">${I.back}</button>
       <div class="tl-qt"><b>${esc(sName || TT.quranTitle)}</b><span>${esc(sub)}</span></div>
       <button type="button" class="tl-qib${marked ? " on" : ""}" aria-label="${marked ? TT.unbookmarked : TT.bookmarked}" onclick="A.tlBookmark()">${marked ? I.bookmarkOn : I.bookmark}</button></div>
-    <div class="tl-qpagewrap" onclick="A.tlQBars(event)" ontouchstart="A.tlQTouch(event)" ontouchend="A.tlQTouch(event)">${body}</div>
+    <div class="tl-qpagewrap" onclick="A.tlQBars(event)" ontouchstart="A.tlQTouch(event)" ontouchmove="A.tlQTouch(event)" ontouchend="A.tlQTouch(event)" ontouchcancel="A.tlQTouch(event)">${body}</div>
     ${st.trans && page && !page.failed ? `<div class="tl-qtrans" id="qtrans"><h3>${TT.pageTrans}</h3><div id="qtransBody">…</div></div>` : ""}
     ${!T.bars && !sessionStorage.getItem("tlQHint") ? `<div class="tl-qhint" id="qhint">${TT.tapHint}</div>` : ""}
     <div class="tl-qbot"><div class="tl-qslide"><input type="range" min="1" max="${total}" value="${n}" aria-label="${pageLbl}" dir="rtl" oninput="A.tlQSlide(this.value,true)" onchange="A.tlQSlide(this.value)"></div>
@@ -163,7 +175,7 @@ export function quranView() {
       <div class="tl-qact five"><button type="button" onclick="A.tlGoTo()"><i>${I.list}</i>${TT.goTo}</button>
         <button type="button" onclick="A.tlBookmarks()"><i>${I.bookmark}</i>${TT.bookmarks}</button>
         <button type="button" class="${st.trans ? "on" : ""}" aria-pressed="${st.trans}" onclick="A.tlQTrans()"><i>${I.translate}</i>${TT.translationBtn}</button>
-        <button type="button" class="${st.night ? "on" : ""}" aria-pressed="${st.night}" onclick="A.tlQNight()"><i>${I.moon}</i>${TT.night}</button>
+        <button type="button" class="${look !== "light" ? "on" : ""}" aria-haspopup="dialog" onclick="A.tlQLook()"><i>${I.moon}</i>${TT.look}</button>
         <button type="button" aria-label="${FEEDBACK.reportMistake}" onclick="A.fbReportQuran()"><i>${FLAG_SVG}</i>${FEEDBACK.report}</button></div></div>
     ${T.readItem ? doneBar(T.readItem, { next: "A.tlQPage(1)" }) : ""}
   </div>`;
@@ -196,13 +208,66 @@ export function quranAfter() {
     const box = $("#qtransBody"); if (!box || T.page !== n) return;
     box.innerHTML = lists.flat().map(x => `<p><b>${x.s}:${x.a}</b> ${esc(x.text || "")}</p>`).join("");
   }).catch(() => { const box = $("#qtransBody"); if (box) box.textContent = TT.pageFail; });
+  // full screen: the done bar sits under the bottom bar when the bars show; the new page slides in after a swipe
+  const qr = document.querySelector("#v-tools .tl-qr"), rd = qr?.querySelector(".rd-bar");
+  if (qr && rd) { qr.classList.add("has-done"); qr.style.setProperty("--rdh", rd.offsetHeight + "px"); }
+  if (el && enterFrom) slideIn(ns.length > 1 ? el.parentElement : el);
+  readerChrome();
+  if (el) awake(true);
+  if (el && !entered) { entered = true; if (!askNight(st) && n > 1 && cameFromHub) toast(TT.continuing(n)); cameFromHub = false; }
 }
-export function quranLeave() { trackStop(); }
+export function quranLeave() { trackStop(); entered = false; awake(false); statusBar(true); }
 
-/** Phones: fit the page to the width, as before. Tablets: one size for all pages on screen, up to a larger cap,
- *  fitted to both the width and the screen height, then each page box hugs its widest line (text stays justified). */
+/* ---------- full screen (7 Dec 2026) ---------- */
+let entered = false, cameFromHub = false, enterFrom = 0, lock = null;
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The phone's status bar (clock, battery) hides while reading and comes back with the bars. Native only. */
+function statusBar(show) {
+  if (!isNative()) return;
+  import("@capacitor/status-bar").then(({ StatusBar }) => (show ? StatusBar.show() : StatusBar.hide())).catch(() => {});
+}
+function readerChrome() {
+  const qr = document.querySelector("#v-tools .tl-qr");
+  if (!qr) return;
+  statusBar(!qr.classList.contains("fs") || !!T.bars);
+}
+/** Keep the screen on while the reader is open (Screen Wake Lock; quietly nothing where it isn't supported). */
+function awake(on) {
+  if (!on) { lock?.release?.().catch(() => {}); lock = null; return; }
+  if (lock || document.hidden || !navigator.wakeLock?.request) return;
+  navigator.wakeLock.request("screen").then(l => { lock = l; l.addEventListener?.("release", () => { if (lock === l) lock = null; }); }).catch(() => {});
+}
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", () => { if (!document.hidden && T.screen === "quran") awake(true); });
+/**
+ * Late at night with the app in Dark, a light page can be harsh: offer Night once a night (never switch by itself).
+ * "Late": from ʿIshāʾ until Fajr. Remembered per night in localStorage. Returns whether it asked.
+ */
+function askNight(st) {
+  if (lookOf(st) !== "light" || document.documentElement.dataset.theme !== "dark") return false;
+  const now = NOW(), t = timesFor(now, S.settings);
+  if (!(now >= t.Isha || now < t.Fajr)) return false;
+  const night = dkey(now < t.Fajr ? new Date(now.getTime() - 864e5) : now);
+  try { if (localStorage.getItem("zad-qnight") === night) return false; localStorage.setItem("zad-qnight", night); } catch { return false; }
+  toast(TT.nightAsk, { action: { label: TT.nightAskBtn, run: () => A.tlSetLook("night") } });
+  return true;
+}
+/** After a swipe the new page comes in from the side the finger came from. */
+function slideIn(node) {
+  const from = enterFrom; enterFrom = 0;
+  if (reduced()) return;
+  node.style.transition = "none";
+  node.style.transform = `translateX(${from * 28}%)`;
+  node.style.opacity = ".35";
+  void node.offsetWidth;
+  node.style.transition = "transform .3s cubic-bezier(.32,.72,0,1),opacity .25s ease-out";
+  node.style.transform = ""; node.style.opacity = "";
+}
+
+/** Phones: fit the page to the width, then fill the screen top to bottom (fillHeight). Tablets: one size for all
+ *  pages on screen, up to a larger cap, fitted to both the width and the screen height, then each page box hugs its
+ *  widest line (text stays justified). */
 function fitAll(els) {
-  if (!isTablet()) return els.forEach(fit);
+  if (!isTablet()) return els.forEach(p => { fit(p); fillHeight(p); });
   els.forEach(p => { p.style.width = ""; p.style.flex = ""; });
   const set = fs => els.forEach(p => { p.style.fontSize = fs.toFixed(2) + "px"; });
   // ratios only (rect / rect), so the result holds under any CSS zoom
@@ -272,6 +337,28 @@ function fit(page) {
     page.style.fontSize = fs.toFixed(2) + "px";
   }
 }
+/**
+ * Full screen on a phone: the page runs from the top of the screen to the bottom. Too tall: a smaller font so every
+ * line is on screen. Shorter (most phones): the lines spread out evenly, most of the extra space above each line so
+ * the text sits on its rule as in a printed mushaf (capped so a very tall phone doesn't look sparse; then centred).
+ */
+function fillHeight(page) {
+  const wrap = page.closest(".tl-qr.fs .tl-qpagewrap");
+  page.style.lineHeight = ""; page.style.removeProperty("--qpt"); page.style.removeProperty("--qpb");
+  if (!wrap) return;
+  const cs = getComputedStyle(wrap), avail = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  if (avail < 200) return;
+  for (let i = 0; i < 4 && page.offsetHeight > avail + 1; i++) {
+    const fs = parseFloat(getComputedStyle(page).fontSize) * avail / page.offsetHeight * 0.995;
+    page.style.fontSize = Math.max(12, fs).toFixed(2) + "px";
+  }
+  const extra = avail - page.offsetHeight;
+  const lines = page.querySelectorAll(".ql:not(.qh)").length;
+  if (extra <= 1 || !lines) return;
+  const fsPx = parseFloat(getComputedStyle(page).fontSize), each = Math.min(extra / lines, fsPx * 1.35);
+  page.style.setProperty("--qpt", (each * 0.65).toFixed(2) + "px");
+  page.style.setProperty("--qpb", (each * 0.35).toFixed(2) + "px");
+}
 const FONT_OK = {};
 const fontOk = id => {
   if (FONT_OK[id]) return true;
@@ -285,19 +372,41 @@ A.tlQBars = e => {
   if (e.target.closest("button,input")) return;
   T.bars = !T.bars; document.querySelector("#v-tools .tl-qr")?.classList.toggle("bars", T.bars); $("#qhint")?.classList.add("gone");
   try { sessionStorage.setItem("tlQHint", "1"); } catch { /* ignore */ }
+  readerChrome();
 };
+/**
+ * Swipe to turn: the page follows the finger sideways, then slides off and the next one comes in (right for the
+ * next page, as in an Arabic mushaf), with a light haptic tick. A short or mostly vertical move springs back.
+ */
+let touchY = 0, dragging = false;
 A.tlQTouch = e => {
   const t = e.changedTouches?.[0]; if (!t) return;
-  if (e.type === "touchstart") { touchX = t.clientX; return; }
+  const node = document.querySelector("#v-tools .tl-qpagewrap > .tl-qpage, #v-tools .tl-qpagewrap > .tl-qspread");
+  if (e.type === "touchstart") { touchX = t.clientX; touchY = t.clientY; dragging = false; if (node) node.style.transition = "none"; return; }
   if (touchX == null) return;
-  const dx = t.clientX - touchX; touchX = null;
-  if (Math.abs(dx) > 70) { e.preventDefault?.(); A.tlQPage(dx > 0 ? 1 : -1); }
+  const dx = t.clientX - touchX, dy = t.clientY - touchY;
+  if (e.type === "touchmove") {
+    if (!dragging && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) dragging = true;
+    if (dragging && node && !reduced()) node.style.transform = `translateX(${dx}px)`;
+    return;
+  }
+  touchX = null;
+  const back = () => { if (!node) return; node.style.transition = "transform .25s cubic-bezier(.32,.72,0,1)"; node.style.transform = ""; };
+  if (e.type === "touchcancel" || Math.abs(dx) <= 70 || Math.abs(dx) < Math.abs(dy)) { back(); return; }
+  e.preventDefault?.();
+  const d = dx > 0 ? 1 : -1;
+  if (!node || reduced()) { if (A.tlQPage(d)) hTick(); else back(); return; }
+  node.style.transition = "transform .17s ease-in";
+  node.style.transform = `translateX(${dx > 0 ? 110 : -110}%)`;
+  setTimeout(() => { enterFrom = -Math.sign(dx); if (A.tlQPage(d)) hTick(); else { enterFrom = 0; back(); } }, 160);
 };
+/** Turn by d pages (a whole spread at a time on a tablet in landscape). Returns whether the page changed. */
 A.tlQPage = d => {
   const id = quranMushaf(), ix = C.index[id], total = ix?.pages || 610;
-  // in a spread, move a whole spread (two pages) at a time
   const n = isSpread() ? stepSpread(T.page || 1, d, total, spreadFirst(id, ix)) : Math.min(total, Math.max(1, (T.page || 1) + d));
-  if (n !== T.page) { TR?.turn(d > 0); T.page = n; redraw(); $("#screen").scrollTop = 0; }
+  if (n === T.page) return false;
+  TR?.turn(d > 0); T.page = n; redraw(); $("#screen").scrollTop = 0;
+  return true;
 };
 A.tlQSlide = (v, live) => {
   const id = quranMushaf(), total = C.index[id]?.pages || 610, ps = shown(id, +v);
@@ -305,7 +414,20 @@ A.tlQSlide = (v, live) => {
   TR?.turn(false); T.page = Math.min(total, Math.max(1, +v || 1)); redraw(); // the page picked, even the left page of a spread
 };
 A.tlQMushaf = () => open("picker");
-A.tlQNight = () => { const s = q(); s.night = !s.night; persist(); redraw(); };
+/** Night on or off (older callers); the Look sheet is the way in from the reader. */
+A.tlQNight = () => A.tlSetLook(lookOf(q()) === "night" ? "light" : "night");
+A.tlSetLook = look => {
+  if (!LOOKS.includes(look)) return;
+  const s = q(); s.look = look; s.night = look === "night"; persist();
+  if (document.querySelector("#scrim.on")) closeSheet();
+  redraw();
+};
+/** Light · Paper · Night, whatever the app's own theme. */
+A.tlQLook = () => {
+  const cur = lookOf(q());
+  const row = (k, label, sub) => `<button type="button" class="opt${cur === k ? " sel" : ""}" role="radio" aria-checked="${cur === k}" onclick="A.tlSetLook('${k}')"><span class="tl-lk ${k}" aria-hidden="true"></span><div><b>${label}</b><small>${sub}</small></div></button>`;
+  openSheet(`<h3>${TT.lookTitle}</h3><div class="opts" role="radiogroup">${row("light", TT.lookLight, TT.lookLightSub)}${row("paper", TT.lookPaper, TT.lookPaperSub)}${row("night", TT.lookNight, TT.lookNightSub)}</div>`);
+};
 A.tlQTrans = () => { const s = q(); s.trans = !s.trans; persist(); redraw(); };
 A.tlBookmark = () => {
   const s = q(), id = quranMushaf(), n = T.page, ps = shown(id, n);
@@ -340,7 +462,8 @@ A.tlGoSurah = async n => { const p = await pageForSurah(quranMushaf(), n); A.tlJ
 A.tlGoPara = async n => { const p = await pageForJuz(quranMushaf(), n); A.tlJump(p); };
 A.tlGoPage = () => { const ix = C.index[quranMushaf()]; const v = Math.min(ix?.pages || 610, Math.max(1, parseInt($("#goP").value) || 1)); A.tlJump(v); };
 
-export function openQuran() { open(quranHasStarted() ? "quran" : "quran", { page: quranPage(), bars: false }); }
+/** From Read: the reader at your last page ("Continuing from page 212" once it is open). */
+export function openQuran() { cameFromHub = true; open("quran", { page: quranPage(), bars: false }); }
 
 A.tlCredits = async () => {
   let list = [];
