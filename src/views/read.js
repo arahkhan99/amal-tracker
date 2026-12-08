@@ -18,7 +18,8 @@ import * as store from "../store.js";
 import { makeChapters, setHTML } from "./chapters.js";
 import { readItems, todayGroups, setReadDone, isReadDone, isJumuah, isThursdayNight, slotOf, jumuahKey, SURAH_READS } from "../reading.js";
 import { toolVisible, isOn, visibleTools } from "../features.js";
-import { READ, GUIDE, PRAYER_NAME, NAV, QGOAL, WEEK_UI } from "../strings.js";
+import { READ, GUIDE, PRAYER_NAME, NAV, QGOAL, WEEK_UI, TOUR } from "../strings.js";
+import { firstTip } from "./tour.js";
 import { timesFor } from "../times.js";
 import { dkey, DOW, MON3 } from "../util.js";
 import { thisWeek, contentReady, whenContent, loadContent, setSahabiStart, monthIndex } from "../content.js";
@@ -140,7 +141,9 @@ function forToday(now) {
   } else if (isOn(S, "tools") && visibleTools(S).length) {
     body = `<div class="zt-card pad rd-empty"><p>${esc(READ.dailyEmpty)}</p><button type="button" class="zt-btn pri" data-f="choose-daily" onclick="A.dailyChoose()">${esc(READ.chooseDaily)}</button></div>`;
   }
-  return `${weekCard(now)}${head}${body}<div class="zt-fill"></div><div class="rd-choose"><button type="button" class="zt-link" onclick="A.toolsSettings()">${esc(READ.choose)}</button></div>`;
+  // the first time Read opens: what For today and This week are (views/tour.js firstTip; Replay brings it back)
+  const tip = firstTip("read", [TOUR.tipRead[0], isOn(S, "week") ? TOUR.tipRead[1] : ""], "rd-tip");
+  return `${tip}${weekCard(now)}${head}${body}<div class="zt-fill"></div><div class="rd-choose"><button type="button" class="zt-link" onclick="A.toolsSettings()">${esc(READ.choose)}</button></div>`;
 }
 
 /** Qurʾān recitation with a goal: the text opens the reader, "I read…" adds reading done elsewhere, the tick is as before. */

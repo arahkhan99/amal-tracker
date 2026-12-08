@@ -4,8 +4,8 @@
  *
  * Everything "seen" is kept in S.settings.help, so it persists and syncs with the rest of the settings:
  *   S.settings.help = {
- *     tour: "pending" | "done",   // "pending" from the end of setup (or Replay) until the tour is finished or skipped
- *     tips: { adhkar: true, ... }, // tool tips already dismissed with Got it
+ *     tour: "pending" | "done",   // "pending" from "Show me around" (or Replay) until the tour is finished or skipped
+ *     tips: { adhkar: true, cal: true, ... }, // one-time tips already dismissed with Got it
  *     opened: true,                // Settings → Help & tour has been opened (drops the "New" tag)
  *   }
  * The reading answer is S.settings.reading ("yes" | "little" | "notyet"). It sets the tools' prefs
@@ -48,13 +48,14 @@ export function helpState(S) {
   return h;
 }
 
-/** Called when setup finishes: the tour shows the next time Home opens. */
+/** "Show me around" on You're all set (or Replay): the tour shows the next time Today opens. */
 export function queueTour(S) { helpState(S).tour = "pending"; }
 export function tourDue(S) { return !!S?.profile?.onboarded && S?.settings?.help?.tour === "pending"; }
 /** Finished or skipped: never shown again (until Replay). */
 export function endTour(S) { helpState(S).tour = "done"; }
 
-export const TIP_TOOLS = ["adhkar", "quran", "hizb"];
+/** One-time tips: the tools (Adhkār, Qurʾān, Hizb), and the first open of the calendar and of Progress. */
+export const TIP_TOOLS = ["adhkar", "quran", "hizb", "cal", "progress", "read"];
 export function tipDue(S, tool) { return TIP_TOOLS.includes(tool) && !S?.settings?.help?.tips?.[tool]; }
 export function dismissTip(S, tool) { helpState(S).tips[tool] = true; }
 
@@ -66,25 +67,37 @@ export function markHelpOpened(S) { helpState(S).opened = true; }
 
 /* ---------- tour steps ---------- */
 /**
- * The tour's steps for this user, in order (Settings → Help & tour → Replay; a new user gets one guide line on
- * Today instead, see today.js guideLineDue). Steps whose tab or feature is hidden are left out.
- * env.hasDots: whether the highlighted prayer on Today can be tapped right now (its time has begun). Without it the
- * "Every choice" step is dropped and step 1 points at the whole list instead.
- * Each step: { id, target: "now" | "today" | "dots" | "deeds" | "cal" | "tab", tabs?: [view ids], variant? }
+ * The tour's steps for this user, in order. It is offered on You're all set ("Show me around") and replayed from
+ * Settings → Help & feedback. Steps whose tab or feature is off are left out.
+ *   now    the arch: the prayer that's in now (Prayed, Qibla, ⋯, its sunnah)
+ *   row    the current prayer's row: one tap to log (the tap cycle), press and hold for the rest
+ *   cal    the calendar icon: past days and days ahead
+ *   pills  Good deeds and / or Make-ups, below the list
+ *   tabs   Read and / or Progress (one highlight around both)
+ *   me     your initial: Settings (and the provisions ring beside it)
+ *   finish Log from anywhere (reminders and the widget) on the phone app; You're all set on the web
+ * env (read off Today by views/tour.js):
+ *   hero   what the arch shows: "pray" (a prayer is in), "remember" (an excused day), "next" (nothing open yet)
+ *   chips  the arch shows sunnah chips · mkPill the Make-ups pill shows · native the phone app
+ * Each step: { id, target, variant, ... }.
  */
 export function tourSteps(S, env = {}) {
   const tabs = navTabs(S).map(t => t.id);
-  const hasDots = env.hasDots !== false;
+  const gender = S?.profile?.gender === "f" ? "f" : S?.profile?.gender === "m" ? "m" : "";
   const out = [];
-  out.push(hasDots ? { id: "prayer", target: "now" } : { id: "prayer", target: "today", variant: "today" });
-  if (hasDots) out.push({ id: "status", target: "dots" });
-  if (isOn(S, "deeds")) out.push({ id: "deeds", target: "deeds" });
-  if (tabs.includes("tools")) out.push({ id: "read", target: "tab", tabs: ["tools"] });
-  if (tabs.includes("progress")) {
-    const p = isOn(S, "progress"), m = isOn(S, "makeups");
-    out.push({ id: "progress", target: "tab", tabs: ["progress"], variant: p && m ? "both" : p ? "progress" : "makeups" });
+  const hero = env.hero === "remember" || env.hero === "next" ? env.hero : "pray";
+  out.push({ id: "now", target: "hero", variant: hero, sunnah: hero === "pray" && isOn(S, "sunnah") && env.chips !== false });
+  out.push({ id: "row", target: "row", variant: gender === "f" ? "sister" : "brother", gender, excused: S?.settings?.excusedDays !== false });
+  out.push({ id: "cal", target: "cal" });
+  const deeds = isOn(S, "deeds"), mk = isOn(S, "makeups") && env.mkPill !== false;
+  if (deeds || mk) out.push({ id: "pills", target: "pills", variant: deeds && mk ? "both" : deeds ? "deeds" : "makeups" });
+  const read = tabs.includes("tools"), prog = tabs.includes("progress");
+  if (read || prog) {
+    const ids = [...(read ? ["tools"] : []), ...(prog ? ["progress"] : [])];
+    // the Progress tab opens Make-ups when Progress itself is off
+    out.push({ id: "tabs", target: "tabs", tabs: ids, variant: [read ? "read" : "", prog ? (isOn(S, "progress") ? "progress" : "makeups") : ""].filter(Boolean).join("+") });
   }
-  out.push({ id: "calendar", target: "cal" });
-  out.push({ id: "finish", target: null });
+  out.push({ id: "me", target: "me", pv: !!S?.settings?.provisions?.on });
+  out.push({ id: "finish", target: null, variant: env.native ? "native" : "web" });
   return out;
 }

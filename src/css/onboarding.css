@@ -286,3 +286,11 @@
 :root[data-band=night]:not([data-theme=dark]) .ob-lg.d{display:block}
 :root[data-band=night]:not([data-theme=dark]) .ob-arch stop.w0{stop-color:#0C2A20;stop-opacity:.7}
 :root[data-band=night]:not([data-theme=dark]) .ob-arch stop.w1{stop-color:#0C2A20;stop-opacity:0}
+
+/* You're all set: the offer of the tour (7 Dec 2026, "Show me around" / "Skip, open Zad") */
+.ob-offer{display:flex;gap:14px;align-items:flex-start;margin-top:18px;padding:14px 16px;border-radius:20px;background:var(--gold-bg);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent)}
+.ob-offer .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--card);color:var(--gold-fg)}
+.ob-offer .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ob-offer .t{flex:1;min-width:0}
+.ob-offer b{display:block;font-size:var(--t-body);font-weight:700;color:var(--ink);line-height:1.3}
+.ob-offer p{font-size:var(--t-sub);line-height:1.45;color:var(--mute);margin-top:3px}

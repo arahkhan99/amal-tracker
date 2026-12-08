@@ -20,8 +20,8 @@ import { madhhabOptions, madhhabOf } from "../rules/madhhab.js";
 import { loginBodyHtml, loginButtonsHtml, consentTicked, signInError } from "./consent.js";
 import { setCrashReporting } from "../crash.js";
 import { SETUP, SETTINGS as T, COMMON, MAKEUPS as M, APP, prayerName, TIMES, CONSENT, MADHHAB_NAME } from "../strings.js";
-import { SETUP_X, GUIDE as G, GENDER, WHATS_NEW } from "../strings.js";
-import { applyReading, readingOf, READING } from "../guide.js";
+import { SETUP_X, GUIDE as G, GENDER, WHATS_NEW, TOUR } from "../strings.js";
+import { applyReading, readingOf, READING, queueTour } from "../guide.js";
 import { readPreview } from "./help.js";
 import { REFLECTIONS } from "../reflections.js";
 import { whatsNewBody, markWhatsNewSeen, whatsNewDue } from "./whatsnew.js";
@@ -41,7 +41,7 @@ const ic = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', chev: '<path d="M9 6l6 6-6 6"/>',
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
   finger: '<path d="M12 11a2 2 0 0 0-2 2c0 3 .5 5 1.5 7M12 7a6 6 0 0 0-6 6c0 2 .3 3.6.9 5M12 3a10 10 0 0 0-9 6M12 7a6 6 0 0 1 6 6c0 3-.5 5-1.5 7M16 13c0 3-.3 5-1 7M20 13a8 8 0 0 0-1.5-4.7"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
 };
 const svg = (k, c = "") => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ic[k]}</svg>`;
 
@@ -300,7 +300,9 @@ A.obCrash = yes => {
   A.obNext();
 };
 
-/* ---------- you're all set ---------- */
+/* ---------- you're all set ----------
+   What was chosen, then the offer of the tour (7 Dec 2026): "Show me around" opens Today with the tour
+   (views/tour.js), "Skip, open Zad" opens Today without it (it can be replayed from Help & feedback). */
 function sReady() {
   const loc = S.settings.location, m = madhhabOf(S);
   const chosen = setupRows().filter(r => r.on);
@@ -311,8 +313,9 @@ function sReady() {
     S.settings.prayerAlerts ? checkRow(X.readyRem) : checkRow(X.readyRemOff, X.readyRemOffSub, "bell"),
     ...(feat.isOn(S, "makeups") && owe.mode === "yes" && owed > 0 ? [checkRow(X.readyMakeups(owed), X.readyPerDay(owe.goalPerDay))] : []),
   ];
-  return frame(`<div class="ob-readyhead">${logo(48)}</div>${head(X.readyTitle(S.profile.name), X.readyLead)}<div class="ob-card ob-list">${rows.join("")}</div>${note(X.readyNote)}`,
-    { btns: btn(esc(X.openZad), "A.obReadyOpen()"), cls: "ready" });
+  const offer = `<div class="ob-offer"><span class="ic">${svg("route")}</span><span class="t"><b>${esc(TOUR.offerT)}</b><p>${esc(TOUR.offerP)}</p></span></div>`;
+  return frame(`<div class="ob-readyhead">${logo(48)}</div>${head(X.readyTitle(S.profile.name), X.readyLead)}<div class="ob-card ob-list">${rows.join("")}</div>${offer}${note(X.readyNote)}`,
+    { btns: btn(esc(TOUR.showMe), "A.obReadyOpen(true)") + btn(esc(TOUR.skipOpen), "A.obReadyOpen(false)", "txt"), cls: "ready" });
 }
 
 /* ---------- drawing ---------- */
@@ -408,7 +411,8 @@ A.obOpen = () => {
   if (whatsNewDue(S)) { showWhatsNew("home"); return; }
   screen = "welcome"; drawn = ""; go("home"); toast(SETUP.welcomeBack);
 };
-A.obReadyOpen = () => completeSetup();
+/** You're all set: "Show me around" (tour true) or "Skip, open Zad". */
+A.obReadyOpen = tour => completeSetup({ tour: tour === true });
 A.obWhatsNewDone = () => {
   markWhatsNewSeen(S);
   screen = "welcome"; drawn = "";
@@ -416,11 +420,13 @@ A.obWhatsNewDone = () => {
   go(wnNext || "home");
 };
 
-function completeSetup() {
+function completeSetup({ tour = false } = {}) {
   S.profile.onboarded = true;
   S.createdKey = todayKey();
   markWhatsNewSeen(S); // a new user never sees What's new
-  // No tour now: the first Today shows one guide line until the first log; the full tour is in Settings → Help.
+  // "Show me around": the tour starts on Today (views/tour.js). Either way the first Today shows one guide line until
+  // the first log, and the tour can be replayed from Settings → Help & feedback.
+  if (tour) queueTour(S);
   screen = "welcome"; drawn = "";
   commit();
   go("home");

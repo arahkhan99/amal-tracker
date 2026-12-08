@@ -28,7 +28,8 @@ import { makeupsChapter } from "./qada.js";
 import { makeChapters, setHTML } from "./chapters.js";
 import { subOf, subIsFirst, resetSubs, onSubTab, subTabsHTML, subPanel } from "./subtabs.js";
 import { readingSeries, goalOf } from "../quran-goal.js";
-import { QGOAL } from "../strings.js";
+import { QGOAL, TOUR } from "../strings.js";
+import { firstTip } from "./tour.js";
 
 /* ---------- state: the week shown, and the Charts period ---------- */
 const V = { week: 0, month: 0, year: 0, r: "month", qu: "pages" };
@@ -519,6 +520,24 @@ function renderProgress(why) {
   CH.land();
 }
 onRender(renderProgress);
+
+/* The first open: a gold tip floating above the tab bar (once; Replay the tour brings it back). It lives in #phone,
+   over the chapters, so the swipe underneath is untouched; it goes as soon as Progress is left. */
+export function progressTipParas(list = progressChapters(S)) {
+  return TOUR.tipProg(list.filter(c => c !== "reflect").map(c => PROG.chapters[c]));
+}
+function syncProgressTip() {
+  const ph = $("#phone"); if (!ph) return;
+  const cur = ph.querySelector(':scope > [data-tip="progress"]');
+  const list = UI.view === "progress" ? progressChapters(S) : [];
+  const html = list[0] === "reflect" ? firstTip("progress", progressTipParas(list), "pr-tip") : "";
+  if (!html) { cur?.remove(); return; }
+  if (cur) return;
+  ph.insertAdjacentHTML("beforeend", html);
+  const nav = $("#nav")?.getBoundingClientRect(), box = ph.getBoundingClientRect();
+  if (nav?.height) ph.lastElementChild.style.bottom = `${Math.round(box.bottom - nav.top + 14)}px`;
+}
+onRender(syncProgressTip);
 
 /** For tests: the chapters as HTML. */
 export const _chapters = { week: weekChapter, charts: chartsChapter, makeups: makeupsChapter, V };

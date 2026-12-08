@@ -24,3 +24,5 @@
 #v-tools .rd-wc-all{margin-left:auto;display:grid;place-items:center;width:32px;height:32px;margin-right:-6px;color:var(--faint)}
 .rd-wc-all::after{content:"";position:absolute;inset:0}
 .rd-wc-all svg{width:18px;height:18px}
+/* the first-open tip at the top of Read (views/read.js, views/tour.js firstTip) */
+.tl-tip.first.rd-tip{margin:0 0 14px}

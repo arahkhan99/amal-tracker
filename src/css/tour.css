@@ -18,9 +18,10 @@
 /* ---- tour (coach marks) ---- */
 .tour{position:absolute;inset:0;z-index:60;overflow:hidden}
 .tour-dim{position:absolute;inset:0;width:100%;height:100%;display:block}
-.tour-dim path{fill:rgba(5,14,10,.76)}
-.tour-hole{position:absolute;box-shadow:0 0 0 3px var(--honey,#E5C55C);pointer-events:none;transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
-.tour-tip{position:absolute;left:18px;right:18px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:18px 18px 14px;box-shadow:0 18px 44px rgba(0,0,0,.4);animation:tourIn .2s ease}
+.tour-dim path{fill:rgba(16,30,24,.62)}
+:root[data-theme=dark] .tour-dim path{fill:rgba(0,0,0,.66)}
+.tour-hole{position:absolute;box-shadow:0 0 0 3px var(--honey,#E5C55C),0 0 0 9px color-mix(in srgb,var(--honey,#E5C55C) 22%,transparent);pointer-events:none;transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
+.tour-tip{position:absolute;left:18px;right:18px;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:16px 18px 12px;box-shadow:0 18px 44px rgba(0,0,0,.4);animation:tourIn .2s ease}
 .tour-tip:focus,.tour-card:focus{outline:none}
 .tour-arrow{position:absolute;width:14px;height:14px;background:var(--paper);transform:rotate(45deg);border:0 solid var(--line)}
 .tour-tip.below .tour-arrow{top:-8px;border-width:1px 0 0 1px}
@@ -28,15 +29,20 @@
 .tour-tip.flat .tour-arrow{display:none}
 .tour-tip h3,.tour-card h3{font-family:var(--serif);font-weight:400;font-size:var(--t-title2);line-height:1.15;color:var(--ink)}
 .tour-tip p,.tour-card p{font-size:var(--t-sub);line-height:1.5;color:var(--ink2);margin-top:6px}
-.tour-ft{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.tour-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.tour-body p{margin-top:4px}
+.tour-body p + p{margin-top:6px}
+.tour-ft{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
 .tour-skip{font-size:var(--t-sub);font-weight:600;color:var(--ink2);padding:10px 4px 10px 0;min-height:44px}
 .tour-next{background:var(--btn-bg);color:var(--btn-fg);font-weight:700;font-size:var(--t-sub);padding:11px 24px;border-radius:var(--r-m);min-height:44px}
 .tour-dots{display:flex;gap:6px;align-items:center}
 .tour-dots i{display:block;width:7px;height:7px;border-radius:50%;background:var(--ring)}
 .tour-dots i.past{background:var(--mint2)}
 .tour-dots i.on{width:20px;border-radius:4px;background:var(--link)}
-.tour.fin{display:grid;place-items:center;background:rgba(5,14,10,.76);padding:0 28px}
-.tour-card{width:100%;max-width:322px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:28px;padding:26px 24px 22px;text-align:center;box-shadow:0 22px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;animation:tourIn .2s ease}
+/* the finish card: centred, and it scrolls (margin:auto keeps its top reachable) when the text is very large */
+.tour.fin{display:flex;flex-direction:column;overflow-y:auto;background:rgba(16,30,24,.62);padding:16px 24px}
+:root[data-theme=dark] .tour.fin{background:rgba(0,0,0,.66)}
+.tour-card{margin:auto;flex:none;width:100%;max-width:322px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:28px;padding:26px 24px 22px;text-align:center;box-shadow:0 22px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;animation:tourIn .2s ease}
 .tour-logo{display:block;margin-bottom:10px;object-fit:contain}
 .tour-card h3{font-size:var(--t-large)}
 .tour-card p{font-size:var(--t-body);margin-top:8px;max-width:250px}
@@ -44,6 +50,68 @@
 .tour-start{margin-top:20px;width:100%;height:52px;border-radius:var(--r-m);background:var(--btn-bg);color:var(--btn-fg);font-weight:700;font-size:var(--t-body)}
 .tour-tip b{color:var(--ink);font-weight:700}
 .tour button:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+/* small round icons inside a tip's text (the compass, ⋯, Read, Progress) */
+.tour-ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--neutral);color:var(--acc2);vertical-align:-5px;margin:-2px 1px 0;line-height:0}
+.tour-ic svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* the tap cycle: not yet → on time (1 tap) → in congregation (2 taps), with Today's own marks */
+.tour-cycle{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:4px;margin:10px 0 4px;padding:12px 8px 10px;border-radius:18px;background:var(--hl);border:1px solid var(--line)}
+.tour-cycle .st{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0}
+.tour-cycle .st:last-child{flex-grow:1.5}
+.tour-cycle .st b{font-size:var(--t-foot);font-weight:700;color:var(--ink);line-height:1.2}
+.tour-cycle .st small{font-size:var(--t-cap);color:var(--mute);line-height:1.2;font-weight:600;letter-spacing:.02em}
+.tour-cycle .ar{flex:none;align-self:center;margin-top:-26px;color:var(--faint)}
+.tour-cycle .ar svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.tour-cycle .z-mk{width:32px;height:32px}
+.tour-cycle .z-mk.z-u{box-shadow:inset 0 0 0 2px var(--acc2)}
+
+/* the calendar: a week (past days logged, today, days ahead) and a day ahead's prayer times */
+.tour-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:10px 0 0;padding:10px 6px 8px;border-radius:18px 18px 0 0;background:var(--hl);border:1px solid var(--line);border-bottom:0}
+.tour-cal .d{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0 5px;border-radius:10px;min-width:0}
+.tour-cal .d b{font-size:var(--t-foot);font-weight:600;color:var(--ink);line-height:1.1}
+.tour-cal .d.t b{color:var(--gold-dot);font-weight:800}
+.tour-cal .d.f b{color:var(--mute);font-weight:500}
+.tour-cal .d.sel{background:var(--card);box-shadow:0 0 0 1.5px var(--acc2)}
+.tour-cal .pp{display:flex;gap:1.5px;height:8px}
+.tour-cal .pp i{display:block;width:3.5px;height:8px;border-radius:1.5px;background:var(--track)}
+.tour-cal .pp i.c{background:var(--c1)}
+.tour-cal .pp i.o{background:var(--c2)}
+.tour-cal .pp i.u{background:var(--c3)}
+.tour-cal .pp i.x{background:transparent;box-shadow:inset 0 0 0 1px var(--ring)}
+.tour-ahead{margin:0 0 4px;padding:8px 12px 10px;border-radius:0 0 18px 18px;background:var(--card);border:1px solid var(--line)}
+.tour-ahead .h{display:block;font-size:var(--t-foot);font-weight:600;color:var(--mute)}
+.tour-ahead .ts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;margin-top:5px}
+.tour-ahead .ts span{display:flex;flex-direction:column;align-items:center;font-size:var(--t-cap);color:var(--mute);font-weight:600;line-height:1.25;text-align:center;min-width:0}
+.tour-ahead .ts span b{font-size:var(--t-foot);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* the finish card on the phone app: log from anywhere (a reminder and the widget) */
+.tour-card.tour-fin{max-width:342px;padding:22px 20px 18px;text-align:left;align-items:stretch}
+.tour-fin h3{text-align:center}
+.tour-fin .tour-fin-p{text-align:center;max-width:none;font-size:var(--t-sub);line-height:1.5}
+.tour-fin .tour-dots{align-self:center}
+.tour-fin .tour-lbl{font-size:var(--t-cap);font-weight:700;color:var(--mute);margin:14px 0 5px 4px;text-align:left;letter-spacing:.02em;max-width:none}
+.tour-fin .tour-notif + .tour-lbl{margin-top:10px}
+.tour-notif{padding:11px 14px 10px;border-radius:18px;background:var(--hl);border:1px solid var(--line)}
+.tour-notif .h{display:flex;align-items:center;gap:7px;font-size:var(--t-cap);color:var(--mute);font-weight:600}
+.tour-notif .h img{width:13px;height:16px;object-fit:contain}
+.tour-notif .h span{margin-left:auto;font-weight:500}
+.tour-notif .ti{display:block;font-size:var(--t-sub);font-weight:700;color:var(--ink);margin-top:5px}
+.tour-card .tour-notif .bd{font-size:var(--t-foot);color:var(--ink);margin-top:1px;max-width:none}
+.tour-notif .acts{display:flex;flex-wrap:wrap;gap:4px 16px;border-top:1px solid var(--line);margin-top:9px;padding-top:8px}
+.tour-notif .acts span{font-size:var(--t-foot);font-weight:700;color:var(--link)}
+.tour-wid{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px;background:#0F3D2E;color:#FFFDF8}
+:root[data-theme=dark] .tour-wid{background:#1F4535}
+.tour-wid .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.tour-wid .t b{font-family:var(--serif);font-weight:700;font-size:19px;line-height:1.1;color:#FFFDF8}
+.tour-wid .t small{font-size:var(--t-cap);color:rgba(255,253,248,.72);font-weight:600}
+.tour-wid .ps{display:flex;gap:5px;flex:none}
+.tour-wid .ps i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,253,248,.45);display:grid;place-items:center;font-style:normal}
+.tour-wid .ps i.d{background:#E5C55C;box-shadow:none;color:#0F3D2E}
+.tour-wid .ps i.n{box-shadow:inset 0 0 0 2px #E5C55C}
+.tour-wid .ps svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.tour-card .tour-foot{font-size:var(--t-foot);color:var(--mute);text-align:center;margin-top:12px;font-style:italic;max-width:none}
+.tour-fin .tour-start{margin-top:16px}
+
 @keyframes tourIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* ---- one-time tool tips ---- */
@@ -57,6 +125,13 @@
 .tl-tip-btn{display:block;margin:10px 0 0 auto;background:var(--btn-bg);color:var(--btn-fg);font-weight:700;font-size:var(--t-sub);padding:9px 20px;border-radius:var(--r-s);min-height:40px}
 .tl-tip.float{position:absolute;left:16px;right:16px;bottom:30px;z-index:40;box-shadow:0 14px 34px rgba(0,0,0,.22);background:color-mix(in srgb,var(--gold-bg) 96%,transparent)}
 .tl-tip.hz{margin:14px 0 6px}
+/* first-open tips (the calendar, Progress): the same gold card, with paragraphs and Got it on the right */
+.tl-tip-b p + p{margin-top:6px}
+.tl-tip.first b{white-space:nowrap}
+.tl-tip.first .tl-tip-btn{margin-top:10px}
+.tl-tip.cal-tip{margin:16px 0 4px;animation:tourIn .2s ease}
+.tl-tip.pr-tip{position:absolute;left:16px;right:16px;bottom:100px;z-index:15;animation:tourIn .2s ease;box-shadow:0 14px 34px rgba(0,0,0,.18);background:color-mix(in srgb,var(--gold-bg) 97%,var(--card))}
+:root[data-theme=dark] .tl-tip.pr-tip{box-shadow:0 14px 34px rgba(0,0,0,.45)}
 
 /* ---- Help & tour pages ---- */
 .hp-list{padding:4px 0}
@@ -74,5 +149,5 @@
 
 @media (prefers-reduced-motion:reduce){
   .tour-hole{transition:none}
-  .tour-tip,.tour-card{animation:none}
+  .tour-tip,.tour-card,.tl-tip.cal-tip,.tl-tip.pr-tip{animation:none}
 }

@@ -19,6 +19,8 @@ import { zz, ic, X, pName, chipsFor, chipLegend, chipHTML, snapshot, restore, sh
 import { logPrayer, logButtons, sunnahLine, naflShown } from "../today.js";
 import { hijriLabel, hijriParts, HIJRI_MONTHS } from "../hijri.js";
 import { dayPct } from "../stats.js";
+import { TOUR } from "../strings.js";
+import { firstTip } from "./tour.js";
 
 export const MAX_BACK = 365; // how far back the calendar goes
 const shortDate = d => `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()].slice(0, 3)}`;
@@ -84,6 +86,9 @@ function renderCalendar() {
   const canPrev = new Date(y, m - 1, 1) >= earliest(), canNext = new Date(y, m + 1, 1) <= latest();
   const anyEx = Object.keys(S.days).some(k => k.startsWith(`${y}-${String(m + 1).padStart(2, "0")}`) && S.days[k]?.excused);
   const L = CALENDAR.legendBars;
+  // the first open: a gold tip under the legend (once; Replay brings it back). It says what the footer's tap line says.
+  const tip = firstTip("cal", TOUR.tipCal, "cal-tip");
+  const foot = tip ? (g.due ? CALENDAR.monthPrayed(g.prayed, g.due) : "") : `${g.due ? `${CALENDAR.monthPrayed(g.prayed, g.due)} · ` : ""}${esc(CALENDAR.tapDayAll)}`;
   // the header sits in the time-of-day band (css/band.css): "‹ Today", then the month with its arrows
   el.innerHTML = `<i class="zb-sb" aria-hidden="true"></i><header class="zb zb-pg has-back zc-band"><button type="button" class="zb-back" onclick="A.go('home')">${ic("chevL", "i")}<span>${esc(CALENDAR.back)}</span></button>
     <div class="zc-bar"><button type="button" class="zt-ib" aria-label="${esc(CALENDAR.prevMonth)}" ${canPrev ? "" : "disabled"} onclick="A.calStep(-1)">${ic("chevL", "i")}</button>
@@ -91,7 +96,7 @@ function renderCalendar() {
       <button type="button" class="zt-ib" aria-label="${esc(CALENDAR.nextMonth)}" ${canNext ? "" : "disabled"} onclick="A.calStep(1)">${ic("chev", "i")}</button></div></header><div class="zc">
     <div class="zc-wd" aria-hidden="true">${WEEK_LETTERS_SUN.map(l => `<span>${l}</span>`).join("")}</div><div class="zc-grid">${g.html}</div>
     <div class="zc-legend"><span><i class="lp c"></i>${esc(L.congregation)}</span><span><i class="lp o"></i>${esc(L.ontime)}</span><span><i class="lp u"></i>${esc(L.madeup)}</span><span><i class="lp x"></i>${esc(L.missed)}</span>${anyEx ? `<span>${ic("moon", "i xs")}${esc(CALENDAR.legend.excused)}</span>` : ""}</div>
-    <p class="zc-foot">${g.due ? `${CALENDAR.monthPrayed(g.prayed, g.due)} · ` : ""}${esc(CALENDAR.tapDayAll)}</p></div>`;
+    ${tip}${foot ? `<p class="zc-foot">${foot}</p>` : ""}</div>`;
 }
 
 /* ---------- a day ahead: its prayer times only (no marks, nothing to log) ---------- */

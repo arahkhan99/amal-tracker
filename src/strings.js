@@ -254,7 +254,7 @@ export const TODAY = {
   mkNowTitle: p => `Make up ${p} now?`,
   mkNowSub: "Its time has passed; you can still pray it",
   yesterday: n => `Yesterday: ${n} not logged`,
-  calendar: "Past days", settings: "Settings",
+  calendar: "Calendar", settings: "Settings",
   // a prayer's options sheet (long press or ⋯ on Today)
   otherTitleSub: (day, a, b) => `${day} · ${a} – ${b}`,
   otherLabel: { congregation: "In congregation", ontime: "On time", madeup: "Made up later", missed: "Missed", excused: "Excused" },
@@ -1102,7 +1102,7 @@ export const GUIDE = {
   helpRow: "Help & tour", helpRowSub: "Replay the tour, how statuses and make-ups work", newTag: "New",
   helpTitle: "Help & feedback", helpLead: "A quick walk through Zad, and answers to the questions people ask most.",
   learn: "Learn Zad", touch: "Get in touch",
-  replay: "Replay the tour", replaySub: "A short walk through Today, Read and Progress", replaySubShort: "A short walk through Today and the calendar",
+  replay: "Replay the tour", replaySub: "A one-minute look at Today, the calendar, Read and Progress", replaySubShort: "A one-minute look at Today and the calendar",
   howRead: "How you read", howReadSub: "Arabic, transliteration and meaning in the tools",
   howStatus: "How statuses work", howStatusSub: "In congregation, on time, made up, missed, excused",
   howMakeups: "How make-ups work", howMakeupsSub: "What is added, and what comes off",
@@ -1563,4 +1563,69 @@ export const QGOAL = {
   none: "No reading counted yet. Pages turned in the reader and anything you add with “I read…” show here.",
   chartCap: "Reading in the app and in your own mushaf, together. There is no target line: every page is good.",
   goalLine: g => `Goal: ${g}`,
+};
+
+/* ---------- The onboarding tour (7 Dec 2026): offered on You're all set ("Show me around"), a spotlight tour of
+   Today (views/tour.js, steps from guide.tourSteps), and first-open tips on the calendar and Progress.
+   Strings marked HTML contain markup; everything else is plain text. ---------- */
+export const TOUR = {
+  // You're all set: the offer
+  offerT: "A quick look around",
+  offerP: "Where to log a prayer, your calendar of past days and prayer times ahead, and the rest of Zad. About a minute.",
+  showMe: "Show me around", skipOpen: "Skip, open Zad",
+  // what a screen reader says for the small icons inside the tips
+  icQibla: "The compass button", icMore: "the More button",
+  // 1 · the arch
+  nowT: "The prayer that’s in now",
+  nowP: "The arch shows it and the time left. When you’ve prayed it, tap <b>Prayed</b>.", // HTML
+  nowTools: (qibla, more, sunnah) => `${qibla} finds the Qibla, and ${more} has every other choice.${sunnah ? " Tick its sunnah prayers just below." : ""}`, // HTML (icons)
+  nextT: "The next prayer",
+  nextP: "The arch shows the next prayer and when it begins. Once it’s in, tap <b>Prayed</b> here when you’ve prayed it.", // HTML
+  nextTools: qibla => `${qibla} finds the Qibla.`, // HTML (icon)
+  remP: "Nothing is owed on an excused day. If you sit for dhikr at its time, tick <b>Remembrance at prayer time</b>.", // HTML
+  remTools: (qibla, more) => `${qibla} finds the Qibla, and ${more} has every other choice.`, // HTML (icons)
+  // 2 · the current prayer's row
+  rowT: "One tap to log",
+  notYet: "Not yet", onTime: "On time", inCong: "In congregation", taps: n => (n === 1 ? "1 tap" : `${n} taps`),
+  rowP: {
+    brother: "Tap a prayer once you’ve prayed it, and again if you prayed with the congregation. A third tap clears it.",
+    sister: "Tap a prayer once you’ve prayed it. Prayed with others? Tap again. A third tap clears it.",
+  },
+  holdP: excused => (excused
+    ? "For <b>missed</b>, <b>made up</b> or <b>excused</b>, press and hold the prayer. Nothing is owed on excused days."
+    : "For <b>missed</b> or <b>made up</b>, press and hold the prayer."), // HTML
+  // 3 · the calendar
+  calT: "Your days, past and ahead",
+  calAhead: day => `${day} · prayer times`,
+  calP: "Past days show what you logged: tap one to fill it in or fix it. Days ahead show their prayer times. Swipe for other months.",
+  // 4 · Good deeds and Make-ups
+  pillsT: "Good deeds and make-ups",
+  pillsDeeds: "<b>Good deeds</b> is your daily list. Choose a few, then tick them off here each day.", // HTML
+  pillsMk: "<b>Make-ups</b> counts the prayers you owe. Tap it each time you pray one back.", // HTML
+  deedsT: "Your good deeds", deedsP: "Choose a few deeds to keep up each day, then tick them off here.",
+  mkT: "Make-ups", mkP: "Zad counts the prayers you owe. Tap here each time you pray one back, and watch the number come down.",
+  // 5 · Read and Progress
+  tabsT: "Read and Progress",
+  readT: "Read", readP: "Your daily adhkār and Qurʾān, with a reading goal, and a new āyah, hadīth and duʿāʾ each week.",
+  readLine: icon => `${icon} <b>Read</b> has your daily adhkār and Qurʾān, with a reading goal, and a new āyah, hadīth and duʿāʾ each week.`, // HTML
+  progT: "Progress", progP: "What’s going well, one thing to work on, your week and charts.",
+  progLine: icon => `${icon} <b>Progress</b> shows what’s going well, one thing to work on, your week and charts.`, // HTML
+  progMkP: "Your make-ups: what you owe, and how it’s coming down.",
+  progMkLine: icon => `${icon} <b>Progress</b> keeps your make-ups: what you owe, and how it’s coming down.`, // HTML
+  // 6 · your initial
+  meT: "Settings",
+  meP: pv => `Tap your initial for Settings: prayer times, reminders and widgets, and what Zad shows.${pv ? " The ring beside it is your level." : ""}`,
+  meAgain: "You can take this tour again from <b>Help &amp; feedback</b>.", // HTML
+  // 7 · log from anywhere (the phone app; the web build ends on GUIDE.finishT)
+  finT: "Log from anywhere",
+  finP: "Each reminder has buttons, and a Zad widget logs a prayer in one tap. Add one from <b>Settings → Reminders &amp; widgets</b>.", // HTML
+  finRem: "Reminder", finWid: "Home-screen widget",
+  finFoot: "Small, consistent deeds are most beloved to Allah.",
+  // first-open tips (HTML)
+  tipCal: ["Tap a past day to see or change what you logged. Tap a day ahead for its prayer times.", "Swipe left or right for other months."],
+  tipRead: ["<b>For today</b> lists the readings you chose, with what’s due now at the top. Tick each one when you’re done.", "<b>This week</b> has a fresh āyah, hadīth, duʿāʾ and sīrah story every Sunday."],
+  tipProg: rest => [
+    "<b>Reflections</b> come first: what’s going well, and one gentle thing to work on.",
+    rest.length ? `Swipe across for ${rest.length === 1 ? `<b>${rest[0]}</b>` : `${rest.slice(0, -1).map(r => `<b>${r}</b>`).join(", ")} and <b>${rest.at(-1)}</b>`}.` : "",
+  ],
 };

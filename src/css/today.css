@@ -207,7 +207,8 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .zt-pill{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px;min-height:52px;padding:11px 12px 11px 14px;border-radius:var(--r-m);background:var(--neutral)!important;color:var(--ink)!important;text-align:left}
 .zt-pill .zt-pi{width:19px;height:19px;color:var(--acc2)}
 .zt-pill .l{flex:1;min-width:0;font-size:var(--t-sub);font-weight:600;line-height:1.2}
-.zt-pill em{display:block;font-style:normal;font-size:var(--t-foot);font-weight:400;color:var(--mute);margin-top:1px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zt-pill em{display:block;font-style:normal;font-size:var(--t-foot);font-weight:400;color:var(--mute);margin-top:1px;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+.zt-pill em .nw{white-space:nowrap} /* "3,186 prayers ·" / "45 fasts": wraps after the dot, never cut off (home.js wrapParts) */
 .zt-pill .zt-cv{width:16px!important;height:16px!important;color:var(--faint)}
 .zt-pills.one .zt-pill{flex:0 1 calc(50% - 5px)}
 .zt-rest > .zt-card,.zt-rest > .zt-more,.zt-rest > .zt-pv{margin-top:12px}

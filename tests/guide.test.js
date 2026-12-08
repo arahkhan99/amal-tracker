@@ -48,46 +48,73 @@ describe("reading answer → tool prefs", () => {
   });
 });
 
-describe("tour steps follow the features", () => {
-  it("everything on: 7 steps; Progress covers Make-ups, the calendar replaces Tracker", () => {
+describe("tour steps follow the features (7 Dec 2026: the arch, the row, the calendar, pills, tabs, Settings, finish)", () => {
+  it("everything on: 7 steps in order", () => {
     const S = fresh();
-    expect(ids(S)).toEqual(["prayer", "status", "deeds", "read", "progress", "calendar", "finish"]);
-    const pr = G.tourSteps(S).find(s => s.id === "progress");
-    expect(pr.tabs).toEqual(["progress"]);
-    expect(pr.variant).toBe("both");
-    expect(G.tourSteps(S).find(s => s.id === "calendar").target).toBe("cal");
+    expect(ids(S)).toEqual(["now", "row", "cal", "pills", "tabs", "me", "finish"]);
+    const st = G.tourSteps(S);
+    expect(st.find(s => s.id === "pills").variant).toBe("both");
+    expect(st.find(s => s.id === "tabs")).toMatchObject({ tabs: ["tools", "progress"], variant: "read+progress" });
+    expect(st.find(s => s.id === "cal").target).toBe("cal");
   });
-  it("Just prayers: no Good Deeds, Read, Progress or Make-ups", () => {
+  it("Just prayers: no pills and no tabs step", () => {
     const S = fresh(); F.applyPreset(S, "prayers");
-    expect(ids(S)).toEqual(["prayer", "status", "calendar", "finish"]);
+    expect(ids(S)).toEqual(["now", "row", "cal", "me", "finish"]);
+    expect(G.tourSteps(S)[0].sunnah).toBe(false); // sunnah prayers are off
   });
-  it("each switch removes only its own step", () => {
-    for (const [f, gone] of [["deeds", "deeds"], ["tools", "read"]]) {
-      const S = fresh(); F.setFeature(S, f, false); if (f === "tools") F.setFeature(S, "week", false);
-      expect(ids(S)).not.toContain(gone);
-      expect(ids(S)).toHaveLength(6);
-    }
+  it("Good deeds and Make-ups: the pills step names only what is on (and drops out when both are off)", () => {
     const S = fresh(); F.setFeature(S, "makeups", false);
-    expect(G.tourSteps(S).find(s => s.id === "progress").variant).toBe("progress");
-    F.setFeature(S, "makeups", true); F.setFeature(S, "progress", false);
-    expect(G.tourSteps(S).find(s => s.id === "progress").variant).toBe("makeups");
+    expect(G.tourSteps(S).find(s => s.id === "pills").variant).toBe("deeds");
+    F.setFeature(S, "makeups", true); F.setFeature(S, "deeds", false);
+    expect(G.tourSteps(S).find(s => s.id === "pills").variant).toBe("makeups");
+    expect(G.tourSteps(S, { mkPill: false }).map(s => s.id)).not.toContain("pills"); // nothing owed: no Make-ups pill on Today
     F.setFeature(S, "makeups", false);
-    expect(ids(S)).not.toContain("progress");
+    expect(ids(S)).not.toContain("pills");
   });
-  it("all tools hidden and no weekly readings hides the Read step (the tab is gone)", () => {
+  it("Read and Progress: one step around both tabs, or one of them; Progress without Progress itself is Make-ups", () => {
+    const S = fresh(); F.setFeature(S, "tools", false); F.setFeature(S, "week", false);
+    expect(G.tourSteps(S).find(s => s.id === "tabs")).toMatchObject({ tabs: ["progress"], variant: "progress" });
+    F.setFeature(S, "progress", false);
+    expect(G.tourSteps(S).find(s => s.id === "tabs")).toMatchObject({ tabs: ["progress"], variant: "makeups" });
+    F.setFeature(S, "makeups", false);
+    expect(ids(S)).not.toContain("tabs");
+    const R = fresh(); F.setFeature(R, "progress", false); F.setFeature(R, "makeups", false);
+    expect(G.tourSteps(R).find(s => s.id === "tabs")).toMatchObject({ tabs: ["tools"], variant: "read" });
+  });
+  it("all tools hidden and no weekly readings: Read is gone from the tabs step", () => {
     const S = fresh(); for (const t of F.TOOLS) F.setToolHidden(S, t, true);
-    expect(ids(S)).toContain("read"); // the weekly readings still live in Read
+    expect(G.tourSteps(S).find(s => s.id === "tabs").tabs).toContain("tools"); // the weekly readings still live in Read
     F.setFeature(S, "week", false);
-    expect(ids(S)).not.toContain("read");
+    expect(G.tourSteps(S).find(s => s.id === "tabs").tabs).toEqual(["progress"]);
   });
-  it("without the one-tap buttons, step 1 points at the Today chapter and Every choice is dropped", () => {
-    const S = fresh(), st = G.tourSteps(S, { hasDots: false });
-    expect(st.map(s => s.id)).not.toContain("status");
-    expect(st[0]).toMatchObject({ id: "prayer", target: "today", variant: "today" });
+  it("the row step follows brother / sister / not set, and excused days", () => {
+    const S = fresh();
+    store.applyGender(S, "m", { todayKey: "2026-11-14" }, NOW);
+    expect(G.tourSteps(S)[1]).toMatchObject({ id: "row", target: "row", variant: "brother", gender: "m", excused: false });
+    store.applyGender(S, "f", { todayKey: "2026-11-14" }, NOW);
+    expect(G.tourSteps(S)[1]).toMatchObject({ variant: "sister", gender: "f", excused: true });
+    store.applyGender(S, null, { todayKey: "2026-11-14" }, NOW);
+    expect(G.tourSteps(S)[1]).toMatchObject({ variant: "brother", gender: "", excused: true });
+    S.settings.excusedDays = false;
+    expect(G.tourSteps(S)[1].excused).toBe(false);
   });
-  it("always ends with You're all set", () => {
+  it("the arch step follows what the arch shows", () => {
+    const S = fresh();
+    expect(G.tourSteps(S)[0]).toMatchObject({ id: "now", target: "hero", variant: "pray", sunnah: true });
+    expect(G.tourSteps(S, { chips: false })[0].sunnah).toBe(false);
+    expect(G.tourSteps(S, { hero: "next" })[0]).toMatchObject({ variant: "next", sunnah: false });
+    expect(G.tourSteps(S, { hero: "remember" })[0].variant).toBe("remember");
+  });
+  it("the Settings step mentions the provisions ring only when provisions are on", () => {
+    const S = fresh();
+    expect(G.tourSteps(S).find(s => s.id === "me").pv).toBe(false);
+    S.settings.provisions = { on: true };
+    expect(G.tourSteps(S).find(s => s.id === "me").pv).toBe(true);
+  });
+  it("always ends with the finish card: Log from anywhere on the phone app, You're all set on the web", () => {
     const S = fresh(); F.applyPreset(S, "prayers");
-    expect(G.tourSteps(S).at(-1).id).toBe("finish");
+    expect(G.tourSteps(S).at(-1)).toMatchObject({ id: "finish", variant: "web" });
+    expect(G.tourSteps(S, { native: true }).at(-1)).toMatchObject({ id: "finish", variant: "native" });
   });
 });
 
@@ -105,9 +132,16 @@ describe("seen flags (S.settings.help)", () => {
     const S = fresh(); S.profile.onboarded = false; G.queueTour(S);
     expect(G.tourDue(S)).toBe(false);
   });
-  it("tool tips show once each, for Adhkār, Qurʾān and Hizb only", () => {
+  it("one-time tips show once each: Adhkār, Qurʾān, Hizb, and the first open of the calendar, Progress and Read", () => {
     const S = fresh();
+    expect(G.TIP_TOOLS).toEqual(["adhkar", "quran", "hizb", "cal", "progress", "read"]);
     for (const t of G.TIP_TOOLS) expect(G.tipDue(S, t)).toBe(true);
+    G.dismissTip(S, "cal");
+    expect(G.tipDue(S, "cal")).toBe(false);
+    expect(G.tipDue(S, "progress")).toBe(true);
+    G.dismissTip(S, "progress");
+    expect(G.tipDue(S, "progress")).toBe(false);
+    expect(S.settings.help.tips).toMatchObject({ cal: true, progress: true });
     expect(G.tipDue(S, "durud")).toBe(false);
     G.dismissTip(S, "adhkar");
     expect(G.tipDue(S, "adhkar")).toBe(false);

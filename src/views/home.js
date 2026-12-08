@@ -27,6 +27,7 @@ import { goalLine } from "./quran-goal.js";
 import { NAFL_ADDON } from "../rules/madhhab.js";
 import { qiblaDegrees } from "./qibla-page.js";
 import { registerReset, setHTML } from "./chapters.js";
+import { tourDue } from "../guide.js";
 import { READ, NAFL, SUNNAH_NAME, MEASURE } from "../strings.js";
 
 const { APP, COMMON, STATUS, HOME, TIMES, LOG, DEEDS, EXCUSED, SUNNAH_UI, TIER, WEEK_UI } = T;
@@ -871,6 +872,9 @@ function leadHTML(now, key) {
   return parts.join("");
 }
 /** A pill below the list ("Good deeds · 2 of 7", "Make-ups · 8 left"). */
+/** "3,186 prayers · 45 fasts" (plain text in): kept whole on one line when it fits, else it wraps after the "·"
+ *  and never mid-phrase, so a large number is never cut off. */
+export const wrapParts = t => { const a = esc(t).split(" · "); return a.length < 2 ? a[0] : a.map((x, i) => `<span class="nw">${x}${i < a.length - 1 ? " ·" : ""}</span>`).join(" "); };
 const pill = (icon, label, value, onclick, f) => `<button type="button" class="zt-pill" data-f="${f}" onclick="${onclick}">${ic(icon, "i zt-pi")}<span class="l">${label}<em>${value}</em></span>${ic("chev", "i zt-cv")}</button>`;
 /** Below the list: the two pills (Good deeds, then Make-ups), the provisions offer, the excused-day line, the footer. */
 function restHTML(now, key, lean) {
@@ -882,7 +886,7 @@ function restHTML(now, key, lean) {
   const mk = makeupsLine(S, key);
   if (mk) pills.push(mk.clear
     ? pill("madeup", esc(TODAY.makeups), esc(TODAY.makeupsClear), "A.mkSeeAll()", "mkline")
-    : pill("madeup", esc(TODAY.makeups), esc(TODAY.makeupsLeft(mk.prayers, mk.fasts)), "A.mkPick('today')", "mkline"));
+    : pill("madeup", esc(TODAY.makeups), wrapParts(TODAY.makeupsLeft(mk.prayers, mk.fasts)), "A.mkPick('today')", "mkline"));
   if (pills.length) parts.push(`<div class="zt-pills${pills.length === 1 ? " one" : ""}">${pills.join("")}</div>`);
   if (!isOn(S, "deeds")) parts.push(naflRow(key)); // with Good deeds on, the nafl are in its sheet
   const pvo = pvOffer(); // the one-time provisions offer
@@ -899,6 +903,7 @@ let setupSeen = !!S.profile?.onboarded;
 function welcomeOnce() {
   if (setupSeen || !S.profile?.onboarded) return;
   setupSeen = true;
+  if (tourDue(S)) return; // "Show me around": the tour greets them instead (views/tour.js)
   toast(TODAY.welcome((S.profile.name || "").trim()));
 }
 
