@@ -174,16 +174,27 @@ describe("when it runs", () => {
 
 describe("migration of older settings", () => {
   const older = () => store.normalize({ profile: { onboarded: true }, settings: { method: "Karachi", location: { lat: 41.8781, lng: -87.6298, label: "Chicago, IL" } } });
-  it("a saved location without a source is \"unknown\"; with location access it follows the phone and becomes gps", async () => {
+  it("a saved location without a source is \"unknown\"; somewhere else, Zad asks once a day (it may be a hand-picked city)", async () => {
     const S = older();
     expect(S.settings.location).toEqual({ lat: 41.88, lng: -87.63, label: "Chicago, IL", source: "unknown" });
     expect(S.settings.autoLocation).toBe(true);
     expect(travelEnabled(S.settings)).toBe(true);
     geo.pos = north(40);
     const d = deps();
-    expect(await checkTravel(S, d)).toBe(true);
+    expect(await checkTravel(S, d)).toBe(false);
+    expect(S.settings.location.source).toBe("unknown"); // not replaced silently
+    expect(d.commit).not.toHaveBeenCalled();
+    const [msg, opts] = d.toast.mock.calls[0];
+    expect(msg).toBe("Prayer times are for Chicago, IL. You seem to be in Milwaukee, WI.");
+    expect(opts.action.label).toBe("Use here");
+    // not again the same day
+    const d2 = deps({ now: 1e12 + TRAVEL_THROTTLE_MS + 1 });
+    await checkTravel(S, d2);
+    expect(d2.toast).not.toHaveBeenCalled();
+    // "Use here": the phone's place, now followed as "gps"
+    opts.action.run();
     expect(S.settings.location).toMatchObject({ label: "Milwaukee, WI", source: "gps" });
-    expect(d.toast).toHaveBeenCalledWith("Prayer times updated for Milwaukee, WI");
+    expect(d.commit).toHaveBeenCalledTimes(1);
   });
   it("\"unknown\" and still in the same place: marked gps quietly, label kept", async () => {
     const S = older();

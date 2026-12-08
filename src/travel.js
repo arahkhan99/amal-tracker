@@ -8,8 +8,9 @@
  * It updates quietly; the "Prayer times updated for …" toast shows only after a real trip (over 25 km) to a
  * place with another name.
  * A searched city (source "city") never changes on its own. An older save that didn't record how it was chosen
- * (source "unknown", saved before 15 Nov 2026) follows the phone too, but only when location access is already
- * allowed (a searched city almost never comes with it); the first reading then marks it "gps". A "gps" location is per phone: the cloud merge (store.mergeStates) keeps each
+ * (source "unknown", saved before 15 Nov 2026), with location access already allowed: still in the same place, it is
+ * marked "gps" quietly; somewhere else, Zad asks once a day ("Use here") instead of replacing a city that may have
+ * been picked by hand. A "gps" location is per phone: the cloud merge (store.mergeStates) keeps each
  * phone's own, so two signed-in phones in different places don't flip each other's times; a searched city
  * still syncs. The "Location updated" toast waits for the app lock (heldToast). Errors are swallowed and nothing about the
  * location is logged (crash reports must never carry it).
@@ -49,9 +50,9 @@ export function heldToast(isHeld, show) {
   };
 }
 
-let lastCheck = 0;
+let lastCheck = 0, askedOn = "";
 /** Tests only: forget the last check time. */
-export function _resetTravel() { lastCheck = 0; }
+export function _resetTravel() { lastCheck = 0; askedOn = ""; }
 
 /**
  * Run the check. deps: { locationGranted, quietPosition, cityName, commit, toast, now? }.
@@ -78,7 +79,20 @@ export async function checkTravel(S, deps) {
     if (!label || label === "Your location") label = TRAVEL.fallbackLabel;
     // The user may have changed the location (or the switch) while we were waiting
     if (S.settings.location !== saved || !travelEnabled(S.settings)) return false;
-    S.settings.location = { lat: pos.lat, lng: pos.lng, label, source: "gps" };
+    const next = { lat: pos.lat, lng: pos.lng, label, source: "gps" };
+    // An older save may be a city someone picked by hand (code review, 7 Dec 2026): don't replace it silently,
+    // ask once a day with a one-tap "Use here" (deps.toast's action); the answer makes it a "gps" location.
+    if (saved.source === "unknown") {
+      const day = new Date(now).toDateString();
+      if (askedOn === day) return false;
+      askedOn = day;
+      deps.toast(TRAVEL.askUse(saved.label || TRAVEL.fallbackLabel, label), { action: { label: TRAVEL.useHere, run: () => {
+        if (S.settings.location !== saved) return;
+        S.settings.location = next; deps.commit();
+      } } });
+      return false;
+    }
+    S.settings.location = next;
     deps.commit();
     if (label !== saved.label && distanceKm(saved, pos) > TRAVEL_TOAST_KM) deps.toast(TRAVEL.updated(label));
     return true;

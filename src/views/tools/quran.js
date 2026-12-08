@@ -219,14 +219,17 @@ export function quranAfter() {
   if (el) awake(true);
   if (el && !entered) { entered = true; if (!askNight(st) && n > 1 && cameFromHub) toast(TT.continuing(n)); cameFromHub = false; }
 }
-export function quranLeave() { trackStop(); entered = false; awake(false); statusBar(true); }
+export function quranLeave() { trackStop(); entered = false; if (lock) awake(false); statusBar(true); }
 
 /* ---------- full screen (7 Dec 2026) ---------- */
 let entered = false, cameFromHub = false, enterFrom = 0, lock = null;
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The phone's status bar (clock, battery) hides while reading and comes back with the bars. Native only. */
+let sbHidden = false;
 function statusBar(show) {
-  if (!isNative()) return;
+  // only when it changes: quranLeave runs on every redraw away from the reader (views/tools/index.js)
+  if (!isNative() || show === !sbHidden) return;
+  sbHidden = !show;
   import("@capacitor/status-bar").then(({ StatusBar }) => (show ? StatusBar.show() : StatusBar.hide())).catch(() => {});
 }
 function readerChrome() {

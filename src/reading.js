@@ -89,6 +89,18 @@ export function isThursdayNight(now, settings) {
 export function jumuahKey(now, settings) {
   return now.getDay() === 4 && now >= timesFor(now, settings).Maghrib ? dkey(addDays(now, 1)) : dkey(now);
 }
+/**
+ * The day a reading done at `now` belongs to. The night's readings (evening adhkār, Yā-Sīn's evening reading, al-Mulk,
+ * al-Wāqiʿah, the Manzil's evening half) run until Fajr, so after midnight they still belong to the evening before;
+ * al-Kahf and ad-Dukhān are kept under their Friday. Everything else: the calendar day.
+ */
+const NIGHT_READS = new Set(["evening", "yasinPm", "mulk", "waqiah"]);
+export function itemDayKey(S, id, now = new Date()) {
+  const set = S.settings;
+  if (id === "kahf" || id === "dukhan") return jumuahKey(now, set);
+  const night = NIGHT_READS.has(id) || (id === "manzil" && slotOf(now, set) === "evening");
+  return night && now < timesFor(now, set).Fajr ? dkey(addDays(now, -1)) : dkey(now);
+}
 /** "morning" from Fajr until ʿAsr, otherwise "evening" (the adhkār and Manzil rule). */
 export function slotOf(now, settings) {
   const t = timesFor(now, settings);
@@ -102,7 +114,7 @@ const hizbWeek = (S, now) => tools(S).hizb?.weeks?.[weekKey(now, HIZB_WEEK_START
 
 /** When the tool itself says item `id` is done today (ms), or 0. */
 function nativeDone(S, id, now) {
-  const key = dkey(now), set = S.settings;
+  const key = itemDayKey(S, id, now), set = S.settings;
   switch (id) {
     case "morning": case "evening": return tools(S).adhkar?.[key]?.[id]?.done || 0;
     case "hizb": return hizbWeek(S, now).read?.[manzilFor(now)] || 0;
@@ -116,7 +128,7 @@ const ensure = (o, k, init = {}) => (o[k] ||= init);
 const prune = (obj, n) => { const ks = Object.keys(obj).sort(); while (ks.length > n) delete obj[ks.shift()]; };
 
 function setNative(S, id, on, now) {
-  const key = dkey(now), set = S.settings, t = (S.tools ||= {});
+  const key = itemDayKey(S, id, now), set = S.settings, t = (S.tools ||= {});
   const stamp = on ? now.getTime() : 0;
   // Unticking removes the stamp with a note (store.clearToolStamp), so the cloud copy's stamp can't bring it back
   const put = (obj, k, path) => { if (on) { obj[k] = stamp; store.noteToolSet(S, path); } else store.clearToolStamp(S, path); };
@@ -157,7 +169,7 @@ function deedOf(S, id, key) {
 
 /** Whether item `id` is done today: its good deed is ticked, or the tool says so. */
 export function isReadDone(S, id, now = new Date()) {
-  const key = dkey(now), deed = deedOf(S, id, key);
+  const key = itemDayKey(S, id, now), deed = deedOf(S, id, key);
   return !!(deed && store.getDay(S, key).amal[deed]?.done) || nativeDone(S, id, now) > 0;
 }
 
@@ -167,7 +179,7 @@ export function isReadDone(S, id, now = new Date()) {
  */
 export function setReadDone(S, id, on, now = new Date()) {
   if (!ITEM[id]) return false;
-  const key = dkey(now), deed = deedOf(S, id, key);
+  const key = itemDayKey(S, id, now), deed = deedOf(S, id, key);
   if (deed) {
     const cur = store.getDay(S, key).amal[deed];
     if (on && !cur?.done) store.setAmal(S, key, deed, true, "", now);
@@ -186,8 +198,8 @@ export function setReadDone(S, id, on, now = new Date()) {
 export function markRead(S, id, now = new Date()) {
   const set = S.settings;
   if (id === "kahf" || id === "dukhan") return store.setRead(S, jumuahKey(now, set), id, !!readDay(S, jumuahKey(now, set))[id]);
-  if (id === "manzil") { const m = tools(S).manzil?.[dkey(now)]; return store.setRead(S, dkey(now), "manzil", !!(m?.morning || m?.evening)); }
-  if (id === "hizb" || id === "mulk" || id === "waqiah" || YASIN.includes(id)) return store.setRead(S, dkey(now), id, nativeDone(S, id, now) > 0);
+  if (id === "manzil") { const k = itemDayKey(S, "manzil", now), m = tools(S).manzil?.[k]; return store.setRead(S, k, "manzil", !!(m?.morning || m?.evening)); }
+  if (id === "hizb" || id === "mulk" || id === "waqiah" || YASIN.includes(id)) return store.setRead(S, itemDayKey(S, id, now), id, nativeDone(S, id, now) > 0);
   return false;
 }
 

@@ -8,7 +8,7 @@ import { TT } from "./strings-tools.js";
 import { quranBlock, quranFont } from "./qtext.js";
 import { doneBar } from "./donebar.js";
 import { readerHead } from "./core.js";
-import { markRead } from "../../reading.js";
+import { markRead, itemDayKey } from "../../reading.js";
 import { commit } from "../../app.js";
 
 /** "morning" from Fajr until ʿAsr, otherwise "evening" (the same rule as the adhkār). */
@@ -17,7 +17,8 @@ export function manzilSlot(now = NOW()) {
   return now >= t.Fajr && now < t.Asr ? "morning" : "evening";
 }
 /** S.tools.manzil[day] = { morning?: ms, evening?: ms } */
-export const manzilDone = (slot, key = todayKey()) => S.tools?.manzil?.[key]?.[slot] || 0;
+// the evening half after midnight still belongs to the evening before (reading.js itemDayKey)
+export const manzilDone = (slot, key = itemDayKey(S, "manzil", NOW())) => S.tools?.manzil?.[key]?.[slot] || 0;
 
 const cache = new Map(); // n -> block | "loading" | "fail"
 let pending = false;
@@ -69,7 +70,7 @@ A.mzTr = on => { prefs().manzilTr = !!on; persist(); redraw(); };
 A.mzDone = () => {
   const slot = manzilSlot(NOW());
   const m = part("manzil", {});
-  const k = todayKey();
+  const k = itemDayKey(S, "manzil", NOW());
   m[k] ||= {};
   if (m[k][slot]) { store.clearToolStamp(S, `manzil/${k}/${slot}`); toast(TT.undone); } // with a note, so a sync can't bring it back
   else { m[k][slot] = Date.now(); store.noteToolSet(S, `manzil/${k}/${slot}`); toast(TT.mzReadToast(slot === "morning" ? TT.morning : TT.evening)); }

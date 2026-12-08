@@ -1360,6 +1360,7 @@ export const TRAVEL = {
   fallbackLabel: "Current location",
   // An older saved location (source "unknown") shows this instead of the switch
   unknownHint: "Tap “Use my current location” to let prayer times follow you when you travel.",
+  askUse: (saved, here) => `Prayer times are for ${saved}. You seem to be in ${here}.`, useHere: "Use here",
 };
 
 /* ---------- Read tab: chapters For today · Qurʾān · Adhkār (views/read.js, src/reading.js) ---------- */

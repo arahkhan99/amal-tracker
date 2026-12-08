@@ -130,8 +130,9 @@ export function normalize(s, now = new Date()) {
   // Only approximate location is kept (about 1 km); round anything saved before that rule
   const loc = out.settings.location;
   // source: older saves didn't record how the location was chosen and it can't be told apart afterwards, so a
-  // missing source is "unknown": the travel check (src/travel.js) leaves it alone, since it may be a hand-picked
-  // city. "Use my current location" sets "gps" (travel updates on), searching a city sets "city".
+  // missing source is "unknown": since it may be a hand-picked city, the travel check (src/travel.js) never replaces
+  // it silently; it asks once a day ("Use here"). "Use my current location" sets "gps" (travel updates on), searching a
+  // city sets "city".
   if (loc && typeof loc.lat === "number") out.settings.location = { ...loc, lat: roundCoord(loc.lat), lng: roundCoord(loc.lng), source: LOC_SOURCES.includes(loc.source) ? loc.source : "unknown" };
   out.settings.autoLocation = out.settings.autoLocation !== false;
   out.qada = { ...d.qada, ...(s.qada || {}) };
@@ -657,8 +658,9 @@ function mergeCore(local, remote) {
     // day.first: the earliest stamp from either copy wins, whichever side's edit is kept
     const first = [a?.first, b?.first].filter(x => x > 0).sort((x, y) => x - y)[0];
     if (first && d.first !== first) d = { ...d, first };
-    // day.quran (the Qurʾān goal's reading): both copies' pages, each phone's minutes and the "I read…" entries stay
-    if (a?.quran && b?.quran && a !== b) d = { ...d, quran: mergeQuranDay(a.quran, b.quran) };
+    // day.quran (the Qurʾān goal's reading): both copies' pages, each phone's minutes and the "I read…" entries stay,
+    // also when only one copy has it (the other side's newer edit of the day, e.g. a prayer log, must not drop it)
+    if ((a?.quran || b?.quran) && a !== b) d = { ...d, quran: a?.quran && b?.quran ? mergeQuranDay(a.quran, b.quran) : JSON.parse(JSON.stringify(a?.quran || b?.quran)) };
     out.days[k] = d;
   }
   // Levels never go down: keep the higher best level shown on either phone
@@ -725,11 +727,13 @@ function joinNotes(a, b, now = Date.now()) {
 }
 
 /** Drop every stamp in tools `t` that a (positive) note says was cleared after it was set. */
+/** A done stamp is a time in ms; counters (khatms, page numbers, adhkār counts) are small numbers and never stamps. */
+const isStamp = v => typeof v === "number" && v > 1e12;
 function applyNotes(t, notes) {
   for (const [p, at] of Object.entries(notes)) {
     if (!(at > 0)) continue;
     const keys = p.split("/"), last = keys.pop(), parent = atPath(t, keys);
-    if (isObj(parent) && typeof parent[last] === "number" && parent[last] <= at) delete parent[last];
+    if (isObj(parent) && isStamp(parent[last]) && parent[last] <= at) delete parent[last];
   }
 }
 
@@ -762,7 +766,7 @@ function stampLeaves(t, prefix = "", out = new Map()) {
   for (const [k, v] of Object.entries(t)) {
     if (!prefix && (k === "cleared" || k === "prefs")) continue;
     const p = prefix ? `${prefix}/${k}` : k;
-    if (typeof v === "number") out.set(p, v);
+    if (isStamp(v)) out.set(p, v); // done stamps only: an Undo that drops a counter must not tombstone it
     else if (isObj(v)) stampLeaves(v, p, out);
   }
   return out;

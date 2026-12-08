@@ -16,6 +16,7 @@
  * declination here (heading_true = heading_magnetic + declination) — a native compass plugin on iOS can give
  * trueHeading directly once location permission is granted.
  */
+import { distanceKm as greatCircleKm } from "./travel.js";
 
 /** The Kaʿbah, Makkah. */
 export const KAABA = Object.freeze({ lat: 21.4225, lng: 39.8262 });
@@ -46,12 +47,8 @@ export function bearing(a, b = KAABA) {
   return norm360(Math.atan2(y, x) / RAD);
 }
 
-/** Great-circle (haversine) distance in km. */
-export function distanceKm(a, b = KAABA) {
-  const dLat = (b.lat - a.lat) * RAD, dLng = (b.lng - a.lng) * RAD;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(h)));
-}
+/** Great-circle (haversine) distance in km: the one in travel.js, from here to the Kaʿbah by default. */
+export const distanceKm = (a, b = KAABA) => greatCircleKm(a, b);
 
 /** Whether a location is usable: finite lat in [-90, 90] and lng in [-180, 180]. */
 export function validLocation(loc) {

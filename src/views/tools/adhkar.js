@@ -11,6 +11,7 @@ import { quranBlock, quranFont, refLabel } from "./qtext.js";
 import { doneBar } from "./donebar.js";
 import { readerHead } from "./core.js";
 import { bandBar } from "../../band.js";
+import { itemDayKey } from "../../reading.js";
 
 /* ---------- which set is open ---------- */
 export function autoSet(now = NOW()) {
@@ -21,11 +22,14 @@ export const eveningOpen = (now = NOW()) => now >= timesFor(now, S.settings).Asr
 
 /* ---------- saved counts: S.tools.adhkar[day][set] = { c: { n: [count per unit] }, done: ms } ---------- */
 const units = it => (it.count != null ? [it.count] : it.parts.map(p => p.count || 1));
-const store_ = (set, key = todayKey()) => { const a = part("adhkar", {}); a[key] ||= {}; return (a[key][set] ||= { c: {} }); };
-export function setState(set, key = todayKey()) { const a = S.tools?.adhkar?.[key]?.[set]; return a || { c: {} }; }
+// The day a set's counts and tick belong to: the evening set after midnight still belongs to the evening before,
+// until Fajr (reading.js itemDayKey), so ticking it at 00:30 doesn't count as the next evening.
+const setKey = set => itemDayKey(S, set, NOW());
+const store_ = (set, key = setKey(set)) => { const a = part("adhkar", {}); a[key] ||= {}; return (a[key][set] ||= { c: {} }); };
+export function setState(set, key = setKey(set)) { const a = S.tools?.adhkar?.[key]?.[set]; return a || { c: {} }; }
 const countsOf = (st, it) => { const need = units(it); const c = st.c[it.n] || []; return need.map((_, i) => Math.min(c[i] || 0, need[i])); };
 const itemDone = (st, it) => countsOf(st, it).every((c, i) => c >= units(it)[i]);
-export function progress(set, key = todayKey()) {
+export function progress(set, key = setKey(set)) {
   const st = setState(set, key);
   let said = 0, total = 0, done = 0;
   for (const it of ADHKAR) {
@@ -139,7 +143,7 @@ export function adhkarView() {
   pending = needQ;
   const bar = doneBar(set, { next: pg.complete ? "" : "A.readNextCard('.tl-ad,.tl-fold')" });
   const doneCard = pg.complete ? `<div class="tl-donec"><div class="tl-dtick">${I.check}</div><div><b>${TT.doneCard(title)}</b><span>${TT.doneMeta(pg.n, pg.total)}</span></div></div>
-    ${bar ? "" : `<div class="tl-dnote">${amalIs(amalId(set)) ? `<span>${TT.ticked(title)}</span><button type="button" onclick="A.tlUntick('${set}')">${COMMON.undo}</button>` : `<span>${TT.eveningOpensAt(fmt12(t.Asr))}</span>`}</div>`}` : "";
+    ${bar ? "" : `<div class="tl-dnote">${amalIs(amalId(set), setKey(set)) ? `<span>${TT.ticked(title)}</span><button type="button" onclick="A.tlUntick('${set}')">${COMMON.undo}</button>` : `<span>${TT.eveningOpensAt(fmt12(t.Asr))}</span>`}</div>`}` : "";
   const evHint = set === "morning" && !pg.complete ? "" : "";
   // the band (band.js): "‹ Read", the title and Aa; the set (Morning · Evening) as chips; the time line; the progress
   return `${readerHead({ title, aa: "adhkar", cls: "tl-rd", lead: `${isAuto ? `<span class="tl-autob">${TT.auto}</span> ` : ""}${esc(auto)}`,
@@ -175,8 +179,8 @@ A.tlTap = n => {
   const pg = progress(set);
   if (pg.complete && !wasComplete) {
     st.done = Date.now();
-    store.noteToolSet(S, `adhkar/${todayKey()}/${set}/done`);
-    tickAmal(amalId(set));
+    store.noteToolSet(S, `adhkar/${setKey(set)}/${set}/done`);
+    tickAmal(amalId(set), setKey(set));
     prune(S.tools.adhkar);
     commit(); // ticks the good deed and redraws
     toast(TT.ticked(set === "morning" ? TT.morningTitle : TT.eveningTitle), { undo: () => A.tlUntick(set) });
@@ -191,8 +195,8 @@ A.tlTap = n => {
   }
 };
 A.tlUntick = set => {
-  untickAmal(amalId(set));
-  store.clearToolStamp(S, `adhkar/${todayKey()}/${set}/done`); // with a note, so a sync can't tick it again
+  untickAmal(amalId(set), setKey(set));
+  store.clearToolStamp(S, `adhkar/${setKey(set)}/${set}/done`); // with a note, so a sync can't tick it again
   commit(); // keeps the counts, only the tick is removed
   toast(TT.undone);
 };

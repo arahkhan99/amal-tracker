@@ -16,7 +16,7 @@ import { S, A, NOW, todayKey, esc, I, T, open, redraw, openSheet, toast, COMMON 
 import { UI, commit, avatarBtn, render, onRender } from "../app.js";
 import * as store from "../store.js";
 import { makeChapters, setHTML } from "./chapters.js";
-import { readItems, todayGroups, setReadDone, isReadDone, isJumuah, isThursdayNight, slotOf, jumuahKey, SURAH_READS } from "../reading.js";
+import { readItems, todayGroups, setReadDone, isReadDone, isJumuah, isThursdayNight, slotOf, jumuahKey, SURAH_READS, itemDayKey } from "../reading.js";
 import { toolVisible, isOn, visibleTools } from "../features.js";
 import { READ, GUIDE, PRAYER_NAME, NAV, QGOAL, WEEK_UI, TOUR } from "../strings.js";
 import { firstTip } from "./tour.js";
@@ -325,13 +325,18 @@ A.readAll = () => { A.readOpen("quranCont"); setTimeout(() => A.tlGoTo?.("surah"
 A.readTick = id => {
   const now = NOW(), key = todayKey();
   const it = readItems(S, now, { all: true }).find(x => x.id === id); if (!it) return; // all: also from the Good deeds sheet
-  const snap = JSON.stringify({ tools: S.tools || {}, day: S.days[key] ?? null });
+  // the tick can land on another day's record too: al-Kahf / ad-Dukhān under Friday, a night reading after midnight
+  // under the evening before (reading.js itemDayKey); Undo puts back every record it touched
+  const keys = [...new Set([key, itemDayKey(S, id, now)])];
+  const snap = JSON.stringify({ tools: S.tools || {}, days: Object.fromEntries(keys.map(k => [k, S.days[k] ?? null])) });
   setReadDone(S, id, !it.done, now);
   commit();
   toast(it.done ? READ.unticked : READ.ticked(it.title), { undo: () => {
     const s = JSON.parse(snap);
     store.restoreTools(S, s.tools); // notes what the Undo removes, so the next sync can't bring it back
-    if (s.day) { S.days[key] = s.day; s.day.u = Date.now(); } else S.days[key] = { prayers: {}, amal: {}, note: "", u: Date.now() };
+    for (const [k, d] of Object.entries(s.days)) {
+      if (d) { S.days[k] = d; d.u = Date.now(); } else if (S.days[k]) S.days[k] = { prayers: {}, amal: {}, note: "", u: Date.now() };
+    }
     commit();
   } });
 };

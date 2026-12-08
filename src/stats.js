@@ -313,7 +313,8 @@ export function readDayState(S, key, id, now = new Date(), reads = readsByDay(S)
   const date = parseKey(key);
   if (key > dkey(now)) return "future";
   if (!tracked(S, date, now)) return "untracked";
-  if (id === "kahf" && date.getDay() !== 5) return "na";
+  // the weekly readings kept under Friday: al-Kahf (Jumuʿah) and ad-Dukhān (Thursday night)
+  if ((id === "kahf" || id === "dukhan") && date.getDay() !== 5) return "na";
   const day = getDay(S, key);
   if (countedReads(day, reads[key]).includes(id)) return "done";
   if (day.excused && id !== "hizb") return "excused";

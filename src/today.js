@@ -248,7 +248,9 @@ export function naflShown(S, key = "") {
  */
 export function naflTimes(key, settings, now = new Date()) {
   const d = parseKey(key), t = timesFor(d, settings), m = 60000;
-  const fajr = now < t.Fajr || key !== dkey(now) ? t.Fajr : timesFor(addDays(d, 1), settings).Fajr;
+  // Tahajjud runs until the Fajr that ends the night: this morning's while it's still before Fajr today, otherwise
+  // the next morning's (also for a past day opened from the calendar)
+  const fajr = key === dkey(now) && now < t.Fajr ? t.Fajr : timesFor(addDays(d, 1), settings).Fajr;
   return {
     ishraq: new Date(+t.Sunrise + FORBIDDEN_MIN.afterSunrise * m),
     duha: new Date(+t.Dhuhr - FORBIDDEN_MIN.beforeZuhr * m),
