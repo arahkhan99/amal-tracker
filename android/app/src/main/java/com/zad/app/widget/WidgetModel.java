@@ -51,6 +51,11 @@ public final class WidgetModel {
     }
 
     public String date, hijri;
+    /** The day as the widgets write it: "Wed 25 Nov" (the phone's language), the Hijri date without its year
+     *  ("15 Jumada al-Akhirah") and short ("15 Jumada II", for the small widget). */
+    public String dateLabel, hijriNoYear, hijriShort;
+    /** The time of day, at the app's prayer boundaries (src/band.js bandAt): dawn | day | afternoon | dusk | night. */
+    public String band;
     public String mode; // "now" | "logged" | "next"
     public String action; // "log" | "remember" | null (only in mode "now")
     public String focusP, focusName, focusDate, focusTimeLabel;
@@ -231,6 +236,11 @@ public final class WidgetModel {
             m.use24 = use24;
             m.date = todayKey;
             m.hijri = today.raw.optString("hijri", "");
+            m.dateLabel = new SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(new Date(now));
+            m.hijriNoYear = m.hijri.replaceAll("\\s+\\d+( AH)?$", "");
+            m.hijriShort = shortHijri(m.hijriNoYear);
+            m.band = now < today.time("Fajr") ? "night" : now < today.time("Sunrise") ? "dawn" : now < today.time("Asr") ? "day"
+                : now < today.time("Maghrib") ? "afternoon" : now < today.time("Isha") ? "dusk" : "night";
             String g = snap.optString("gender", "");
             m.gender = snap.isNull("gender") || g.isEmpty() ? null : g;
             m.excusedToday = snap.has("excused") ? snap.optBoolean("excused") : today.excused;
@@ -347,6 +357,17 @@ public final class WidgetModel {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** The long Hijri month names shortened for the small widget (src/hijri.js HIJRI_MONTHS). */
+    private static final String[][] HIJRI_SHORT = {
+        { "Rabi' al-Awwal", "Rabi' I" }, { "Rabi' al-Thani", "Rabi' II" }, { "Jumada al-Ula", "Jumada I" },
+        { "Jumada al-Akhirah", "Jumada II" }, { "Dhu al-Qa'dah", "Dhul-Qa'dah" }, { "Dhu al-Hijjah", "Dhul-Hijjah" },
+    };
+
+    static String shortHijri(String s) {
+        for (String[] r : HIJRI_SHORT) s = s.replace(r[0], r[1]);
+        return s;
     }
 
     static Tap parseTap(String json) {

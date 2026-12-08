@@ -3,4 +3,6 @@
     <!-- One-tap buttons on the widgets (zw_part_actions) -->
     <dimen name="zw_btn_h">40dp</dimen>
     <dimen name="zw_btn_text">14sp</dimen>
+    <!-- The widget card corner (values-v31: the launcher's own) -->
+    <dimen name="zw_radius">24dp</dimen>
 </resources>

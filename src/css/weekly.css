@@ -1,0 +1,26 @@
+/* Read → For today: the This week card (7 Dec 2026, option 3; views/read.js weekCard). The āyah of the week itself
+   (Arabic, translation, reference), then a hairline and "Also" chips for the week's other readings; the chevron, or a
+   tap on the row around the chips, opens the full This week sheet. A plain card: --card, a hairline, --r-m. */
+#v-tools .rd-wc{display:block;width:100%;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-m);padding:14px 16px 2px;margin:0 0 20px}
+.rd-wc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--t-foot);font-weight:600;line-height:1.35;color:var(--mute)}
+.rd-wc-top > span{min-width:0}
+.rd-wc-top .rg{white-space:nowrap}
+.rd-wc-top .rd-new{flex:none}
+/* the āyah: one button, opening its sheet */
+#v-tools .rd-wc-ay{display:flex;flex-direction:column;align-items:center;width:100%;text-align:center;padding:6px 0 12px;color:var(--ink);border-radius:var(--r-s)}
+.rd-wc-ay .ar{display:block;max-width:100%;direction:rtl;font-family:"DigitalKhatt IndoPak","Amiri Quran",var(--serif);font-size:var(--t-title2);line-height:1.9;color:var(--arabic);text-wrap:balance;overflow-wrap:normal;word-break:normal}
+.rd-wc-ay.long .ar{font-size:var(--t-title3);line-height:2}
+.rd-wc-ay .en{font-family:var(--serif);font-size:var(--t-body);line-height:1.45;color:var(--ink);margin-top:2px;text-wrap:pretty;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+/* a long passage: the Arabic always in full, its translation to three lines (the whole of it a tap away) */
+.rd-wc-ay.long .en{-webkit-line-clamp:3}
+.rd-wc-ay .src{display:block;font-size:var(--t-foot);color:var(--faint);margin-top:4px}
+/* Also · Hadīth · Duʿāʾ · Sīrah · › — the chevron's tap area spreads over the row, under the chips */
+.rd-wc-more{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding:8px 0 10px}
+.rd-wc.empty .rd-wc-more{margin-top:12px}
+.rd-wc-more .lb{font-size:var(--t-foot);color:var(--mute);margin-right:2px}
+#v-tools .rd-wc-ch{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:16px;background:var(--neutral);color:var(--ink);font-size:var(--t-foot);font-weight:600;white-space:nowrap}
+.rd-wc-ch .rd-ndot{width:6px;height:6px}
+#v-tools .rd-wc-all{margin-left:auto;display:grid;place-items:center;width:32px;height:32px;margin-right:-6px;color:var(--faint)}
+.rd-wc-all::after{content:"";position:absolute;inset:0}
+.rd-wc-all svg{width:18px;height:18px}

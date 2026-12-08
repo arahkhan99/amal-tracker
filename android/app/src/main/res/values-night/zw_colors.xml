@@ -21,4 +21,8 @@
     <color name="zw_excused">#7D8B83</color>
     <color name="zw_mark_ink">#13281F</color>
     <color name="zw_ring">#56665E</color>
+    <!-- the girih lines (zw_girih), strongest in the corner -->
+    <color name="zw_pattern">#2BD6B868</color>
+    <color name="zw_pattern_mid">#10D6B868</color>
+    <color name="zw_pattern_end">#00D6B868</color>
 </resources>

@@ -2,21 +2,24 @@
 <!-- Large widget (RemoteViews): the current prayer and the day's five prayers, each open one with its one-tap buttons. Filled in by WidgetRenderer.java. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/zw_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/zw_bg_card" android:orientation="vertical" android:padding="16dp">
-    <LinearLayout android:id="@+id/zw_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
-        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                <ImageView android:id="@+id/zw_tag_dot" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/zw_dot_now" android:importantForAccessibility="no" />
-                <TextView android:id="@+id/zw_tag" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
-                    android:text="Now" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
-            </LinearLayout>
+    <!-- Now / Next and the day ("Wed 25 Nov · 15 Jumada al-Akhirah 1448"), then the name and the countdown -->
+    <LinearLayout android:id="@+id/zw_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:id="@+id/zw_tag_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:id="@+id/zw_tag_dot" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/zw_dot_now" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/zw_tag" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+                android:text="Now" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
+            <TextView android:id="@+id/zw_date" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:gravity="end"
+                android:text="Wed 25 Nov · 15 Jumada al-Akhirah 1448" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
             <TextView android:id="@+id/zw_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:fontFamily="serif" android:text="ʿAsr" android:textColor="@color/zw_ink" android:textSize="28sp" android:maxLines="1" />
-        </LinearLayout>
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:orientation="vertical" android:gravity="end">
-            <Chronometer android:id="@+id/zw_countdown" android:countDown="true" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="@color/zw_ink" android:textSize="22sp" android:textStyle="bold" android:maxLines="1" />
-            <TextView android:id="@+id/zw_countdown_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="left · until 16:05" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:orientation="vertical" android:gravity="end">
+                <Chronometer android:id="@+id/zw_countdown" android:countDown="true" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="@color/zw_ink" android:textSize="22sp" android:textStyle="bold" android:maxLines="1" />
+                <TextView android:id="@+id/zw_countdown_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="left · until 16:05" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
     <!-- Only when the open prayer isn't one of today's rows (last night's ʿIshāʾ, after midnight) -->

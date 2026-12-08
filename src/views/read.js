@@ -4,7 +4,8 @@
  * each chapter scrolls on its own). The readers themselves are views/tools/*; tools/index.js draws them.
  *
  * - For today: "Today's reading · n of m done", each due reading with Read / Open and a tick (rules: src/reading.js;
- *   a tick writes the same day log as the Good deeds sheet), then "This week" as one row (the weekly readings sheet).
+ *   a tick writes the same day log as the Good deeds sheet), under the This week card (the āyah of the week, chips for
+ *   the week's other readings, and a chevron to the weekly readings sheet).
  *   With a Qurʾān goal (views/quran-goal.js) the recitation row shows its progress ("3 of 5 pages today" and a bar),
  *   opens the reader when tapped, and has "I read…" for reading in your own mushaf.
  * - Qurʾān: continue reading, the reading goal's card, al-Kahf, al-Mulk, Manzil, all sūrahs and juzʾ.
@@ -150,10 +151,12 @@ function goalRow(it, gs) {
 }
 const tickBtn = it => `<button type="button" class="rd-tick" data-f="t-${it.id}" role="checkbox" aria-checked="${it.done}" aria-label="${esc(READ.markDone(it.title))}" onclick="A.readTick('${it.id}')"><span class="rd-bx${it.done ? " on" : ""}">${it.done ? I.check : ""}</span></button>`;
 
-/* ---------- This week (layout A): one slim card at the top of For today; its sheet has This week and This month ---------- */
+/* ---------- This week: a card at the top of For today showing the āyah of the week (7 Dec 2026, option 3; styles in
+   css/weekly.css); its chevron opens the sheet with This week and This month ---------- */
 // What has been opened is kept on this device under the same keys as Home's weekly tiles (views/home.js weekTiles):
 // weekly items under the week ("2026-11-15ayah"), the month's sunnah under the month, the Sahābī's fact under the day.
-// The card's "New" dot: from Sunday (a new week key) until its sheet is opened that week ("2026-11-15wk").
+// The card's "New" dot: from Sunday (a new week key) until the week is opened that week ("2026-11-15wk"): its sheet, or a
+// reading opened from the card. Each chip's dot follows its own reading's key.
 const OPENED = "zad-wk-opened";
 const readOpened = () => { try { return JSON.parse(localStorage.getItem(OPENED) || "{}"); } catch (e) { return {}; } };
 function markOpened(k) { try { const o = readOpened(); o[k] = 1; localStorage.setItem(OPENED, JSON.stringify(o)); } catch (e) { /* private mode */ } }
@@ -173,12 +176,35 @@ function weekContent(now) {
   if (!contentReady()) whenContent(render);
   try { return thisWeek(now); } catch (e) { return null; } // content not loaded yet
 }
+/** "15–21 Nov", or "29 Nov – 5 Dec" across a month. */
+const shortRange = c => {
+  const a = c.weekStart, b = c.weekEnd, m = d => MON3[d.getMonth()];
+  return a.getMonth() === b.getMonth() ? READ.weekRangeSame(a.getDate(), b.getDate(), m(b)) : WEEK_UI.weekRange(`${a.getDate()} ${m(a)}`, `${b.getDate()} ${m(b)}`);
+};
+/** The translation as the card quotes it (no trailing comma or dash), and the reference without the sūrah's name. */
+const quoteEn = en => READ.weekQuote(String(en || "").trim().replace(/[\s,;:—–-]+$/, ""));
+const shortRef = src => String(src || "").replace(/\s*\(.*\)\s*$/, "");
+/** The This week card (7 Dec 2026, option 3): the āyah of the week itself, then "Also" chips for the week's other
+ *  readings (a gold dot while one is unopened) and a chevron to the full sheet (which keeps the month's Sahābī and sunnah). */
 function weekCard(now) {
   if (!isOn(S, "week")) return "";
-  const c = weekContent(now), title = c?.ayah?.title || c?.ayah?.en || READ.verseOfWeek;
-  const isNew = !!c && weekIsNew(c.weekKey);
-  return `<button type="button" class="zt-card rd-wk" data-f="week" onclick="A.readWeek()" aria-label="${esc(READ.weekCardLabel(title, isNew))}">${tile("leaf")}<span class="t"><span class="rd-wk1">${esc(READ.thisWeek)}${isNew ? `<i class="rd-new">${esc(READ.weekNew)}</i>` : ""}</span><b>${esc(title)}</b></span>${chev}</button>`;
+  const c = weekContent(now); if (!c) return "";
+  const opened = readOpened(), isNew = weekIsNew(c.weekKey, opened), ay = c.ayah || {}, ar = ay.ar || "";
+  const head = `<div class="rd-wc-top"><span>${esc(WEEK_UI.ayah)} · <span class="rg">${esc(shortRange(c))}</span></span>${isNew ? `<i class="rd-new">${esc(READ.weekNew)}</i>` : ""}</div>`;
+  const size = ar.length > 90 ? " long" : ""; // a passage of more than one short āyah: a step smaller
+  const body = ar ? `<button type="button" class="rd-wc-ay${size}" data-f="wc-ayah" onclick="A.readWeekItem('ayah')"><span class="ar" lang="ar" dir="rtl">${esc(ar)}</span>${ay.en ? `<span class="en">${esc(quoteEn(ay.en))}</span>` : ""}${ay.src ? `<span class="src">${esc(shortRef(ay.src))}</span>` : ""}</button>` : "";
+  const chip = id => {
+    const seen = !!opened[weekItemKey(id, now, c.weekKey)];
+    return `<button type="button" class="rd-wc-ch" data-f="wc-${id}" onclick="A.readWeekItem('${id}')" aria-label="${esc(READ.weekChipLabel(WEEK_UI[id], !seen))}">${seen ? "" : '<i class="rd-ndot" aria-hidden="true"></i>'}${esc(WEEK_UI.tabs[id])}</button>`;
+  };
+  const more = `<div class="rd-wc-more"><span class="lb">${esc(READ.weekAlso)}</span>${WEEK_ITEMS.week.filter(id => id !== "ayah").map(chip).join("")}<button type="button" class="rd-wc-all" data-f="week" onclick="A.readWeek()" aria-label="${esc(READ.weekAll)}">${I.chev}</button></div>`;
+  return `<section class="rd-wc${ar ? "" : " empty"}" aria-label="${esc(READ.weekCardLabel(ay.title || ay.en || READ.verseOfWeek, isNew))}">${head}${body}${more}</section>`;
 }
+/** A reading opened from the card: the week counts as opened (its "New" goes), then the reading's own sheet. */
+A.readWeekItem = id => {
+  const c = weekContent(NOW()); if (c) markOpened(`${c.weekKey}wk`);
+  A.weekItem(id);
+};
 /** The This week sheet's HTML for `now` (marks it opened first). */
 export function weekSheet(now) {
   const c = weekContent(now); if (!c) return "";

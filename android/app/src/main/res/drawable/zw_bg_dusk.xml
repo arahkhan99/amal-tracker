@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Direction A: the widget card tinted for the time of day (dusk), as Today's band (src/css/band.css): the band's
+     tint at the top fading into the card. Light and dark colours in values / values-night (zw_band_*).      With the faint girih of the welcome screen in the top end corner (zw_girih). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="@color/zw_band_dusk_a" android:centerColor="@color/zw_band_dusk_b" android:endColor="@color/zw_band_dusk_c" android:centerY="0.45" />
+            <corners android:radius="@dimen/zw_radius" />
+        </shape>
+    </item>
+    <item android:gravity="top|end" android:width="176dp" android:height="176dp" android:drawable="@drawable/zw_girih" />
+</layer-list>

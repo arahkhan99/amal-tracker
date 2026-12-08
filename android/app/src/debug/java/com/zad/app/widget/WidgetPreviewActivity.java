@@ -35,7 +35,9 @@ public class WidgetPreviewActivity extends Activity {
             json = new String(Files.readAllBytes(new File(getFilesDir(), "snap.json").toPath()), StandardCharsets.UTF_8);
             WidgetStore.write(this, json);
         } catch (Exception ignored) { /* use whatever the app stored */ }
-        WidgetModel m = WidgetModel.build(this, now, false);
+        // --es nows t1,t2,... draws every size once per moment (the label shows the time of day)
+        String nowsArg = getIntent().getStringExtra("nows");
+        String[] nows = nowsArg != null ? nowsArg.split(",") : new String[] { String.valueOf(now) };
 
         float d = getResources().getDisplayMetrics().density;
         int screen = (int) (getResources().getDisplayMetrics().widthPixels / d) - 16;
@@ -45,6 +47,8 @@ public class WidgetPreviewActivity extends Activity {
         col.setBackgroundColor(Color.rgb(96, 110, 120));
         LinearLayout row = null;
         int used = 0;
+        for (String t : nows) {
+        WidgetModel m = WidgetModel.build(this, Long.parseLong(t.trim()), false);
         for (String s : sizes.split(",")) {
             String[] wh = s.trim().split("x");
             int w = Integer.parseInt(wh[0]), h = Integer.parseInt(wh[1]);
@@ -57,7 +61,7 @@ public class WidgetPreviewActivity extends Activity {
             LinearLayout cell = new LinearLayout(this);
             cell.setOrientation(LinearLayout.VERTICAL);
             TextView label = new TextView(this);
-            label.setText(s);
+            label.setText(nows.length > 1 && m != null ? s + "  " + m.band : s);
             label.setTextColor(Color.WHITE);
             label.setTextSize(10);
             cell.addView(label);
@@ -73,8 +77,11 @@ public class WidgetPreviewActivity extends Activity {
             row.addView(cell, lp);
             used += w + 10;
         }
+        }
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         setContentView(sv);
+        // Screenshots: no status or navigation bar over the first row
+        sv.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 }

@@ -44,6 +44,7 @@ import "./css/feedback.css";
 // Provisions & levels (off by default; nothing shows unless Settings → Features turns it on)
 import { pvOnOpen } from "./views/provisions.js";
 import "./css/provisions.css";
+import "./css/weekly.css"; // Read → For today: the This week card with the āyah of the week (after tools.css)
 import { startOnboarding, showWhatsNew } from "./views/onboarding.js";
 import { whatsNewDue } from "./views/whatsnew.js";
 import { initCloud } from "./cloud.js";

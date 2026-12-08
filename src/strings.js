@@ -1412,6 +1412,12 @@ export const READ = {
   // the This week card at the top of For today and its sheet (This week · This month)
   weekNew: "New",
   weekCardLabel: (title, isNew) => `This week: ${title}${isNew ? ". New" : ""}`,
+  // the card shows the āyah of the week (7 Dec 2026): "Āyah of the week · 15–21 Nov", the āyah, then "Also" chips
+  weekRangeSame: (a, b, mon) => `${a}–${b} ${mon}`,
+  weekQuote: en => `“${en}”`,
+  weekAlso: "Also",
+  weekAll: "All of this week",
+  weekChipLabel: (kind, isNew) => `${kind}${isNew ? ". New" : ""}`,
   weekSheetLead: range => `${range} · new each Sunday`,
   thisMonth: "This month",
   choose: "Choose what Read shows",

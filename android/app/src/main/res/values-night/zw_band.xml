@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Direction A: the time-of-day tints of the widget card (top, middle, bottom), after src/css/band.css. The light tops keep zw_ink2 at 4.5:1 or more and zw_now at 3:1. -->
+<resources>
+    <color name="zw_band_dawn_a">#1B2C29</color>
+    <color name="zw_band_dawn_b">#1A2A25</color>
+    <color name="zw_band_dawn_c">#18251F</color>
+    <color name="zw_band_day_a">#22322B</color>
+    <color name="zw_band_day_b">#1D2B24</color>
+    <color name="zw_band_day_c">#19261F</color>
+    <color name="zw_band_afternoon_a">#2E3122</color>
+    <color name="zw_band_afternoon_b">#232A20</color>
+    <color name="zw_band_afternoon_c">#1B2620</color>
+    <color name="zw_band_dusk_a">#33291F</color>
+    <color name="zw_band_dusk_b">#262620</color>
+    <color name="zw_band_dusk_c">#1C241E</color>
+    <color name="zw_band_night_a">#0B1410</color>
+    <color name="zw_band_night_b">#0E1914</color>
+    <color name="zw_band_night_c">#111D17</color>
+</resources>

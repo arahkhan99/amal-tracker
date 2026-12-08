@@ -68,7 +68,8 @@ final class WidgetRenderer {
             map.put(new android.util.SizeF(w, SHORT_H), render(c, Size.MEDIUM, m, staleJson, narrow));
             map.put(new android.util.SizeF(w, TALL_H), render(c, Size.MEDIUM_TALL, m, staleJson, narrow));
         }
-        map.put(new android.util.SizeF(MEDIUM_W, LARGE_H), render(c, Size.LARGE, m, staleJson));
+        map.put(new android.util.SizeF(MEDIUM_W, LARGE_H), render(c, Size.LARGE, m, staleJson, true));
+        map.put(new android.util.SizeF(WIDE_W, LARGE_H), render(c, Size.LARGE, m, staleJson, false));
         return new RemoteViews(map);
     }
 
@@ -109,7 +110,7 @@ final class WidgetRenderer {
             case MEDIUM_SHORT: return medium(c, m, false, true, narrow);
             case MEDIUM: return medium(c, m, false, false, narrow);
             case MEDIUM_TALL: return medium(c, m, true, false, narrow);
-            default: return large(c, m);
+            default: return large(c, m, narrow);
         }
     }
 
@@ -168,6 +169,27 @@ final class WidgetRenderer {
         v.setTextViewText(R.id.zw_countdown_label, m.countdownLabel);
         // The countdown ticks on its own, so a number here would go stale
         v.setContentDescription(R.id.zw_root, m.label(next ? "next" : "now") + " " + m.focusName + ", " + m.countdownLabel);
+    }
+
+    /** Direction A: the card tinted for the time of day (Today's band), redrawn at each prayer boundary. */
+    private static void tint(RemoteViews v, WidgetModel m) {
+        int bg;
+        switch (m.band == null ? "" : m.band) {
+            case "dawn": bg = R.drawable.zw_bg_dawn; break;
+            case "afternoon": bg = R.drawable.zw_bg_afternoon; break;
+            case "dusk": bg = R.drawable.zw_bg_dusk; break;
+            case "night": bg = R.drawable.zw_bg_night; break;
+            default: bg = R.drawable.zw_bg_day; break;
+        }
+        v.setInt(R.id.zw_root, "setBackgroundResource", bg);
+    }
+
+    /** The day, quiet, at the top: "Wed 25 Nov · 15 Jumada al-Akhirah 1448" (shorter as the widget narrows). */
+    private static void date(RemoteViews v, WidgetModel m, String hijri, boolean withDay) {
+        String h = hijri == null ? "" : hijri;
+        String t = withDay && m.dateLabel != null ? (h.isEmpty() ? m.dateLabel : m.dateLabel + " · " + h) : h;
+        v.setTextViewText(R.id.zw_date, t);
+        v.setViewVisibility(R.id.zw_date, t.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     /** The bottom bar (zw_part_actions). Returns whether it shows anything. */
@@ -278,6 +300,8 @@ final class WidgetRenderer {
     private static RemoteViews small(Context c, WidgetModel m, boolean shortH, boolean tall) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.zw_widget_small);
         hero(v, c, m);
+        tint(v, m);
+        date(v, m, m.hijriShort, false);
         v.setViewVisibility(R.id.zw_tag_row, shortH ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.zw_countdown_label, shortH ? View.GONE : View.VISIBLE);
         if (shortH) pad(v, c, 10);
@@ -296,12 +320,15 @@ final class WidgetRenderer {
     private static RemoteViews medium(Context c, WidgetModel m, boolean tall, boolean shortH, boolean narrow) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.zw_widget_medium);
         hero(v, c, m);
+        tint(v, m);
+        date(v, m, narrow ? m.hijriShort : m.hijriNoYear, true);
         v.setViewVisibility(R.id.zw_tag_row, shortH ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.zw_countdown_label, shortH ? View.GONE : View.VISIBLE);
         if (shortH) pad(v, c, 12);
         v.setViewVisibility(R.id.zw_btn_cong_icon, narrow ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.zw_btn_ontime_icon, narrow ? View.GONE : View.VISIBLE);
         dots(v, m);
+        if (shortH) v.setViewVisibility(R.id.zw_dots, View.GONE);
         boolean any = bottom(v, c, m, Size.MEDIUM);
         v.setViewVisibility(R.id.zw_bottom, any ? View.VISIBLE : View.GONE);
         // Tall: the times sit above the buttons; otherwise they take the buttons' place when there are none
@@ -314,9 +341,11 @@ final class WidgetRenderer {
         return v;
     }
 
-    private static RemoteViews large(Context c, WidgetModel m) {
+    private static RemoteViews large(Context c, WidgetModel m, boolean narrow) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.zw_widget_large);
         hero(v, c, m);
+        tint(v, m);
+        date(v, m, narrow ? m.hijriShort : m.hijri, true);
         v.setOnClickPendingIntent(R.id.zw_header, link(c, heroUrl(m)));
         v.setOnClickPendingIntent(R.id.zw_root, link(c, "zad://open?v=home"));
         // The open prayer isn't one of today's rows (last night's ʿIshāʾ after midnight): its buttons go under the header

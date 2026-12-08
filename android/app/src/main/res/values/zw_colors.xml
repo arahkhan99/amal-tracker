@@ -13,7 +13,7 @@
     <color name="zw_btn2">#E3EBE0</color>
     <color name="zw_btn2_label">#0F3D2E</color>
     <!-- Gold "now" mark (deeper in light mode so it reaches 3:1) -->
-    <color name="zw_now">#A9821A</color>
+    <color name="zw_now">#94701A</color>
     <!-- Status marks and dots -->
     <color name="zw_congregation">#0F3D2E</color>
     <color name="zw_congregation_mark">#E5C55C</color>
@@ -25,4 +25,8 @@
     <color name="zw_excused">#8E9C94</color>
     <color name="zw_mark_ink">#FFFFFF</color>
     <color name="zw_ring">#A39D8C</color>
+    <!-- the girih lines (zw_girih), strongest in the corner -->
+    <color name="zw_pattern">#240F3D2E</color>
+    <color name="zw_pattern_mid">#0E0F3D2E</color>
+    <color name="zw_pattern_end">#000F3D2E</color>
 </resources>

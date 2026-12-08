@@ -423,6 +423,7 @@ A.tlSetLook = look => {
   if (!LOOKS.includes(look)) return;
   const s = q(); s.look = look; s.night = look === "night"; persist();
   if (document.querySelector("#scrim.on")) closeSheet();
+  document.querySelector("#toast")?.classList.remove("on"); // the late-night "Switch to Night?" is answered
   redraw();
 };
 /** Light · Paper · Night, whatever the app's own theme. */

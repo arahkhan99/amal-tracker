@@ -1,7 +1,7 @@
 // 20 Nov 2026, three approved changes:
 // 1. Read → For today, layout C: only the readings chosen as daily deeds, as Now (in full) · Later today · n · Done · n
 //    (each one line that opens on a tap), with the excused-day rules and an empty state that opens Choose daily deeds.
-// 2. The This week card, layout A: one slim card at the top of For today ("New" from Sunday until opened), whose sheet
+// 2. The This week card at the top of For today ("New" from Sunday until opened; since 7 Dec 2026 it shows the āyah), whose sheet
 //    has This week and This month; it follows the "This week" readings switch.
 // 3. Settings, consolidated: about ten rows on one screen, each opening a page; every earlier setting still reachable;
 //    "Carry Qurʾān position forward" always on; Support merged into the one feedback row.
@@ -159,12 +159,12 @@ describe("Read → For today, layout C: only the daily readings", () => {
   });
 });
 
-describe("This week, layout A: one slim card at the top of For today", () => {
+describe("This week: the card at the top of For today (the āyah of the week since 7 Dec 2026)", () => {
   const SUN = new Date(2026, 10, 15, 10), SAT = new Date(2026, 10, 21, 10), NEXT = new Date(2026, 10, 22, 10);
   it("sits at the top; the old block at the bottom is gone", () => {
     const h = R.today(clock.now);
-    expect(h.indexOf("rd-wk")).toBeGreaterThan(-1);
-    expect(h.indexOf("rd-wk")).toBeLessThan(h.indexOf("zt-chh"));
+    expect(h.indexOf("rd-wc")).toBeGreaterThan(-1);
+    expect(h.indexOf("rd-wc")).toBeLessThan(h.indexOf("zt-chh"));
     expect(h).not.toContain("rd-week");
     expect(fs.readFileSync("src/views/read.js", "utf8")).not.toContain("A.weekTiles");
   });
@@ -195,9 +195,9 @@ describe("This week, layout A: one slim card at the top of For today", () => {
   });
   it("follows the This week readings switch", () => {
     F.setFeature(S, "week", false);
-    expect(R.today(clock.now)).not.toContain("rd-wk");
+    expect(R.today(clock.now)).not.toContain("rd-wc");
     F.setFeature(S, "week", true);
-    expect(R.today(clock.now)).toContain("rd-wk");
+    expect(R.today(clock.now)).toContain("rd-wc");
   });
 });
 
