@@ -1,28 +1,42 @@
-/* Read → For today: the This week card (7 Dec 2026, option 3; views/read.js weekCard). The āyah of the week itself
-   (Arabic, translation, reference), then a hairline and "Also" chips for the week's other readings; the chevron, or a
-   tap on the row around the chips, opens the full This week sheet. A plain card: --card, a hairline, --r-m. */
-#v-tools .rd-wc{display:block;width:100%;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-m);padding:14px 16px 2px;margin:0 0 20px}
-.rd-wc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--t-foot);font-weight:600;line-height:1.35;color:var(--mute)}
-.rd-wc-top > span{min-width:0}
-.rd-wc-top .rg{white-space:nowrap}
-.rd-wc-top .rd-new{flex:none}
-/* the āyah: one button, opening its sheet */
-#v-tools .rd-wc-ay{display:flex;flex-direction:column;align-items:center;width:100%;text-align:center;padding:6px 0 12px;color:var(--ink);border-radius:var(--r-s)}
-.rd-wc-ay .ar{display:block;max-width:100%;direction:rtl;font-family:"DigitalKhatt IndoPak","Amiri Quran",var(--serif);font-size:var(--t-title2);line-height:1.9;color:var(--arabic);text-wrap:balance;overflow-wrap:normal;word-break:normal}
-.rd-wc-ay.long .ar{font-size:var(--t-title3);line-height:2}
-.rd-wc-ay .en{font-family:var(--serif);font-size:var(--t-body);line-height:1.45;color:var(--ink);margin-top:2px;text-wrap:pretty;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-/* a long passage: the Arabic always in full, its translation to three lines (the whole of it a tap away) */
-.rd-wc-ay.long .en{-webkit-line-clamp:3}
-.rd-wc-ay .src{display:block;font-size:var(--t-foot);color:var(--faint);margin-top:4px}
-/* Also · Hadīth · Duʿāʾ · Sīrah · › — the chevron's tap area spreads over the row, under the chips */
-.rd-wc-more{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding:8px 0 10px}
-.rd-wc.empty .rd-wc-more{margin-top:12px}
-.rd-wc-more .lb{font-size:var(--t-foot);color:var(--mute);margin-right:2px}
-#v-tools .rd-wc-ch{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:16px;background:var(--neutral);color:var(--ink);font-size:var(--t-foot);font-weight:600;white-space:nowrap}
-.rd-wc-ch .rd-ndot{width:6px;height:6px}
-#v-tools .rd-wc-all{margin-left:auto;display:grid;place-items:center;width:32px;height:32px;margin-right:-6px;color:var(--faint)}
-.rd-wc-all::after{content:"";position:absolute;inset:0}
-.rd-wc-all svg{width:18px;height:18px}
+/* Read → For today: the This week card (7 Dec 2026, option A; views/read.js weekCard). Tabs Āyah · Hadīth · Duʿāʾ ·
+   Sīrah (a gold dot while unopened; the underline slides with the swipe: forest in Light, gold in Dark), one panel per
+   tab in a sideways scroll-snap track (the āyah's and the duʿāʾ's Arabic only, the hadīth's and the sīrah's title; every
+   panel as tall as the week's tallest), then the week's dates and "See all ›". A plain card: --card, a hairline, --r-m.
+   It sits in Read's own chapter track (.zt-track): flex:none keeps it from shrinking in the chapter's column, and the
+   track's overscroll-behavior-x:contain keeps a swipe at its first or last panel from turning Read's chapter. */
+#v-tools .rd-wc{display:block;flex:none;width:100%;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-m);padding:0;overflow:hidden;margin:0 0 20px}
+/* the tabs: equal quarters, 13px semibold; the lit one in ink */
+.rd-wts{position:relative;display:flex;align-items:stretch;padding:0 6px;border-bottom:1px solid var(--line)}
+#v-tools .rd-wt{position:relative;flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 2px;font-size:var(--t-foot);font-weight:600;line-height:1.2;color:var(--mute);white-space:nowrap}
+#v-tools .rd-wt.on{color:var(--ink)}
+#v-tools .rd-wt:focus-visible{outline-offset:-4px;border-radius:var(--r-s)}
+.rd-wt .l{position:relative}
+.rd-wt .rd-ndot{position:absolute;top:1px;right:-9px;width:6px;height:6px}
+/* the underline: placed by the script (views/read.js weekFollow); until then the lit tab draws its own */
+.rd-wul{position:absolute;bottom:-1px;left:0;width:0;height:2px;border-radius:2px;background:var(--acc);pointer-events:none}
+.rd-wc:not(.wk) .rd-wt.on .l::after{content:"";position:absolute;left:0;right:0;bottom:-13px;height:2px;border-radius:2px;background:var(--acc)}
+/* the panels: one row, swiped (scroll-snap) */
+.rd-wtr{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scroll-behavior:auto;scrollbar-width:none}
+.rd-wtr::-webkit-scrollbar{display:none}
+.rd-wp{flex:0 0 100%;min-width:0;display:flex;scroll-snap-align:start;scroll-snap-stop:always}
+#v-tools .rd-wpb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:128px;padding:18px 20px 16px;text-align:center;color:var(--ink)}
+#v-tools .rd-wpb:focus-visible{outline-offset:-4px;border-radius:var(--r-m)}
+.rd-wp .ar{display:block;max-width:100%;direction:rtl;font-family:"DigitalKhatt IndoPak","Amiri Quran",var(--serif);font-size:var(--t-title);line-height:1.8;color:var(--arabic);
+  text-wrap:balance;overflow-wrap:normal;word-break:normal}
+/* the duʿāʾ in Amiri, as its sheet has it */
+.rd-wp.dua .ar{font-family:var(--serif);line-height:1.9}
+/* longer Arabic: a step smaller above 90 letters, two above 200, three above 400 (never cut) */
+.rd-wp.l .ar{font-size:var(--t-title2);line-height:1.9}
+.rd-wp.xl .ar{font-size:var(--t-title3);line-height:1.95}
+.rd-wp.xxl .ar{font-size:var(--t-body);line-height:2}
+/* the āyah's reference, faint */
+.rd-wp .src{display:block;font-size:var(--t-cap);line-height:1.3;color:var(--faint)}
+/* the hadīth's and the sīrah's title (they have no Arabic) */
+.rd-wp .ti{font-family:var(--serif);font-weight:400;font-size:var(--t-title);line-height:1.2;color:var(--ink);text-wrap:balance;max-width:16em}
+/* the foot: the week, quiet; "See all ›" */
+.rd-wf{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:0 6px 0 16px;border-top:1px solid var(--line)}
+.rd-wf .rg{font-size:var(--t-foot);color:var(--faint);white-space:nowrap}
+#v-tools .rd-wall{display:inline-flex;align-items:center;gap:2px;min-height:40px;padding:0 8px;font-size:var(--t-foot);font-weight:600;color:var(--mute);white-space:nowrap}
+#v-tools .rd-wall svg{width:16px;height:16px}
 /* the first-open tip at the top of Read (views/read.js, views/tour.js firstTip) */
 .tl-tip.first.rd-tip{margin:0 0 14px}

@@ -159,7 +159,7 @@ describe("Read → For today, layout C: only the daily readings", () => {
   });
 });
 
-describe("This week: the card at the top of For today (the āyah of the week since 7 Dec 2026)", () => {
+describe("This week: the card at the top of For today (tabs over swipeable panels since 7 Dec 2026)", () => {
   const SUN = new Date(2026, 10, 15, 10), SAT = new Date(2026, 10, 21, 10), NEXT = new Date(2026, 10, 22, 10);
   it("sits at the top; the old block at the bottom is gone", () => {
     const h = R.today(clock.now);
@@ -168,16 +168,16 @@ describe("This week: the card at the top of For today (the āyah of the week sin
     expect(h).not.toContain("rd-week");
     expect(fs.readFileSync("src/views/read.js", "utf8")).not.toContain("A.weekTiles");
   });
-  it("New from Sunday until its sheet is opened that week", () => {
+  it("the week counts as opened once its sheet is opened, until next Sunday; the card itself shows no New (7 Dec 2026, option A)", () => {
     const wk = "2026-11-15";
     expect(weekIsNew(wk, {})).toBe(true);
     expect(weekIsNew(wk, { [`${wk}wk`]: 1 })).toBe(false);
     expect(weekIsNew("2026-11-22", { [`${wk}wk`]: 1 })).toBe(true); // the next Sunday: new again
     clock.now = SUN;
-    expect(R.today(SUN)).toContain('class="rd-new"');
+    expect(R.today(SUN)).not.toContain('class="rd-new"');
     weekSheet(SUN); // opening the sheet
-    expect(R.today(SAT)).not.toContain('class="rd-new"');
-    expect(R.today(NEXT)).toContain('class="rd-new"');
+    expect(weekIsNew(wk)).toBe(false);
+    expect(weekIsNew("2026-11-22")).toBe(true);
   });
   it("the sheet: This week (āyah, hadīth, duʿāʾ, sīrah) and This month (Sahābī, sunnah), each opening its reading", () => {
     const h = weekSheet(SAT);

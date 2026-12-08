@@ -30,6 +30,8 @@
                 android:text="left · until 16:05" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
         </LinearLayout>
     </LinearLayout>
+    <!-- The sunnah chips of the prayer whose time is in, in the dots' place (WidgetRenderer.chipRow; only when the widget is tall enough) -->
+    <FrameLayout android:id="@+id/zw_chips_box" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="6dp" />
     <!-- The times (when nothing is open, or always when the widget is tall: WidgetRenderer Size.MEDIUM_TALL), then the buttons -->
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">

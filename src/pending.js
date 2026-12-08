@@ -8,6 +8,8 @@
  * Queue entry (shared with iOS, keep exactly):
  *   { id: "<random>", date: "YYYY-MM-DD" (local date of the prayer), prayer: "Fajr|Dhuhr|Asr|Maghrib|Isha",
  *     status: "congregation" | "ontime" | "remember" | "undo", at: <epoch ms>, src: "widget" | "notif" | "tile" | "ongoing" }
+ *   or a sunnah chip ticked (on: true) or cleared (on: false) on a widget:
+ *   { id, date, prayer, status: "sunnah", chip: "<madhhab item id>" | "witr" (prayer "Isha"), on: bool, at, src }
  * Android keeps it in WidgetStore's SharedPreferences ("pendingLogs"), iOS in the App Group UserDefaults.
  * Plugin ZadWidgets: getPending() → { logs }, clearPending({ ids }).
  *
@@ -15,6 +17,10 @@
  * - Nothing is logged before its prayer began (logging.js logAllowed, checked at the time of the tap).
  * - "remember" ticks remembrance at prayer time (store.setRemember), only on an excused prayer.
  * - "undo" puts back what was there before the latest log of that prayer, unless it was changed in the app since.
+ *   It never touches a sunnah tick (a chip is its own undo: another tap clears it).
+ * - "sunnah" ticks or clears a chip as a tap on Today's chip would (home.js toggleChip): ticking needs the prayer
+ *   begun and a fard that allows it (store.setSunnah); Witr is ticked as "done" (store.setWitr) and cleared only
+ *   when it is "done" (a made-up or missed Witr is left as it is). A chip that isn't that prayer's is refused.
  * - A log made in the app after the tap wins over the tap.
  * - day.first is stamped as by a manual log (at the time of the tap). Entries are applied in time order, once each
  *   (ids already merged are remembered for a few days, so a queue that failed to clear can't apply twice).
@@ -23,8 +29,9 @@
 import * as store from "./store.js";
 import { logAllowed } from "./logging.js";
 import { PRAYERS } from "./util.js";
+import { itemById, madhhabOf } from "./rules/madhhab.js";
 
-export const QUEUE_STATUSES = ["congregation", "ontime", "remember", "undo"];
+export const QUEUE_STATUSES = ["congregation", "ontime", "remember", "undo", "sunnah"];
 export const QUEUE_SOURCES = ["widget", "notif", "tile", "ongoing"];
 /** How long merged ids (and what each log replaced, for Undo) are remembered. */
 export const SEEN_MS = 4 * 86400e3;
@@ -35,7 +42,14 @@ const SEEN_KEY = "zad-pending-seen";
 export function validEntry(e) {
   return !!e && typeof e === "object" && typeof e.id === "string" && e.id.length > 0 && e.id.length <= 100
     && /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") && PRAYERS.includes(e.prayer)
-    && QUEUE_STATUSES.includes(e.status) && Number.isFinite(e.at) && e.at > 0;
+    && QUEUE_STATUSES.includes(e.status) && Number.isFinite(e.at) && e.at > 0
+    && (e.status !== "sunnah" || (typeof e.chip === "string" && /^[a-z0-9-]{1,40}$/.test(e.chip) && typeof e.on === "boolean"));
+}
+
+/** Whether sunnah chip `chip` belongs to prayer p ("witr" to ʿIshāʾ; an item of any madhhab, as old logs are read). */
+function chipOf(S, chip, p) {
+  if (chip === "witr") return p === "Isha";
+  return itemById(chip, madhhabOf(S))?.prayer === p;
 }
 
 /** A new queue entry (used by the notification buttons, which run in the app). */
@@ -59,7 +73,8 @@ function restoreFirst(day, rec) {
  * Returns { processed: ids to clear from the queue (applied, refused, duplicates), applied: ids that were applied
  *   (including no-ops: already logged the same), refused: [{ id, reason }], changed: whether S changed, seen }.
  * Refusal reasons: "invalid", "notStarted", "notExcused", "newer" (the app has a later log), "nothing" (an undo
- * with nothing to undo).
+ * with nothing to undo), "mismatch" (a sunnah chip that isn't that prayer's), "notAllowed" (a sunnah tick on a missed or
+ * excused fard).
  */
 export function applyPendingLogs(S, logs, { seen = [], now = new Date() } = {}) {
   const keep = (Array.isArray(seen) ? seen : []).filter(r => r && typeof r.id === "string" && now - (r.seenAt || r.at || 0) < SEEN_MS);
@@ -108,6 +123,30 @@ export function applyPendingLogs(S, logs, { seen = [], now = new Date() } = {}) 
       }
       processed.push(e.id); applied.push(e.id);
       record({ id: e.id, date: key, prayer: p, kind: "undo", at: e.at });
+      continue;
+    }
+
+    if (e.status === "sunnah") {
+      if (!chipOf(S, e.chip, p)) { refuse(e, "mismatch"); continue; }
+      if (e.on && !logAllowed(S, key, p, true, at)) { refuse(e, "notStarted"); continue; } // clearing is always allowed
+      const day = S.days[key];
+      // kind "sunnah": never an Undo target (the fard's Undo looks only at "status" / "remember")
+      const rec = { id: e.id, date: key, prayer: p, kind: "sunnah", chip: e.chip, on: e.on, at: e.at };
+      if (e.chip === "witr") {
+        const w = day?.witr || null;
+        if (e.on) {
+          if (w === "done" || w === "madeup") rec.noop = true;
+          else if (day?.excused || ["missed", "excused"].includes(store.statusOf(day, "Isha"))) { refuse(e, "notAllowed"); continue; }
+          else { store.setWitr(S, key, "done", at); changed = true; }
+        } else if (w === "done") { store.setWitr(S, key, null, at); changed = true; }
+        else rec.noop = true;
+      } else if (e.on) {
+        if (store.sunnahDone(S, key, e.chip)) rec.noop = true;
+        else if (store.setSunnah(S, key, e.chip, true, at)) changed = true;
+        else { refuse(e, "notAllowed"); continue; } // a missed / excused fard (SUNNAH_UI.notAfterMissed)
+      } else if (day?.sunnah?.[e.chip]) { store.setSunnah(S, key, e.chip, false, at); changed = true; }
+      else rec.noop = true;
+      processed.push(e.id); applied.push(e.id); record(rec);
       continue;
     }
 

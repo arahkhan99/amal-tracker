@@ -13,7 +13,8 @@ import org.json.JSONObject;
  * - "snapshot": the JSON the app writes (src/widgets.js buildSnapshot).
  * - "pendingLogs": the one-tap queue, a JSON array of
  *   { id, date: "YYYY-MM-DD", prayer: "Fajr|Dhuhr|Asr|Maghrib|Isha", status: "congregation"|"ontime"|"remember"|"undo",
- *     at: epoch ms, src: "widget"|"notif"|"tile"|"ongoing" }.
+ *     at: epoch ms, src: "widget"|"notif"|"tile"|"ongoing" },
+ *   or a sunnah chip ticked or cleared: { id, date, prayer, status: "sunnah", chip: "asr-b4" | "witr", on: bool, at, src }.
  *   The app merges it on open and resume (src/pending.js) and clears what it handled (ZadWidgets.clearPending).
  *   The same format is used on iPhone.
  * - "lastTap": the last one-tap log ({ id, date, prayer, status, at }), for "ʿAsr logged ✓ · Undo".
@@ -53,6 +54,11 @@ public final class WidgetStore {
 
     /** Append an entry; returns it. */
     public static JSONObject append(Context c, String date, String prayer, String status, String src, long at) {
+        return append(c, date, prayer, status, src, at, null, false);
+    }
+
+    /** Append an entry; chip (a sunnah chip id, or "witr") with on for status "sunnah". Returns it. */
+    public static JSONObject append(Context c, String date, String prayer, String status, String src, long at, String chip, boolean on) {
         JSONObject e = new JSONObject();
         try {
             e.put("id", UUID.randomUUID().toString());
@@ -61,6 +67,7 @@ public final class WidgetStore {
             e.put("status", status);
             e.put("at", at);
             e.put("src", src);
+            if (chip != null) { e.put("chip", chip); e.put("on", on); }
         } catch (Exception ignored) { /* put on a fresh object can't fail */ }
         synchronized (LOCK) {
             JSONArray all = pending(c);

@@ -15,6 +15,7 @@ import { pickerView, quranView, quranAfter, quranLeave, quranPage } from "./qura
 import { manzilView, manzilAfter } from "./manzil.js";
 import { afterSalahView, afterSalahAfter } from "./after-salah.js";
 import { renderRead, leaveRead } from "../read.js";
+import { navRegister } from "../../nav.js";
 
 // Names of the Round 2 tools for the Settings rows (features.toolRows) until strings.js carries them; never overrides.
 for (const [k, v] of Object.entries(TT.toolName)) if (!TOOL_NAME[k]) TOOL_NAME[k] = v;
@@ -107,6 +108,14 @@ A.tlBack = () => {
   if (up === "hub" || T.screen !== "picker") T.readItem = null;
   open(up);
 };
+// for the slide and the edge swipe (src/nav.js). The Qurʾān reader has no edge swipe: its whole page swipes to turn
+// pages (to the right is the next page), so it keeps its Back button and Android back.
+navRegister("tools", {
+  sub: () => T.screen,
+  can: () => T.screen !== "quran",
+  dest: () => { const up = T.entry === T.screen ? "hub" : PARENT[T.screen]; return up ? `tools:${up}` : "home"; },
+  back: () => A.tlBack(),
+});
 /** For the Android back button (main.js): true when it handled the press inside Read. */
 A.toolsBack = () => {
   if ($("#scrim").classList.contains("on")) { closeSheet(); return true; }

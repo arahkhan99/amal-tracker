@@ -63,7 +63,7 @@ public final class WidgetUpdater {
                 }
                 push(mgr, ids, views, c, json);
             } else {
-                for (int id : ids) push(mgr, new int[] { id }, fixed(c, sizeOf(mgr, id, SIZES[k]), model, json), c, json);
+                for (int id : ids) push(mgr, new int[] { id }, sized(c, mgr, id, SIZES[k], model, json), c, json);
             }
         }
         boolean ongoing = WidgetModel.flag(json, "ongoingNow");
@@ -92,16 +92,24 @@ public final class WidgetUpdater {
     }
 
     /**
-     * Before Android 12: the layout for the size the launcher reports. In portrait a widget is its minimum width
-     * by its maximum height. No size reported yet: the kind that was placed.
+     * Before Android 12: the layout for the size the launcher reports (WidgetRenderer.forSize, so the sunnah chips
+     * show where they fit, as on Android 12+). In portrait a widget is its minimum width by its maximum height. No
+     * size reported yet: the kind that was placed. A failure falls back to the message.
      */
-    private static WidgetRenderer.Size sizeOf(AppWidgetManager mgr, int id, WidgetRenderer.Size placed) {
+    private static RemoteViews sized(Context c, AppWidgetManager mgr, int id, WidgetRenderer.Size placed, WidgetModel model, String json) {
+        int w = 0, h = 0;
         try {
             android.os.Bundle o = mgr.getAppWidgetOptions(id);
-            int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0), h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-            if (w > 0 && h > 0) return WidgetRenderer.sizeFor(w, h);
-        } catch (Exception ignored) { /* fall back below */ }
-        return placed;
+            w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        } catch (Exception ignored) { /* the kind that was placed */ }
+        if (w <= 0 || h <= 0) return fixed(c, placed, model, json);
+        try {
+            return WidgetRenderer.forSize(c, model, json, w, h);
+        } catch (Exception e) {
+            Log.w(TAG, "widget render failed (" + w + "x" + h + ")", e);
+            return WidgetRenderer.message(c, json);
+        }
     }
 
     private static PendingIntent tickIntent(Context c) {

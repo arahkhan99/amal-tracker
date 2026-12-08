@@ -45,6 +45,12 @@ public final class WidgetModel {
         public boolean focus, begun;
     }
 
+    /** A sunnah chip (snapshot days[].sunnahChips) with the unmerged ticks laid over done; base: done in the snapshot. */
+    public static final class Chip {
+        public String id, label;
+        public boolean done, base, witr, nafl;
+    }
+
     public static final class Tap {
         public String id, date, p, status;
         public long at;
@@ -71,6 +77,15 @@ public final class WidgetModel {
     public boolean excusedToday, showTimesOnly, ongoingNow, lockDots;
     public boolean use24;
     public final List<Prayer> prayers = new ArrayList<>();
+    /**
+     * Sunnah logging on (snapshot sunnahOn) and the one-tap sunnah chips to offer (src/widgets.js widgetModel chips):
+     * the open prayer's, only before its fard is logged (mode "now", action "log"); once ʿIshāʾ is logged, its Witr
+     * chip until Fajr when it isn't done in the app. Empty otherwise (Show times only, an excused day, a missed fard,
+     * sunrise to Zuhr). chipsP / chipsDate / chipsName: their prayer (in mode "next", last night's or tonight's ʿIshāʾ).
+     */
+    public boolean sunnahOn;
+    public final List<Chip> chips = new ArrayList<>();
+    public String chipsP, chipsDate, chipsName;
     public long nextChange; // the next moment the picture changes (a boundary, the end of Undo, midnight)
     public long builtAt;
     public final Map<String, String> labels = new HashMap<>();
@@ -106,6 +121,11 @@ public final class WidgetModel {
         DEFAULT_LABELS.put("nothingOpen", "Nothing to log now");
         DEFAULT_LABELS.put("ends", "{p} · ends {t}");
         DEFAULT_LABELS.put("nextAt", "Next {p} {t}");
+        DEFAULT_LABELS.put("sunnahWord", "Sunnah");
+        DEFAULT_LABELS.put("chipOff", "{p} sunnah, {t}: tap when prayed");
+        DEFAULT_LABELS.put("chipOn", "{p} sunnah, {t}: prayed, tap to clear");
+        DEFAULT_LABELS.put("witrOff", "Witr: tap when prayed");
+        DEFAULT_LABELS.put("witrOn", "Witr: prayed, tap to clear");
     }
 
     /** A label from the snapshot, else the English default. */
@@ -172,6 +192,7 @@ public final class WidgetModel {
         final boolean excused;
         final Map<String, String> status = new HashMap<>();
         final Set<String> remember = new HashSet<>();
+        final Map<String, List<Chip>> chips = new HashMap<>();
 
         Day(JSONObject raw) {
             this.raw = raw;
@@ -185,6 +206,25 @@ public final class WidgetModel {
                     if (!v.isEmpty()) status.put(p, v);
                 }
                 if (r != null && r.optBoolean(p)) remember.add(p);
+            }
+            // { Asr: [{ id, label, done?, witr?, nafl? }], ... } (src/widgets.js, only where the app shows chips)
+            JSONObject sc = raw.optJSONObject("sunnahChips");
+            for (String p : PRAYERS) {
+                JSONArray a = sc == null ? null : sc.optJSONArray(p);
+                if (a == null) continue;
+                List<Chip> list = new ArrayList<>();
+                for (int k = 0; k < a.length(); k++) {
+                    JSONObject o = a.optJSONObject(k);
+                    if (o == null || o.optString("id").isEmpty() || o.optString("label").isEmpty()) continue;
+                    Chip ch = new Chip();
+                    ch.id = o.optString("id");
+                    ch.label = o.optString("label");
+                    ch.done = ch.base = o.optBoolean("done");
+                    ch.witr = o.optBoolean("witr");
+                    ch.nafl = o.optBoolean("nafl");
+                    list.add(ch);
+                }
+                if (!list.isEmpty()) chips.put(p, list);
             }
         }
 
@@ -243,10 +283,12 @@ public final class WidgetModel {
                 : now < today.time("Maghrib") ? "afternoon" : now < today.time("Isha") ? "dusk" : "night";
             String g = snap.optString("gender", "");
             m.gender = snap.isNull("gender") || g.isEmpty() ? null : g;
-            m.excusedToday = snap.has("excused") ? snap.optBoolean("excused") : today.excused;
+            // Today's own flag: the top-level "excused" is the day the snapshot was built, wrong after midnight
+            m.excusedToday = today.excused;
             m.showTimesOnly = snap.optBoolean("showTimesOnly", false) && !ignoreTimesOnly;
             m.ongoingNow = snap.optBoolean("ongoingNow", false);
             m.lockDots = snap.optBoolean("lockDots", false);
+            m.sunnahOn = snap.optBoolean("sunnahOn", false);
 
             // The prayer whose time is in now (times.currentWindow)
             Day curDay = null;
@@ -322,6 +364,22 @@ public final class WidgetModel {
                 m.countdownLabel = m.label("begins", m.focusName, fmtTime(m.focusTime, use24));
             }
             m.focusTimeLabel = fmtTime(m.focusTime, use24);
+
+            // The one-tap sunnah chips: the open prayer's while its fard isn't logged; once ʿIshāʾ is logged, its Witr
+            // (not done in the app) until Fajr. A missed or excused fard has none in the snapshot.
+            if (!m.showTimesOnly && curDay != null && curDay.chips.containsKey(curP)) {
+                List<Chip> list = curDay.chips.get(curP);
+                String st = curDay.statusOf(curP);
+                if ("now".equals(m.mode) && "log".equals(m.action)) m.chips.addAll(list);
+                else if ("Isha".equals(curP) && ("congregation".equals(st) || "ontime".equals(st) || "madeup".equals(st))) {
+                    for (Chip ch : list) if (ch.witr && !ch.base) m.chips.add(ch);
+                }
+                if (!m.chips.isEmpty()) {
+                    m.chipsP = curP;
+                    m.chipsDate = curDay.date;
+                    m.chipsName = curDay.name(curP);
+                }
+            }
 
             boolean focusToday = todayKey.equals(m.focusDate);
             for (String p : PRAYERS) {
@@ -419,6 +477,13 @@ public final class WidgetModel {
                     stack.add(new String[] { "remember", d.remember.contains(p) ? "1" : null });
                     d.remember.add(p);
                     break;
+                case "sunnah": {
+                    // A chip ticked or cleared: { chip: id, on: bool } (the last one wins; no Undo stack, a tap undoes it)
+                    List<Chip> cl = d.chips.get(p);
+                    String id = e.optString("chip");
+                    if (cl != null) for (Chip ch : cl) if (ch.id.equals(id)) ch.done = e.optBoolean("on");
+                    break;
+                }
                 case "undo":
                     if (!stack.isEmpty()) {
                         String[] last = stack.remove(stack.size() - 1);

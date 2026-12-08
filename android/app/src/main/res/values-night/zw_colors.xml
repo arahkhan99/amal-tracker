@@ -25,4 +25,6 @@
     <color name="zw_pattern">#2BD6B868</color>
     <color name="zw_pattern_mid">#10D6B868</color>
     <color name="zw_pattern_end">#00D6B868</color>
+    <!-- the outline of a sunnah chip not ticked yet (zw_sc_bg) -->
+    <color name="zw_chip_line">#3E5246</color>
 </resources>

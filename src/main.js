@@ -20,6 +20,9 @@ import "./css/qibla.css";
 import { S, UI, A, $, go, render, tick, closeSheet, commit, todayKey, toast, syncStatusBar } from "./app.js";
 import { initSheetDrag } from "./sheet-drag.js";
 import { initLargeTitles } from "./large-title.js";
+import { initNav, asBack } from "./nav.js";
+import { initRowSwipe } from "./row-swipe.js";
+import { initPhoneText } from "./appearance.js";
 import { resolveView } from "./routes.js";
 import { syncExcusedMode } from "./store.js";
 import { reschedule } from "./notify.js";
@@ -58,6 +61,7 @@ import { APP_VERSION } from "./views/settings.js";
 import "./css/sheets.css";
 import "./css/polish.css"; // the polish pass (25 Nov 2026): type scale, radii, iOS-style sheets, grouped Settings
 import "./css/tablet.css";
+import "./css/nav.css"; // screens slide in and out, tabs cross-fade, the edge swipe, row swipes (nav.js, row-swipe.js)
 
 // The bottom bar is built by app.js (renderNav, from features.navTabs); its buttons call A.go themselves.
 $("#scrim").onclick = e => { if (e.target.id === "scrim") closeSheet(); };
@@ -73,7 +77,8 @@ document.addEventListener("keydown", e => {
   }
 });
 
-onBackButton(() => {
+// asBack: the change animates as going back (nav.js); what each press does is unchanged
+onBackButton(() => asBack(() => {
   if (A.tourActive?.()) { A.tourEnd(); return true; } // back skips the tour
   if (UI.view === "tools" && A.toolsBack?.()) return true; // closes a sheet, or steps back inside Tools
   if ($("#scrim").classList.contains("on")) { closeSheet(); return true; }
@@ -83,7 +88,7 @@ onBackButton(() => {
   if (UI.view === "onboard") return !!A.obHardwareBack?.(); // one set-up step back
   if (UI.view !== "home") { go("home"); return true; }
   return false;
-});
+}));
 
 // Keep the countdown live and roll over at midnight
 setInterval(() => {
@@ -127,14 +132,19 @@ if (syncExcusedMode(S, todayKey())) commit();
 // A link to a place (#read, #calendar …; old names redirect: #tracker → calendar, #tools → Read) opens there
 // Someone who used Zad before the redesign sees "What's new" once first (views/whatsnew.js); new users never do
 if (S.profile.onboarded) { if (whatsNewDue(S)) showWhatsNew(startView()); else go(startView()); } else startOnboarding();
+initNav(); // after the first screen, which is drawn without a transition
+initRowSwipe(); // Today: swipe a prayer row right to log it, left for its options
+// Text size "Match phone" (appearance.js): the phone's text size, read now and each time Zad comes back to the front
+const phoneText = initPhoneText({ onChange: render }).catch(() => {});
 // Keep the native splash up until the first screen is drawn, so there is no blank flash on open
 // (capacitor.config.json SplashScreen.launchAutoHide = false; index.html has a 4 s safety hide)
 hideSplashAfterPaint();
 function hideSplashAfterPaint() {
   if (!isNative()) return;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  // the first read of the phone's text size comes first (only the very first start has nothing saved), at most 0.6 s
+  Promise.race([phoneText, new Promise(r => setTimeout(r, 600))]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
     import("@capacitor/splash-screen").then(({ SplashScreen }) => SplashScreen.hide({ fadeOutDuration: 200 })).catch(() => {});
-  }));
+  })));
 }
 function startView() {
   const v = resolveView(location.hash);

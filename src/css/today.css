@@ -377,3 +377,22 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .pv-lv{z-index:1;flex-direction:row;font:700 var(--t-cap)/1 var(--sans);letter-spacing:-.01em;white-space:nowrap}
 /* the date · Hijri line as the heading of the prayer list (between the hero and Fajr), not in the band */
 .zt-lead .zt-ldate{margin:14px 8px 2px;font-size:var(--t-foot);font-weight:600;color:var(--mute);letter-spacing:.01em;font-variant-numeric:tabular-nums}
+/* ---------- swipe a prayer row (src/row-swipe.js): to the right on time (further: in congregation), to the left its
+   options. pan-y: the browser keeps vertical scrolling and leaves sideways moves to the swipe. ---------- */
+.zt-row,.zt-tap{touch-action:pan-y pinch-zoom}
+.zt-slot.zt-swiping{position:relative;overflow:hidden}
+.zt-row.zt-sw{z-index:1;background:var(--bg);will-change:transform}
+.zt-swr{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:color-mix(in srgb,var(--ink) 5%,var(--bg));color:var(--mute);transition:background-color .18s ease-out,color .18s ease-out}
+.zt-swr[data-d=l] .zt-swrr,.zt-swr[data-d=r] .zt-swl{visibility:hidden}
+.zt-swl,.zt-swrr{display:flex}
+.zt-swi{display:grid;place-items:center;width:34px;height:34px;transition:transform .2s cubic-bezier(.32,.72,0,1)}
+.zt-swi svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.zt-swrr .zt-swi svg{fill:currentColor;stroke:none}
+.zt-swl .two{display:none}
+.zt-swr[data-z=ontime]{background:var(--ok-bg);color:var(--ok-fg)}
+.zt-swr[data-z=congregation]{background:var(--acc2);color:var(--bg)}
+.zt-swr[data-z=congregation] .one{display:none}
+.zt-swr[data-z=congregation] .two{display:grid}
+.zt-swr[data-z=more]{background:color-mix(in srgb,var(--ink) 12%,var(--bg));color:var(--ink)}
+.zt-swr:is([data-z=ontime],[data-z=congregation]) .zt-swl .zt-swi,.zt-swr[data-z=more] .zt-swrr .zt-swi{transform:scale(1.15)}
+@media (prefers-reduced-motion:reduce){.zt-swr,.zt-swi{transition:none}}

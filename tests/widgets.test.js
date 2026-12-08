@@ -98,7 +98,8 @@ describe("buildSnapshot", () => {
   });
 
   it("stays small enough for shared storage", () => {
-    expect(serializeSnapshot(buildSnapshot(fresh(), NOW)).json.length).toBeLessThan(4000);
+    // about 3.4 KB, plus about 1.2 KB of sunnah chips (days[].sunnahChips) since Dec 2026
+    expect(serializeSnapshot(buildSnapshot(fresh(), NOW)).json.length).toBeLessThan(5200);
   });
 });
 

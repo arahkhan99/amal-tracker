@@ -4,8 +4,8 @@
  * each chapter scrolls on its own). The readers themselves are views/tools/*; tools/index.js draws them.
  *
  * - For today: "Today's reading · n of m done", each due reading with Read / Open and a tick (rules: src/reading.js;
- *   a tick writes the same day log as the Good deeds sheet), under the This week card (the āyah of the week, chips for
- *   the week's other readings, and a chevron to the weekly readings sheet).
+ *   a tick writes the same day log as the Good deeds sheet), under the This week card (tabs Āyah · Hadīth · Duʿāʾ ·
+ *   Sīrah over swipeable panels, and "See all" for the weekly readings sheet).
  *   With a Qurʾān goal (views/quran-goal.js) the recitation row shows its progress ("3 of 5 pages today" and a bar),
  *   opens the reader when tapped, and has "I read…" for reading in your own mushaf.
  * - Qurʾān: continue reading, the reading goal's card, al-Kahf, al-Mulk, Manzil, all sūrahs and juzʾ.
@@ -154,12 +154,12 @@ function goalRow(it, gs) {
 }
 const tickBtn = it => `<button type="button" class="rd-tick" data-f="t-${it.id}" role="checkbox" aria-checked="${it.done}" aria-label="${esc(READ.markDone(it.title))}" onclick="A.readTick('${it.id}')"><span class="rd-bx${it.done ? " on" : ""}">${it.done ? I.check : ""}</span></button>`;
 
-/* ---------- This week: a card at the top of For today showing the āyah of the week (7 Dec 2026, option 3; styles in
-   css/weekly.css); its chevron opens the sheet with This week and This month ---------- */
+/* ---------- This week: a card at the top of For today (7 Dec 2026, option A; styles in css/weekly.css): tabs Āyah ·
+   Hadīth · Duʿāʾ · Sīrah over one panel each, swiped sideways; "See all" opens the sheet with This week and This month ---------- */
 // What has been opened is kept on this device under the same keys as Home's weekly tiles (views/home.js weekTiles):
 // weekly items under the week ("2026-11-15ayah"), the month's sunnah under the month, the Sahābī's fact under the day.
-// The card's "New" dot: from Sunday (a new week key) until the week is opened that week ("2026-11-15wk"): its sheet, or a
-// reading opened from the card. Each chip's dot follows its own reading's key.
+// Each tab has a gold dot until its reading is opened this week. "2026-11-15wk" (the week's sheet, or a reading opened
+// from the card) is kept for weekIsNew.
 const OPENED = "zad-wk-opened";
 const readOpened = () => { try { return JSON.parse(localStorage.getItem(OPENED) || "{}"); } catch (e) { return {}; } };
 function markOpened(k) { try { const o = readOpened(); o[k] = 1; localStorage.setItem(OPENED, JSON.stringify(o)); } catch (e) { /* private mode */ } }
@@ -170,7 +170,7 @@ export function weekItemKey(id, now, wk) {
   const mk = `${now.getFullYear()}-${now.getMonth()}`;
   return id === "sahabi" ? `${mk}-${now.getDate()}sahabi` : id === "sunnah" ? `${mk}sunnah` : `${wk}${id}`;
 }
-/** Whether the This week card shows its "New" dot: its sheet hasn't been opened since this week began (Sunday). */
+/** Whether the week's sheet hasn't been opened since this week began (Sunday). */
 export const weekIsNew = (wk, opened = readOpened()) => !opened[`${wk}wk`];
 /** This week's content, with the Sahābī rotation started at the user's first month (as Home's tiles do). */
 function weekContent(now) {
@@ -184,26 +184,93 @@ const shortRange = c => {
   const a = c.weekStart, b = c.weekEnd, m = d => MON3[d.getMonth()];
   return a.getMonth() === b.getMonth() ? READ.weekRangeSame(a.getDate(), b.getDate(), m(b)) : WEEK_UI.weekRange(`${a.getDate()} ${m(a)}`, `${b.getDate()} ${m(b)}`);
 };
-/** The translation as the card quotes it (no trailing comma or dash), and the reference without the sūrah's name. */
-const quoteEn = en => READ.weekQuote(String(en || "").trim().replace(/[\s,;:—–-]+$/, ""));
+/** The reference without the sūrah's name: "Qurʾān 99:7". */
 const shortRef = src => String(src || "").replace(/\s*\(.*\)\s*$/, "");
-/** The This week card (7 Dec 2026, option 3): the āyah of the week itself, then "Also" chips for the week's other
- *  readings (a gold dot while one is unopened) and a chevron to the full sheet (which keeps the month's Sahābī and sunnah). */
+/** A step smaller for a passage, two for a long one, three for a very long one (the Arabic is never cut). */
+export const weekArSize = ar => ar.length > 400 ? " xxl" : ar.length > 200 ? " xl" : ar.length > 90 ? " l" : "";
+const WTABS = WEEK_ITEMS.week;
+/** The tab shown (UI state: a card drawn afresh lands on it, weekLand; leaving Read goes back to the Āyah). */
+const weekTab = () => Math.max(0, Math.min(WTABS.length - 1, UI.weekTab | 0));
+onRender(() => {
+  if (UI.view === "tools" || !UI.weekTab) return;
+  UI.weekTab = 0;
+  const tr = document.querySelector("#v-tools .rd-wtr"); if (tr) tr._wk = false; // back on the Āyah when Read is shown again
+});
+/** One panel: the āyah's Arabic with its reference, the duʿāʾ's Arabic, or the hadīth's / sīrah's title (they have no
+ *  Arabic). Only the content's own `ar` is shown. A tap opens the reading. */
+function weekPanel(c, id, i) {
+  const it = c[id] || {}, title = it.title || it.en || "";
+  const ar = id === "ayah" || id === "dua" ? it.ar || "" : "";
+  const inner = ar ? `<span class="ar" lang="ar" dir="rtl">${esc(ar)}</span>${id === "ayah" && it.src ? `<span class="src">${esc(shortRef(it.src))}</span>` : ""}` : `<span class="ti">${esc(title)}</span>`;
+  return `<div class="rd-wp ${id}${ar ? weekArSize(ar) : ""}" role="tabpanel" id="rd-wp-${id}" aria-labelledby="rd-wt-${id}"><button type="button" class="rd-wpb" data-f="wp-${id}" tabindex="${i ? -1 : 0}" onclick="A.readWeekItem('${id}')" aria-label="${esc(READ.weekPanel(WEEK_UI[id], title))}">${inner}</button></div>`;
+}
+/** The This week card (7 Dec 2026, option A): the tabs (a gold dot while a reading is unopened), the panels in a
+ *  scroll-snap track (each as tall as the week's tallest), then the week's dates and "See all ›". */
 function weekCard(now) {
   if (!isOn(S, "week")) return "";
   const c = weekContent(now); if (!c) return "";
-  const opened = readOpened(), isNew = weekIsNew(c.weekKey, opened), ay = c.ayah || {}, ar = ay.ar || "";
-  const head = `<div class="rd-wc-top"><span>${esc(WEEK_UI.ayah)} · <span class="rg">${esc(shortRange(c))}</span></span>${isNew ? `<i class="rd-new">${esc(READ.weekNew)}</i>` : ""}</div>`;
-  const size = ar.length > 90 ? " long" : ""; // a passage of more than one short āyah: a step smaller
-  const body = ar ? `<button type="button" class="rd-wc-ay${size}" data-f="wc-ayah" onclick="A.readWeekItem('ayah')"><span class="ar" lang="ar" dir="rtl">${esc(ar)}</span>${ay.en ? `<span class="en">${esc(quoteEn(ay.en))}</span>` : ""}${ay.src ? `<span class="src">${esc(shortRef(ay.src))}</span>` : ""}</button>` : "";
-  const chip = id => {
-    const seen = !!opened[weekItemKey(id, now, c.weekKey)];
-    return `<button type="button" class="rd-wc-ch" data-f="wc-${id}" onclick="A.readWeekItem('${id}')" aria-label="${esc(READ.weekChipLabel(WEEK_UI[id], !seen))}">${seen ? "" : '<i class="rd-ndot" aria-hidden="true"></i>'}${esc(WEEK_UI.tabs[id])}</button>`;
+  // drawn on the Āyah whichever tab is shown, so a swipe never changes the HTML (a redraw then touches nothing);
+  // weekLand puts a card drawn afresh on the remembered tab before it is painted
+  const opened = readOpened();
+  const tab = (id, i) => {
+    const seen = !!opened[weekItemKey(id, now, c.weekKey)], on = !i;
+    return `<button type="button" role="tab" class="rd-wt${on ? " on" : ""}" id="rd-wt-${id}" aria-selected="${on}" aria-controls="rd-wp-${id}" tabindex="${on ? 0 : -1}" data-f="wt-${id}" onclick="A.readWeekTab(${i})" aria-label="${esc(READ.weekChipLabel(WEEK_UI.tabs[id], !seen))}"><span class="l">${esc(WEEK_UI.tabs[id])}${seen ? "" : '<i class="rd-ndot" aria-hidden="true"></i>'}</span></button>`;
   };
-  const more = `<div class="rd-wc-more"><span class="lb">${esc(READ.weekAlso)}</span>${WEEK_ITEMS.week.filter(id => id !== "ayah").map(chip).join("")}<button type="button" class="rd-wc-all" data-f="week" onclick="A.readWeek()" aria-label="${esc(READ.weekAll)}">${I.chev}</button></div>`;
-  return `<section class="rd-wc${ar ? "" : " empty"}" aria-label="${esc(READ.weekCardLabel(ay.title || ay.en || READ.verseOfWeek, isNew))}">${head}${body}${more}</section>`;
+  return `<section class="rd-wc" aria-label="${esc(READ.thisWeek)}"><div class="rd-wts" role="tablist" onkeydown="A.readWeekKey(event)">${WTABS.map(tab).join("")}<span class="rd-wul" aria-hidden="true"></span></div>`
+    + `<div class="rd-wtr" onscroll="A.readWeekScroll(this)">${WTABS.map((id, i) => weekPanel(c, id, i)).join("")}</div>`
+    + `<div class="rd-wf"><span class="rg">${esc(shortRange(c))}</span><button type="button" class="rd-wall" data-f="week" onclick="A.readWeek()" aria-label="${esc(READ.weekAll)}">${esc(READ.seeAll)}${I.chev}</button></div></section>`;
 }
-/** A reading opened from the card: the week counts as opened (its "New" goes), then the reading's own sheet. */
+/* The card follows its track: the tab under most of the card is lit, and the underline slides between two tabs'
+   labels with the scroll position (half way between them mid-swipe). Once a frame at most, only while it moves. */
+const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+let wkRaf = 0;
+function weekFollow(tr) {
+  const card = tr.closest(".rd-wc"), w = tr.clientWidth; if (!card || !w) return;
+  const n = WTABS.length, x = Math.max(0, Math.min(n - 1, tr.scrollLeft / w)), i = Math.min(n - 2, Math.floor(x)), f = x - i, cur = Math.round(x);
+  UI.weekTab = cur;
+  const tabs = card.querySelectorAll(".rd-wt"), btns = card.querySelectorAll(".rd-wpb");
+  tabs.forEach((t, j) => {
+    const on = j === cur; if (t.classList.contains("on") === on && t.tabIndex === (on ? 0 : -1)) return;
+    t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
+  });
+  btns.forEach((b, j) => { const v = j === cur ? 0 : -1; if (b.tabIndex !== v) b.tabIndex = v; });
+  const ul = card.querySelector(".rd-wul"); if (!ul || !tabs[i]) return;
+  const lab = t => { const s = t.firstElementChild; return [t.offsetLeft + s.offsetLeft, s.offsetWidth]; };
+  const [la, wa] = lab(tabs[i]), [lb, wb] = lab(tabs[i + 1] || tabs[i]);
+  ul.style.transform = `translateX(${la + (lb - la) * f}px)`; ul.style.width = `${wa + (wb - wa) * f}px`;
+  card.classList.add("wk"); // the sliding underline is placed (until then the lit tab has its own)
+}
+A.readWeekScroll = tr => { if (!wkRaf) wkRaf = requestAnimationFrame(() => { wkRaf = 0; weekFollow(tr); }); };
+/** A tap on a tab: its panel slides in (at once with reduced motion). */
+A.readWeekTab = i => {
+  UI.weekTab = i;
+  const tr = document.querySelector("#v-tools .rd-wtr"); if (!tr) return;
+  tr.scrollTo({ left: i * tr.clientWidth, behavior: reduceMotion() ? "instant" : "smooth" });
+};
+/** Keyboard on the tabs: arrows, Home, End. */
+A.readWeekKey = e => {
+  const k = e.key, n = WTABS.length, i = weekTab();
+  const to = k === "ArrowRight" ? (i + 1) % n : k === "ArrowLeft" ? (i - 1 + n) % n : k === "Home" ? 0 : k === "End" ? n - 1 : -1;
+  if (to < 0) return;
+  e.preventDefault(); A.readWeekTab(to);
+  document.getElementById(`rd-wt-${WTABS[to]}`)?.focus({ preventScroll: true });
+};
+/** After a draw: a card drawn afresh lands on the remembered tab, without animating; the underline is placed. */
+function weekLand(root) {
+  const tr = root.querySelector(".rd-wtr"); if (!tr || !tr.clientWidth) return;
+  if (!tr._wk) {
+    tr._wk = true;
+    const left = weekTab() * tr.clientWidth;
+    if (Math.abs(tr.scrollLeft - left) > 1) tr.scrollTo({ left, behavior: "instant" });
+  }
+  weekFollow(tr);
+}
+// a rotation or a new text size: back on the same tab, the underline measured again
+if (typeof addEventListener === "function") addEventListener("resize", () => requestAnimationFrame(() => {
+  const tr = document.querySelector("#v-tools .rd-wtr"); if (!tr) return;
+  tr._wk = false; weekLand(tr.closest("#v-tools") || document);
+}));
+/** A reading opened from the card: the week counts as opened, then the reading's own sheet (its tab's dot goes). */
 A.readWeekItem = id => {
   const c = weekContent(NOW()); if (c) markOpened(`${c.weekKey}wk`);
   A.weekItem(id);
@@ -291,6 +358,7 @@ export function renderRead(root) {
   for (const id of ids) setHTML(ch.panel(id), id === "today" ? forToday(now) : id === "quran" ? quranCh(now) : adhkarCh(now));
   if (built) for (const id of ids) { const p = ch.panel(id); if (p && scrolls[id]) p.scrollTop = scrolls[id]; }
   ch.land();
+  weekLand(root);
 }
 /** Before a reader replaces the page: remember where each chapter was scrolled. */
 export function leaveRead(root) {

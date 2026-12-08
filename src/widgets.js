@@ -21,10 +21,20 @@
  *   labels: { ... } English UI words, so the widgets don't hard-code them,
  *   // One-tap logging (all optional, still version 1; older readers ignore them):
  *   gender: "m" | "f" | null (null is treated as "m": Congregation and On time; "f": On time only),
- *   excused: bool (today is an excused day; days[].excused is still honoured per day),
+ *   excused: bool (today, when the snapshot was built, is an excused day; kept for older readers. The widgets read
+ *     days[].excused, which is right for every day in the snapshot, including the days excused mode carries to),
  *   showTimesOnly: bool (no status, dots or buttons anywhere), ongoingNow: bool (Android "Now" notification),
  *   lockDots: bool (iPhone lock-screen rectangular widget shows the five dots; default times only),
  *   days[].remember: { Asr: true, ... } remembrance at prayer time ticked (excused prayers only)
+ *   // Sunnah chips (one tap on the widgets; still version 1):
+ *   sunnahOn: bool (the Sunnah option),
+ *   days[].sunnahChips: { Asr: [{ id: "asr-b4", label: "4 before", done?: true, nafl?: true }],
+ *     Isha: [..., { id: "witr", label: "Witr", witr: true, done?: true }] }: exactly the chips Today shows for each
+ *     fard, in its order (store.sunnahChips; Witr as witr.js witrShown, so it is there even with the Sunnah option
+ *     off where Witr is owed). done / nafl / witr only when true (the snapshot stays small). None on an excused day
+ *     or for a missed / excused fard; yesterday only has ʿIshāʾ's (last night's, before Fajr). A tap queues
+ *     { status: "sunnah", chip, on } (src/pending.js). The widgets offer them only while the fard is open
+ *     (widgetModel chips).
  * }
  */
 import { timesFor, ishaBestBefore } from "./times.js";
@@ -32,7 +42,8 @@ import * as store from "./store.js";
 import { hijriLabel } from "./hijri.js";
 import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
 import { isOn } from "./features.js";
-import { prayerName, DEEDS, STATUS_EXTRA, HOME_X } from "./strings.js";
+import { prayerName, DEEDS, STATUS_EXTRA, HOME_X, TODAY, WITR_UI } from "./strings.js";
+import { witrShown } from "./witr.js";
 
 export const SNAPSHOT_VERSION = 1;
 /** Days in the snapshot, relative to today. Yesterday is there for last night's ʿIshāʾ (before Fajr). */
@@ -74,7 +85,32 @@ export const WIDGET_LABELS = {
   nothingOpen: "Nothing to log now",
   ends: "{p} · ends {t}",
   nextAt: "Next {p} {t}",
+  // Sunnah chips: "Sunnah · 4 before" when there is only one; what a screen reader says ({t}: the chip's label)
+  sunnahWord: TODAY.sunnahWord,
+  chipOff: "{p} sunnah, {t}: tap when prayed",
+  chipOn: "{p} sunnah, {t}: prayed, tap to clear",
+  witrOff: "Witr: tap when prayed",
+  witrOn: "Witr: prayed, tap to clear",
 };
+
+/** Whether day `key` is excused: flagged, or covered by excused mode (it carries forward day by day, store.syncExcusedMode). */
+const excusedOn = (S, key) => !!S.days?.[key]?.excused || (!!S.excusedMode?.since && key >= S.excusedMode.since);
+
+/** The sunnah chips of each fard on one day, as Today shows them (see the snapshot format above). */
+function chipsOfDay(S, key, excused, sunnahOn, prayers = PRAYERS) {
+  const out = {};
+  if (excused) return out;
+  const day = S.days?.[key];
+  const chip = (id, label, done, extra) => ({ id, label, ...(done ? { done: true } : {}), ...extra });
+  for (const p of prayers) {
+    const st = store.statusOf(day, p);
+    if (st === "missed" || st === "excused") continue; // SUNNAH_UI.notAfterMissed; Today's hero shows none either
+    const list = sunnahOn ? store.sunnahChips(S, key, p).map(c => chip(c.id, c.label, c.done, c.tier === "nafl" ? { nafl: true } : {})) : [];
+    if (p === "Isha") { const w = witrShown(S, key); if (w) list.push(chip("witr", WITR_UI.name, w.done, { witr: true })); }
+    if (list.length) out[p] = list;
+  }
+  return out;
+}
 
 /** Build the snapshot from the app state. Pure: pass `now` (a Date). */
 export function buildSnapshot(S, now = new Date()) {
@@ -96,7 +132,8 @@ export function buildSnapshot(S, now = new Date()) {
     }
     const remember = {};
     for (const p of PRAYERS) if (store.remembered(day, p)) remember[p] = true;
-    return { date: key, hijri: hijriLabel(d), names, times, ishaBest: +ishaBestBefore(d, settings), status, sunnah, excused: !!day?.excused, remember };
+    const excused = excusedOn(S, key);
+    return { date: key, hijri: hijriLabel(d), names, times, ishaBest: +ishaBestBefore(d, settings), status, sunnah, excused, remember, sunnahChips: chipsOfDay(S, key, excused, sunnahOn, off < 0 ? ["Isha"] : PRAYERS) };
   });
   let deeds = null;
   if (isOn(S, "deeds")) {
@@ -117,6 +154,7 @@ export function buildSnapshot(S, now = new Date()) {
     showTimesOnly: !!settings.showTimesOnly,
     ongoingNow: !!settings.ongoingNow,
     lockDots: !!settings.lockDots,
+    sunnahOn,
   };
 }
 
@@ -132,7 +170,7 @@ export function buildSnapshot(S, now = new Date()) {
 export function snapshotInputSig(S, now = new Date()) {
   const dates = DAY_OFFSETS.map(off => addDays(now, off));
   return JSON.stringify([
-    SNAPSHOT_VERSION, dkey(now), store.genderOf(S), S.settings ?? null, S.amalList ?? null, S.qada ?? null,
+    SNAPSHOT_VERSION, dkey(now), store.genderOf(S), S.settings ?? null, S.amalList ?? null, S.qada ?? null, S.excusedMode ?? null,
     dates.map(d => S.days?.[dkey(d)] ?? null), dates.map(d => hijriLabel(d)),
   ]);
 }
@@ -194,15 +232,24 @@ function dayView(d) {
     if (d.status?.[p]) status[p] = d.status[p];
     if (d.remember?.[p]) remember.add(p);
   }
+  // The sunnah chips with their state in the snapshot kept (base), so the queue can be laid over `done`
+  const chips = {};
+  for (const p of PRAYERS) {
+    const list = (Array.isArray(d.sunnahChips?.[p]) ? d.sunnahChips[p] : []).filter(c => c && c.id && c.label);
+    if (list.length) chips[p] = list.map(c => ({ id: c.id, label: c.label, witr: !!c.witr, nafl: !!c.nafl, done: !!c.done, base: !!c.done }));
+  }
   return {
-    raw: d, date: d.date, excused: !!d.excused, status, remember,
+    raw: d, date: d.date, excused: !!d.excused, status, remember, chips,
     time: p => d.times?.[p] || 0,
     name: p => d.names?.[p] || p,
     statusOf(p) { return this.status[p] || (this.excused ? "excused" : null); },
   };
 }
 
-/** Lay the queue over the days: a log sets the status (or ticks remembrance); an undo reverts the latest log. */
+/**
+ * Lay the queue over the days: a log sets the status (or ticks remembrance); an undo reverts the latest log (never
+ * a sunnah tick); a sunnah entry ticks or clears its chip (the latest wins).
+ */
 function overlay(byDate, pending) {
   const list = (Array.isArray(pending) ? pending : []).filter(e => e && typeof e === "object").slice().sort((a, b) => (a.at || 0) - (b.at || 0));
   const stacks = {};
@@ -217,6 +264,8 @@ function overlay(byDate, pending) {
       if (d.statusOf(p) !== "excused") continue;
       stack.push(["remember", d.remember.has(p)]);
       d.remember.add(p);
+    } else if (e.status === "sunnah") {
+      for (const c of d.chips[p] || []) if (c.id === e.chip) c.done = !!e.on;
     } else if (e.status === "undo") {
       if (stack.length) {
         const [kind, prev] = stack.pop();
@@ -251,7 +300,15 @@ function overlay(byDate, pending) {
  *   logTarget: { p, date } | null,               // what a tap on the widget opens (null: the Today sheet)
  *   gender, sister, excusedToday, showTimesOnly, ongoingNow, lockDots,
  *   prayers: [{ p, name, time, timeLabel, state, sunnah, focus, begun }],
- *   prayed, deeds, makeups, nextChange }         // nextChange: the next time the widget must redraw anyway
+ *   prayed, deeds, makeups, nextChange,          // nextChange: the next time the widget must redraw anyway
+ *   sunnahOn, chips: { p, date, name, list: [{ id, label, witr, nafl, done }] } | null }
+ * chips: what the widgets offer as one-tap sunnah chips (medium in the dots' place, large under the prayer's row):
+ * the open prayer's (snapshot days[].sunnahChips, the queue laid over), only before its fard is logged (mode "now",
+ * action "log"); once it is logged the widget has moved on and offers none, the app is where to change them. One
+ * exception: once ʿIshāʾ is logged (the "logged" Undo bar, then tomorrow's Fajr), its Witr chip stays until Fajr
+ * when it isn't done in the app (ticked from the widget it stays, so it can be cleared again). Never with Show times
+ * only, on an excused day or after a missed fard (the snapshot has none for those).
+ * excusedToday comes from today's own days[].excused (the top-level flag was the day the snapshot was built).
  * state: congregation | ontime | madeup | missed | excused | now (its time is in, open) | due (begun, not logged) | upcoming
  */
 export function widgetModel(snap, nowMs, { pending = [], tap = null, use24 = false, ignoreTimesOnly = false } = {}) {
@@ -327,6 +384,16 @@ export function widgetModel(snap, nowMs, { pending = [], tap = null, use24 = fal
   if (lastTap && mode === "logged") bounds.push(lastTap.at + UNDO_MS);
   const nextChange = Math.min(...bounds.filter(b => b > nowMs), Infinity);
 
+  // The one-tap sunnah chips (see above)
+  let chips = null;
+  if (cur && !showTimesOnly) {
+    const list = cur.day.chips[cur.p] || [];
+    let shown = [];
+    if (mode === "now" && action === "log") shown = list;
+    else if (cur.p === "Isha" && PRAYED_STATUSES.includes(cur.day.statusOf("Isha"))) shown = list.filter(c => c.witr && !c.base);
+    if (shown.length) chips = { p: cur.p, date: cur.day.date, name: cur.day.name(cur.p), list: shown.map(({ base, ...c }) => c) };
+  }
+
   const deeds = snap.deeds ? (snap.deeds.date === today.date ? snap.deeds : { ...snap.deeds, done: 0, items: snap.deeds.items.map(x => ({ ...x, done: false })) }) : null;
   const gender = snap.gender === "m" || snap.gender === "f" ? snap.gender : null;
   return {
@@ -335,8 +402,9 @@ export function widgetModel(snap, nowMs, { pending = [], tap = null, use24 = fal
     countdownTo, countdown: fmtCountdown(countdownTo - nowMs), countdownLabel,
     next: next ? { p: next.p, name: next.day.name(next.p), time: next.day.time(next.p), timeLabel: fmt(next.day.time(next.p)) } : null,
     logTarget: mode !== "next" ? { p: focus.p, date: focus.date } : null,
-    gender, sister: gender === "f", excusedToday: "excused" in snap ? !!snap.excused : today.excused,
+    gender, sister: gender === "f", excusedToday: today.excused,
     showTimesOnly, ongoingNow: !!snap.ongoingNow, lockDots: !!snap.lockDots,
+    sunnahOn: !!snap.sunnahOn, chips,
     prayers,
     prayed: prayers.filter(x => PRAYED_STATUSES.includes(x.state)).length,
     deeds, makeups: snap.makeups,

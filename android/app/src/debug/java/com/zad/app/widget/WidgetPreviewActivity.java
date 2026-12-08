@@ -35,6 +35,16 @@ public class WidgetPreviewActivity extends Activity {
             json = new String(Files.readAllBytes(new File(getFilesDir(), "snap.json").toPath()), StandardCharsets.UTF_8);
             WidgetStore.write(this, json);
         } catch (Exception ignored) { /* use whatever the app stored */ }
+        // Optional files/tap.json (the last tap, for "logged ✓ · Undo"; "null" clears it) and files/pending.json
+        // (the one-tap queue, e.g. sunnah ticks), to draw those states
+        try {
+            String tap = new String(Files.readAllBytes(new File(getFilesDir(), "tap.json").toPath()), StandardCharsets.UTF_8).trim();
+            getSharedPreferences(WidgetStore.PREFS, MODE_PRIVATE).edit().putString(WidgetStore.KEY_TAP, "null".equals(tap) ? null : tap).commit();
+        } catch (Exception ignored) { /* no file */ }
+        try {
+            String q = new String(Files.readAllBytes(new File(getFilesDir(), "pending.json").toPath()), StandardCharsets.UTF_8).trim();
+            getSharedPreferences(WidgetStore.PREFS, MODE_PRIVATE).edit().putString(WidgetStore.KEY_PENDING, q).commit();
+        } catch (Exception ignored) { /* no file */ }
         // --es nows t1,t2,... draws every size once per moment (the label shows the time of day)
         String nowsArg = getIntent().getStringExtra("nows");
         String[] nows = nowsArg != null ? nowsArg.split(",") : new String[] { String.valueOf(now) };

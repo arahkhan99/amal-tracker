@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sunnah chips of the open prayer, before its fard is logged, and Witr after ʿIshāʾ until Fajr (RemoteViews,
+     added into a box by WidgetRenderer.chipRow): up to three ring toggles, "○ 4 before  ○ 2 after  ○ Witr", as on
+     Today. A tick fills the ring; a tap toggles it (LogActionReceiver, status "sunnah"). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/zw_sunnah" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical">
+    <LinearLayout android:id="@+id/zw_sc0" android:layout_width="wrap_content" android:layout_height="@dimen/zw_chip_h" android:layout_marginEnd="5dp" android:background="@drawable/zw_sc_bg"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="10dp">
+        <ImageView android:id="@+id/zw_sc0_ring" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/zw_sc_ring" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/zw_sc0_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
+            android:text="4 before" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/zw_sc1" android:layout_width="wrap_content" android:layout_height="@dimen/zw_chip_h" android:layout_marginEnd="5dp" android:background="@drawable/zw_sc_bg"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="10dp" android:visibility="gone">
+        <ImageView android:id="@+id/zw_sc1_ring" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/zw_sc_ring" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/zw_sc1_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
+            android:text="2 after" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/zw_sc2" android:layout_width="wrap_content" android:layout_height="@dimen/zw_chip_h" android:layout_marginEnd="5dp" android:background="@drawable/zw_sc_bg"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="10dp" android:visibility="gone">
+        <ImageView android:id="@+id/zw_sc2_ring" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/zw_sc_ring" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/zw_sc2_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
+            android:text="Witr" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/zw_sc3" android:layout_width="wrap_content" android:layout_height="@dimen/zw_chip_h" android:background="@drawable/zw_sc_bg"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="10dp" android:visibility="gone">
+        <ImageView android:id="@+id/zw_sc3_ring" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/zw_sc_ring" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/zw_sc3_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
+            android:text="Witr" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
+    </LinearLayout>
+</LinearLayout>

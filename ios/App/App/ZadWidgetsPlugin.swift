@@ -73,7 +73,8 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// { logs: [{ id, date, prayer, status, at, src }] }, oldest first. Entries that aren't well formed are left out.
+    /// { logs: [{ id, date, prayer, status, at, src, chip?, on? }] }, oldest first (chip and on: a sunnah chip tap,
+    /// status "sunnah"). Entries that aren't well formed are left out.
     @objc func getPending(_ call: CAPPluginCall) {
         let entries = PendingQueue.withLock { PendingQueue.raw(store) }
         let logs: [JSObject] = entries.compactMap { o -> JSObject? in
@@ -86,6 +87,9 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             out["status"] = status
             out["at"] = (o["at"] as? NSNumber)?.doubleValue ?? 0
             out["src"] = (o["src"] as? String) ?? "widget"
+            // A sunnah chip tap (src/pending.js validEntry needs both; without them the app refuses and clears it)
+            if let chip = o["chip"] as? String { out["chip"] = chip }
+            if let on = o["on"] as? NSNumber { out["on"] = on.boolValue }
             return out
         }
         call.resolve(["logs": logs])
@@ -112,7 +116,7 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
 /// The pending-log queue, app side. The widget extension has the same code (PendingStore in
 /// ZadWidget/WidgetModel.swift); keep the key, the format and the lock file in step.
 /// Format: App Group UserDefaults, key "pendingLogs", a UTF-8 JSON array string of
-/// {"id","date","prayer","status","at","src"}.
+/// {"id","date","prayer","status","at","src"}, plus "chip" and "on" for a sunnah chip tap (status "sunnah").
 enum PendingQueue {
     static let key = "pendingLogs"
     static let lockName = "pendingLogs.lock"

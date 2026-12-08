@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A sunnah chip not ticked yet: a quiet outline (zw_part_sunnah) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <stroke android:width="1dp" android:color="@color/zw_chip_line" />
+    <corners android:radius="14dp" />
+</shape>

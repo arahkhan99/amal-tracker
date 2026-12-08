@@ -7,6 +7,7 @@
    All visible text comes from strings.js / glossary.js. */
 import { S, UI, A, $, NOW, todayKey, onRender, commit, render, toast, openSheet, closeSheet, go, avatarBtn } from "../app.js";
 import * as store from "../store.js";
+import { witrShown as witrShownFor } from "../witr.js";
 import { logged as feel } from "../haptics.js"; // a light tap, a firmer one for congregation, "success" for the fifth
 import { PRAYERS, DOW, MON, fmt12, dkey, parseKey, addDays, daysBetween, esc } from "../util.js";
 import { timesFor, currentWindow, windowEnd, ishaBestBefore, madeUpDeadline, canStillMakeUp, excusedSoFar, METHOD_SHORT, FALLBACK_LOCATION } from "../times.js";
@@ -29,6 +30,8 @@ import { qiblaDegrees } from "./qibla-page.js";
 import { registerReset, setHTML } from "./chapters.js";
 import { tourDue } from "../guide.js";
 import { READ, NAFL, SUNNAH_NAME, MEASURE } from "../strings.js";
+import { ROW_SWIPE } from "../strings.js";
+import { swipeAct } from "../gestures.js";
 
 const { APP, COMMON, STATUS, HOME, TIMES, LOG, DEEDS, EXCUSED, SUNNAH_UI, TIER, WEEK_UI } = T;
 export { STATUS };
@@ -116,10 +119,8 @@ export function refreshLive() {
 
 /* ---------- sunnah chips ---------- */
 const sunnahOn = () => isOn(S, "sunnah");
-function witrShown(key) {
-  const w = store.witrChip(S, key);
-  return w.allowed && (w.inQada || sunnahOn()) ? w : null;
-}
+// one rule for Today and the widget snapshot (src/witr.js)
+const witrShown = key => witrShownFor(S, key);
 export function chipHTML(c, key) {
   const done = store.sunnahDone(S, key, c.id);
   return `<button type="button" class="sc ${tierCls(c.tier)} ${done ? "d" : ""}" data-chip="${c.id}" data-key="${key}" aria-pressed="${done}">${done ? ic("check", "") : '<i class="o"></i>'}${esc(c.label)}</button>`;
@@ -741,6 +742,24 @@ A.rowTap = (p, key = todayKey()) => {
   commit();
   feel(S, key, st.tap);
   toast(LOG.setToast(pName(p, key), st.tap ? STATUS[st.tap] : COMMON.clear.toLowerCase()), { ...undoable(r.snap), ...(hint ? { sub: TODAY.tapHintToast } : {}) });
+};
+/**
+ * A swipe to the right on a prayer row (src/row-swipe.js): want "ontime", or "congregation" swiped further (not for
+ * sisters). The same rules as a tap: nothing before the prayer has begun, Made up / Missed / Excused (and an excused
+ * day) open the options instead of being overwritten, Undo in the toast. Returns true when it logged.
+ */
+A.rowSwipe = (p, key = todayKey(), want = "ontime") => {
+  const now = NOW(), st = rowState(S, { p, key }, now, null);
+  const act = swipeAct(st, want);
+  if (act === "notYet") { notYetToast(p, key); return false; }
+  if (act === "sheet") { A.rowMore(p, key); return false; }
+  if (act === "same") { toast(ROW_SWIPE.already(pName(p, key), STATUS[want])); return false; }
+  const r = logPrayer(S, key, p, want, now);
+  if (!r.ok) { refused(r, p, key); return false; }
+  commit();
+  feel(S, key, want);
+  toast(LOG.setToast(pName(p, key), STATUS[want]), undoable(r.snap));
+  return true;
 };
 /** The big Prayed button: the same as one tap on the current prayer's row. */
 A.heroPray = (p, key = todayKey()) => A.rowTap(p, key);

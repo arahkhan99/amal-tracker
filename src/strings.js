@@ -1400,7 +1400,6 @@ export const READ = {
   // This week (the weekly readings, one row)
   thisWeek: "This week", newOnSunday: "New on Sunday",
   weekSub: (kind, n) => `${kind} · and ${n} more`,
-  verseOfWeek: "Verse of the week",
   weekTitle: "This week",
   // For today, layout C (20 Nov 2026): only the daily readings, grouped Now · Later today · Done
   nowHead: "Now",
@@ -1412,12 +1411,10 @@ export const READ = {
   chooseDaily: "Choose your daily readings",
   // the This week card at the top of For today and its sheet (This week · This month)
   weekNew: "New",
-  weekCardLabel: (title, isNew) => `This week: ${title}${isNew ? ". New" : ""}`,
-  // the card shows the āyah of the week (7 Dec 2026): "Āyah of the week · 15–21 Nov", the āyah, then "Also" chips
+  // the card (7 Dec 2026, option A): tabs Āyah · Hadīth · Duʿāʾ · Sīrah (WEEK_UI.tabs) over panels, "15–21 Nov" and "See all ›"
   weekRangeSame: (a, b, mon) => `${a}–${b} ${mon}`,
-  weekQuote: en => `“${en}”`,
-  weekAlso: "Also",
-  weekAll: "All of this week",
+  weekAll: "All of this week", seeAll: "See all",
+  weekPanel: (kind, title) => `${kind}: ${title}`,
   weekChipLabel: (kind, isNew) => `${kind}${isNew ? ". New" : ""}`,
   weekSheetLead: range => `${range} · new each Sunday`,
   thisMonth: "This month",
@@ -1629,4 +1626,16 @@ export const TOUR = {
     "<b>Reflections</b> come first: what’s going well, and one gentle thing to work on.",
     rest.length ? `Swipe across for ${rest.length === 1 ? `<b>${rest[0]}</b>` : `${rest.slice(0, -1).map(r => `<b>${r}</b>`).join(", ")} and <b>${rest.at(-1)}</b>`}.` : "",
   ],
+};
+
+/* ---------- Apple-like polish (Dec 2026): Text size "Match phone" (src/appearance.js) and prayer-row swipes (src/row-swipe.js) ---------- */
+export const TEXT_MATCH = {
+  match: "Match phone",
+  matchSub: "Use the text size set on your phone",
+  noteMatch: "Zad follows your phone’s text size. Move the slider to choose your own.",
+  noteOwn: "Your own size for Zad. Turn on Match phone to follow your phone again.",
+};
+export const ROW_SWIPE = {
+  ontime: "On time", congregation: "In congregation", more: "Options",
+  already: (prayer, how) => `${prayer} is already logged ${how.toLowerCase()}`,
 };

@@ -129,6 +129,7 @@ function resetTab(tab, now = false) { for (const v of viewsOfTab(tab)) resetChap
  * Progress → Reflections); from the calendar, the Today icon goes back to Today and does the same.
  */
 A.tab = id => {
+  A.navWill?.({ tab: true, same: true }); // a tab icon: its page at the top, no scroll put back (nav.js)
   const to = id === "progress" && !isOn(S, "progress") ? "qada" : id;
   if (tabOf(UI.view) !== id) { go(to); return; }
   if (UI.view !== to) go(to);
@@ -145,6 +146,7 @@ export function go(v) {
   v = resolveView(v) || "home";
   // Make-ups is a chapter of Progress while Progress is on: #makeups, #qada and old links land there
   const land = landing(v, S);
+  A.navWill?.({ same: (land.chapter ? land.view : v) === UI.view }); // the slide / cross-fade (nav.js) copies the page first
   // Leaving a tab resets it (its first chapter, at the top, next time it shows). Done before a deep link's chapter
   // is applied, so #makeups or the Provisions chip still land on their chapter.
   const leave = tabToReset(UI.lastTab, v);

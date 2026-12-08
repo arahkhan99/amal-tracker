@@ -110,6 +110,8 @@ struct Pal {
     var madeup: Color { dark ? Color(hex: 0x9DB6CE) : Color(hex: 0x4F6D8A) }
     var missed: Color { dark ? Color(hex: 0xD0624B) : Color(hex: 0x9E3F2C) }
     var excused: Color { Color(hex: 0x8E9C94) }
+    /// The outline of a sunnah chip not ticked yet (Android zw_chip_line).
+    var chipLine: Color { dark ? Color(hex: 0x3E5246) : Color(hex: 0xD9CDB0) }
 
     func fill(_ state: String) -> Color {
         switch state {
@@ -210,6 +212,25 @@ enum ZadActions {
         centre.removeDeliveredNotifications(withIdentifiers: names)
     }
 
+    /// Queue a sunnah chip tick (on) or clear for `prayer` on `date` ("witr" with ʿIshāʾ). Ticking waits for the
+    /// prayer to begin (as the app); clearing is always allowed. No Undo bar (lastTap) and no reminders cancelled:
+    /// the chip is its own undo, and the fard may still be open. The app merges it (src/pending.js, status "sunnah").
+    @discardableResult
+    static func toggleChip(date: String, prayer: String, chip: String, on: Bool, src: String = "widget", now: Date = Date()) -> Bool {
+        guard date.range(of: "^\\d{4}-\\d{2}-\\d{2}$", options: .regularExpression) != nil,
+              WidgetModel.prayers.contains(prayer),
+              chip.range(of: "^[a-z0-9-]{1,40}$", options: .regularExpression) != nil,
+              chip != "witr" || prayer == "Isha" else { return false }
+        let snap = SnapshotStore.load()
+        let added = PendingStore.append { _ -> PendingLog? in
+            if on && !WidgetModel.begun(snap, date: date, prayer: prayer, now: now) { return nil }
+            return PendingLog(date: date, prayer: prayer, status: "sunnah", at: (now.timeIntervalSince1970 * 1000).rounded(),
+                              src: src, chip: chip, on: on)
+        }
+        reloadAll()
+        return added != nil
+    }
+
     /// The single-action surfaces (the Control): log the open prayer On time.
     @discardableResult
     static func logCurrentOnTime(src: String, now: Date = Date()) -> Bool {
@@ -253,6 +274,34 @@ struct LogPrayerIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         ZadActions.log(date: date, prayer: prayer, status: status, src: source)
+        return .result()
+    }
+}
+
+/// A sunnah chip in a home-screen widget: ticks it (on) or clears it (ZadActions.toggleChip).
+@available(iOS 17.0, *)
+struct ToggleSunnahIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log sunnah"
+    static let isDiscoverable: Bool = false
+    static let openAppWhenRun: Bool = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    @Parameter(title: "Date") var date: String
+    @Parameter(title: "Prayer") var prayer: String
+    @Parameter(title: "Chip") var chip: String
+    @Parameter(title: "On") var on: Bool
+
+    init() {}
+
+    init(date: String, prayer: String, chip: String, on: Bool) {
+        self.date = date
+        self.prayer = prayer
+        self.chip = chip
+        self.on = on
+    }
+
+    func perform() async throws -> some IntentResult {
+        ZadActions.toggleChip(date: date, prayer: prayer, chip: chip, on: on)
         return .result()
     }
 }
@@ -470,6 +519,87 @@ struct ActionArea: View {
     }
 }
 
+/// The sunnah chips (model.chips) as small ring toggles, as Today's hero shows them: "○ 4 before  ○ 2 after  ○ Witr",
+/// the number (or Witr) in bold; a single chip reads "Sunnah · 4 before". A tap ticks or clears it (ToggleSunnahIntent
+/// on iOS 17+; before that, a link to the prayer's log sheet). At most three: the nafl extras go first, Witr stays.
+struct SunnahChipRow: View {
+    let m: WidgetModel
+    let pal: Pal
+    static let maxChips = 3
+
+    /// The chips to draw (maxChips, dropping nafl from the end first, then others; never Witr).
+    static func shown(_ all: [WidgetModel.Chip]) -> [WidgetModel.Chip] {
+        var list = all
+        while list.count > maxChips, let k = list.lastIndex(where: { $0.nafl && !$0.witr }) { list.remove(at: k) }
+        while list.count > maxChips, let k = list.lastIndex(where: { !$0.witr }) { list.remove(at: k) }
+        return Array(list.prefix(maxChips))
+    }
+
+    var body: some View {
+        let list = SunnahChipRow.shown(m.chips)
+        let one = list.count == 1 && !list[0].witr
+        HStack(spacing: 6) {
+            ForEach(list) { c in
+                chipButton(c, prefix: one ? "\(m.label("sunnahWord")) · " : "")
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private func chipButton(_ c: WidgetModel.Chip, prefix: String) -> some View {
+        let date = m.chipsDate ?? m.date, p = m.chipsP ?? m.focusP
+        let a11y = c.witr ? m.label(c.done ? "witrOn" : "witrOff")
+                          : m.fill(c.done ? "chipOn" : "chipOff", p: m.chipsName ?? p, text: c.label)
+        if #available(iOS 17.0, *) {
+            Button(intent: ToggleSunnahIntent(date: date, prayer: p, chip: c.id, on: !c.done)) {
+                chipLook(c, prefix: prefix)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(a11y))
+        } else {
+            Link(destination: WidgetModel.logLink(p, date)) { chipLook(c, prefix: prefix) }
+                .accessibilityLabel(Text(a11y))
+        }
+    }
+
+    /// "4 before" with the number in bold (Witr all bold), after an optional plain prefix.
+    private func chipText(_ c: WidgetModel.Chip, prefix: String) -> Text {
+        let digits = String(c.label.prefix(while: { $0.isNumber }))
+        let bold = c.witr || digits.isEmpty ? c.label : digits
+        let rest = c.witr || digits.isEmpty ? "" : String(c.label.dropFirst(digits.count))
+        return Text(prefix).font(Z.sans(13)) + Text(bold).font(Z.sans(13, .bold)) + Text(rest).font(Z.sans(13))
+    }
+
+    private func chipLook(_ c: WidgetModel.Chip, prefix: String) -> some View {
+        HStack(spacing: 5) {
+            ZStack {
+                if c.done {
+                    Circle().fill(pal.primaryBg)
+                    Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundColor(pal.primaryInk)
+                } else {
+                    Circle().strokeBorder(pal.ink2, lineWidth: 1.6)
+                }
+            }
+            .frame(width: 15, height: 15)
+            chipText(c, prefix: prefix).foregroundColor(c.done ? pal.secondaryInk : pal.ink2)
+                .lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .padding(.leading, 6)
+        .padding(.trailing, 10)
+        .frame(height: 28)
+        .background(
+            ZStack {
+                if c.done {
+                    Capsule().fill(pal.secondaryBg)
+                } else {
+                    Capsule().strokeBorder(pal.chipLine, lineWidth: 1)
+                }
+            }
+        )
+    }
+}
+
 /// Show times only: the day's five times (no statuses).
 struct TimesRow: View {
     let m: WidgetModel
@@ -607,11 +737,15 @@ struct MediumView: View {
     }
 }
 
-/// Large: the header, then the day's five prayers. The open one has its buttons; logged ones say how.
+/// Large: the header, then the day's five prayers. The open one has its buttons (and its sunnah chips under it);
+/// logged ones say how. The medium has no chips: its name, countdown and buttons already fill its height.
 struct LargeView: View {
     let m: WidgetModel
     let now: Date
     let pal: Pal
+
+    /// The chips belong to a day other than today's rows (last night's ʿIshāʾ, after midnight).
+    private var chipsOffList: Bool { !m.chips.isEmpty && m.chipsDate != m.date }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -633,10 +767,20 @@ struct LargeView: View {
                 ActionArea(m: m, pal: pal, compact: false)
                     .padding(.bottom, 8)
             }
+            // Sunnah chips of a prayer that isn't one of today's rows (last night's ʿIshāʾ and its Witr, after midnight)
+            if chipsOffList {
+                SunnahChipRow(m: m, pal: pal).padding(.bottom, 8)
+            }
             ForEach(m.prayers) { x in
                 Rectangle().fill(pal.line).frame(height: 1)
                 PrayerRow(m: m, x: x, pal: pal)
                     .frame(maxHeight: .infinity)
+                // The open prayer's sunnah chips under its row (indented to the name: mark 26 + spacing 10)
+                if !chipsOffList && !m.chips.isEmpty && x.p == m.chipsP {
+                    SunnahChipRow(m: m, pal: pal)
+                        .padding(.leading, 36)
+                        .padding(.bottom, 6)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

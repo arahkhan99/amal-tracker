@@ -26,6 +26,8 @@
     <FrameLayout android:id="@+id/zw_bottom_box" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:visibility="gone">
         <include layout="@layout/zw_part_actions" />
     </FrameLayout>
+    <!-- The sunnah chips of a prayer that isn't one of today's rows (last night's ʿIshāʾ and its Witr, after midnight) -->
+    <FrameLayout android:id="@+id/zw_bottom_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="10dp" android:background="@drawable/zw_line" />
     <LinearLayout android:id="@+id/zw_r0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="40dp"
         android:orientation="horizontal" android:gravity="center_vertical">
@@ -55,6 +57,7 @@
                 android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
+    <FrameLayout android:id="@+id/zw_r0_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="@drawable/zw_line" />
     <LinearLayout android:id="@+id/zw_r1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="40dp"
         android:orientation="horizontal" android:gravity="center_vertical">
@@ -84,6 +87,7 @@
                 android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
+    <FrameLayout android:id="@+id/zw_r1_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="@drawable/zw_line" />
     <LinearLayout android:id="@+id/zw_r2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="40dp"
         android:orientation="horizontal" android:gravity="center_vertical">
@@ -113,6 +117,7 @@
                 android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
+    <FrameLayout android:id="@+id/zw_r2_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="@drawable/zw_line" />
     <LinearLayout android:id="@+id/zw_r3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="40dp"
         android:orientation="horizontal" android:gravity="center_vertical">
@@ -142,6 +147,7 @@
                 android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
+    <FrameLayout android:id="@+id/zw_r3_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="@drawable/zw_line" />
     <LinearLayout android:id="@+id/zw_r4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="40dp"
         android:orientation="horizontal" android:gravity="center_vertical">
@@ -171,4 +177,5 @@
                 android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
+    <FrameLayout android:id="@+id/zw_r4_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
 </LinearLayout>

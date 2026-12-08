@@ -21,6 +21,10 @@ import com.zad.app.R;
  * Every Zad widget follows its own size, whichever one was placed (sizeFor / responsive): a small one stretched
  * wide becomes the medium, a medium stretched tall gains the times, a large one shrunk becomes the medium.
  * The buttons send a broadcast to LogActionReceiver (no app launch); everything else opens the app.
+ * Sunnah chips (WidgetModel.chips: the open prayer's before its fard is logged, and Witr after ʿIshāʾ until Fajr):
+ * "○ 4 before  ○ 2 after  ○ Witr", one tap ticks or clears (LogActionReceiver.chip). In the medium in the dots' place
+ * (from MEDIUM_CHIPS_H), in the large under that prayer's row. Never on the small or a short medium; with chips the
+ * taller kinds start higher (TALL_CHIPS_H, LARGE_CHIPS_H) so the buttons are never cut off.
  */
 final class WidgetRenderer {
     /**
@@ -40,17 +44,31 @@ final class WidgetRenderer {
      * Checked on the debug preview screen (src/debug WidgetPreviewActivity).
      */
     static final float SHORT_H = 150f, TALL_H = 215f, SMALL_TALL_H = 270f, LARGE_H = 300f;
+    /**
+     * With sunnah chips (dp): the medium shows them from MEDIUM_CHIPS_H; the times join them from TALL_CHIPS_H and
+     * the large's rows from LARGE_CHIPS_H (below that, the medium tall with its chips).
+     */
+    static final float MEDIUM_CHIPS_H = 180f, TALL_CHIPS_H = 230f, LARGE_CHIPS_H = 330f;
+    /** The large with last night's ʿIshāʾ open after midnight: its buttons (or Undo) and its chips under the header. */
+    static final float LARGE_OFFLIST_CHIPS_H = 380f;
 
     /** The layout for a widget this size (dp). */
-    static Size sizeFor(float w, float h) {
+    static Size sizeFor(float w, float h) { return sizeFor(w, h, false); }
+
+    /** chips: the model has sunnah chips to show (the taller kinds then need more room). */
+    static Size sizeFor(float w, float h, boolean chips) { return sizeFor(w, h, chips ? LARGE_CHIPS_H : LARGE_H, chips); }
+
+    private static Size sizeFor(float w, float h, float largeH, boolean chips) {
         if (w < MEDIUM_W) return h < SHORT_H ? Size.SMALL_SHORT : h >= SMALL_TALL_H ? Size.SMALL_TALL : Size.SMALL;
-        if (h >= LARGE_H) return Size.LARGE;
-        if (h >= TALL_H) return Size.MEDIUM_TALL;
+        if (h >= largeH) return Size.LARGE;
+        if (h >= (chips ? TALL_CHIPS_H : TALL_H)) return Size.MEDIUM_TALL;
         return h < SHORT_H ? Size.MEDIUM_SHORT : Size.MEDIUM;
     }
 
     static RemoteViews forSize(Context c, WidgetModel m, String staleJson, float w, float h) {
-        return render(c, sizeFor(w, h), m, staleJson, w < WIDE_W);
+        boolean chips = m != null && !m.chips.isEmpty();
+        Size s = sizeFor(w, h, largeMinH(m), chips);
+        return render(c, s, m, staleJson, w < WIDE_W, chips && (s != Size.MEDIUM || h >= MEDIUM_CHIPS_H));
     }
 
     /**
@@ -59,17 +77,20 @@ final class WidgetRenderer {
      */
     static RemoteViews responsive(Context c, WidgetModel m, String staleJson) {
         java.util.Map<android.util.SizeF, RemoteViews> map = new java.util.LinkedHashMap<>();
+        boolean chips = m != null && !m.chips.isEmpty();
         map.put(new android.util.SizeF(40f, 40f), render(c, Size.SMALL_SHORT, m, staleJson));
         map.put(new android.util.SizeF(40f, SHORT_H), render(c, Size.SMALL, m, staleJson));
         map.put(new android.util.SizeF(40f, SMALL_TALL_H), render(c, Size.SMALL_TALL, m, staleJson));
         for (float w : new float[] { MEDIUM_W, WIDE_W }) {
             boolean narrow = w < WIDE_W;
-            map.put(new android.util.SizeF(w, 40f), render(c, Size.MEDIUM_SHORT, m, staleJson, narrow));
-            map.put(new android.util.SizeF(w, SHORT_H), render(c, Size.MEDIUM, m, staleJson, narrow));
-            map.put(new android.util.SizeF(w, TALL_H), render(c, Size.MEDIUM_TALL, m, staleJson, narrow));
+            map.put(new android.util.SizeF(w, 40f), render(c, Size.MEDIUM_SHORT, m, staleJson, narrow, false));
+            map.put(new android.util.SizeF(w, SHORT_H), render(c, Size.MEDIUM, m, staleJson, narrow, false));
+            if (chips) map.put(new android.util.SizeF(w, MEDIUM_CHIPS_H), render(c, Size.MEDIUM, m, staleJson, narrow, true));
+            map.put(new android.util.SizeF(w, chips ? TALL_CHIPS_H : TALL_H), render(c, Size.MEDIUM_TALL, m, staleJson, narrow, chips));
         }
-        map.put(new android.util.SizeF(MEDIUM_W, LARGE_H), render(c, Size.LARGE, m, staleJson, true));
-        map.put(new android.util.SizeF(WIDE_W, LARGE_H), render(c, Size.LARGE, m, staleJson, false));
+        float largeH = largeMinH(m);
+        map.put(new android.util.SizeF(MEDIUM_W, largeH), render(c, Size.LARGE, m, staleJson, true, chips));
+        map.put(new android.util.SizeF(WIDE_W, largeH), render(c, Size.LARGE, m, staleJson, false, chips));
         return new RemoteViews(map);
     }
 
@@ -92,25 +113,33 @@ final class WidgetRenderer {
     private static final int[] R_REMEMBER = { R.id.zw_r0_remember, R.id.zw_r1_remember, R.id.zw_r2_remember, R.id.zw_r3_remember, R.id.zw_r4_remember };
     private static final int[] R_LOGGED = { R.id.zw_r0_logged, R.id.zw_r1_logged, R.id.zw_r2_logged, R.id.zw_r3_logged, R.id.zw_r4_logged };
     private static final int[] R_LOGGED_TEXT = { R.id.zw_r0_logged_text, R.id.zw_r1_logged_text, R.id.zw_r2_logged_text, R.id.zw_r3_logged_text, R.id.zw_r4_logged_text };
+    private static final int[] R_CHIPS = { R.id.zw_r0_chips, R.id.zw_r1_chips, R.id.zw_r2_chips, R.id.zw_r3_chips, R.id.zw_r4_chips };
+    private static final int[] SC = { R.id.zw_sc0, R.id.zw_sc1, R.id.zw_sc2, R.id.zw_sc3 };
+    private static final int[] SC_RING = { R.id.zw_sc0_ring, R.id.zw_sc1_ring, R.id.zw_sc2_ring, R.id.zw_sc3_ring };
+    private static final int[] SC_TEXT = { R.id.zw_sc0_text, R.id.zw_sc1_text, R.id.zw_sc2_text, R.id.zw_sc3_text };
     private static final int[] R_UNDO = { R.id.zw_r0_undo, R.id.zw_r1_undo, R.id.zw_r2_undo, R.id.zw_r3_undo, R.id.zw_r4_undo };
 
     private WidgetRenderer() {}
 
     static RemoteViews render(Context c, Size size, WidgetModel m, String staleJson) {
-        return render(c, size, m, staleJson, false);
+        return render(c, size, m, staleJson, false, false);
     }
 
-    /** narrow: a medium under WIDE_W (its buttons without icons). */
-    static RemoteViews render(Context c, Size size, WidgetModel m, String staleJson, boolean narrow) {
+    /**
+     * narrow: a medium under WIDE_W (its buttons without icons). chips: room for the sunnah chips (ignored on the
+     * small and the short medium).
+     */
+    static RemoteViews render(Context c, Size size, WidgetModel m, String staleJson, boolean narrow, boolean chips) {
         if (m == null) return message(c, staleJson);
+        chips = chips && !m.chips.isEmpty();
         switch (size) {
             case SMALL_SHORT: return small(c, m, true, false);
             case SMALL: return small(c, m, false, false);
             case SMALL_TALL: return small(c, m, false, true);
-            case MEDIUM_SHORT: return medium(c, m, false, true, narrow);
-            case MEDIUM: return medium(c, m, false, false, narrow);
-            case MEDIUM_TALL: return medium(c, m, true, false, narrow);
-            default: return large(c, m, narrow);
+            case MEDIUM_SHORT: return medium(c, m, false, true, narrow, false);
+            case MEDIUM: return medium(c, m, false, false, narrow, chips);
+            case MEDIUM_TALL: return medium(c, m, true, false, narrow, chips);
+            default: return large(c, m, narrow, chips);
         }
     }
 
@@ -289,6 +318,67 @@ final class WidgetRenderer {
         }
     }
 
+    /** At most this many chips in a row (three always fit, compact, at the narrowest medium and large). */
+    static final int MAX_CHIPS = 3;
+
+    /** The chips to draw: at most MAX_CHIPS, the nafl extras ("2 after Witr") left out first; Witr always stays. */
+    static java.util.List<WidgetModel.Chip> fitChips(WidgetModel m) {
+        java.util.List<WidgetModel.Chip> list = new java.util.ArrayList<>(m.chips);
+        for (int k = list.size() - 1; k >= 0 && list.size() > MAX_CHIPS; k--) if (list.get(k).nafl && !list.get(k).witr) list.remove(k);
+        for (int k = list.size() - 1; k >= 0 && list.size() > MAX_CHIPS; k--) if (!list.get(k).witr) list.remove(k);
+        return list;
+    }
+
+    /**
+     * The sunnah chips (zw_part_sunnah), as Today's hero shows them: one chip reads "Sunnah · 4 before"; the number
+     * (or Witr) in bold. compact: smaller text for a narrow row.
+     */
+    private static RemoteViews chipRow(Context c, WidgetModel m, boolean compact) {
+        RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.zw_part_sunnah);
+        java.util.List<WidgetModel.Chip> list = fitChips(m);
+        float d = c.getResources().getDisplayMetrics().density;
+        boolean one = list.size() == 1 && !list.get(0).witr;
+        for (int i = 0; i < SC.length; i++) {
+            if (i >= list.size()) { r.setViewVisibility(SC[i], View.GONE); continue; }
+            WidgetModel.Chip ch = list.get(i);
+            r.setViewVisibility(SC[i], View.VISIBLE);
+            if (compact) {
+                r.setTextViewTextSize(SC_TEXT[i], android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+                r.setViewPadding(SC[i], Math.round(4 * d), 0, Math.round(7 * d), 0);
+            }
+            r.setTextViewText(SC_TEXT[i], chipText(one ? m.label("sunnahWord") + " · " : "", ch));
+            r.setImageViewResource(SC_RING[i], ch.done ? R.drawable.zw_sc_ring_done : R.drawable.zw_sc_ring);
+            r.setInt(SC[i], "setBackgroundResource", ch.done ? R.drawable.zw_sc_bg_done : R.drawable.zw_sc_bg);
+            r.setOnClickPendingIntent(SC[i], LogActionReceiver.chip(c, m.chipsDate, m.chipsP, ch.id, !ch.done, "widget"));
+            r.setContentDescription(SC[i], ch.witr ? m.label(ch.done ? "witrOn" : "witrOff") : m.label(ch.done ? "chipOn" : "chipOff", m.chipsName, ch.label));
+        }
+        return r;
+    }
+
+    /** "4 before" with the number in bold (Witr all bold), after an optional plain prefix. */
+    private static CharSequence chipText(String prefix, WidgetModel.Chip ch) {
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(prefix).append(ch.label);
+        int start = prefix.length(), end = start;
+        while (end < b.length() && Character.isDigit(b.charAt(end))) end++;
+        if (ch.witr || end == start) end = b.length();
+        b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return b;
+    }
+
+    /** Put the chip row into a box (a FrameLayout of the layout), or hide the box. */
+    private static void chipsInto(RemoteViews v, Context c, WidgetModel m, int box, boolean show, boolean compact) {
+        v.removeAllViews(box);
+        v.setViewVisibility(box, show ? View.VISIBLE : View.GONE);
+        if (show) v.addView(box, chipRow(c, m, compact));
+    }
+
+    /** The height from which the large fits (with its chips). */
+    static float largeMinH(WidgetModel m) {
+        if (m == null || m.chips.isEmpty()) return LARGE_H;
+        // chips under a row, or under the header with nothing else there (Witr after midnight, mode "next")
+        return m.date.equals(m.chipsDate) || "next".equals(m.mode) ? LARGE_CHIPS_H : LARGE_OFFLIST_CHIPS_H;
+    }
+
     /* ---------- sizes ---------- */
 
     /** A short widget: a tighter edge so the buttons still fit. */
@@ -317,7 +407,7 @@ final class WidgetRenderer {
         return v;
     }
 
-    private static RemoteViews medium(Context c, WidgetModel m, boolean tall, boolean shortH, boolean narrow) {
+    private static RemoteViews medium(Context c, WidgetModel m, boolean tall, boolean shortH, boolean narrow, boolean chips) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.zw_widget_medium);
         hero(v, c, m);
         tint(v, m);
@@ -328,20 +418,22 @@ final class WidgetRenderer {
         v.setViewVisibility(R.id.zw_btn_cong_icon, narrow ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.zw_btn_ontime_icon, narrow ? View.GONE : View.VISIBLE);
         dots(v, m);
-        if (shortH) v.setViewVisibility(R.id.zw_dots, View.GONE);
+        if (shortH || chips) v.setViewVisibility(R.id.zw_dots, View.GONE);
+        // The chips take the dots' place
+        chipsInto(v, c, m, R.id.zw_chips_box, chips, narrow);
         boolean any = bottom(v, c, m, Size.MEDIUM);
         v.setViewVisibility(R.id.zw_bottom, any ? View.VISIBLE : View.GONE);
         // Tall: the times sit above the buttons; otherwise they take the buttons' place when there are none
         boolean showTimes = tall || !any;
         v.setViewVisibility(R.id.zw_times_box, showTimes ? View.VISIBLE : View.GONE);
         int gap = Math.round(12 * c.getResources().getDisplayMetrics().density);
-        v.setViewPadding(R.id.zw_times_box, 0, 0, 0, showTimes && any ? gap : 0);
+        v.setViewPadding(R.id.zw_times_box, 0, 0, 0, showTimes && any ? (chips ? gap * 2 / 3 : gap) : 0);
         if (showTimes) times(v, m);
         v.setOnClickPendingIntent(R.id.zw_root, link(c, heroUrl(m)));
         return v;
     }
 
-    private static RemoteViews large(Context c, WidgetModel m, boolean narrow) {
+    private static RemoteViews large(Context c, WidgetModel m, boolean narrow, boolean chips) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.zw_widget_large);
         hero(v, c, m);
         tint(v, m);
@@ -351,11 +443,20 @@ final class WidgetRenderer {
         // The open prayer isn't one of today's rows (last night's ʿIshāʾ after midnight): its buttons go under the header
         boolean offList = !"next".equals(m.mode) && !m.focusToday() && !m.showTimesOnly;
         v.setViewVisibility(R.id.zw_bottom_box, offList && bottom(v, c, m, Size.LARGE) ? View.VISIBLE : View.GONE);
-        for (int i = 0; i < 5 && i < m.prayers.size(); i++) row(v, c, m, i, m.prayers.get(i));
+        for (int i = 0; i < 5 && i < m.prayers.size(); i++) row(v, c, m, i, m.prayers.get(i), narrow);
+        // The chips under their prayer's row; last night's ʿIshāʾ (after midnight) under the header
+        boolean chipsToday = chips && m.date.equals(m.chipsDate);
+        int pad = Math.round(8 * c.getResources().getDisplayMetrics().density);
+        for (int i = 0; i < 5 && i < m.prayers.size(); i++) {
+            chipsInto(v, c, m, R_CHIPS[i], chipsToday && m.prayers.get(i).p.equals(m.chipsP), true);
+            if (narrow) v.setViewPadding(R_CHIPS[i], 0, 0, 0, pad); // under the icon too, so three fit
+        }
+        chipsInto(v, c, m, R.id.zw_bottom_chips, chips && !chipsToday, true);
         return v;
     }
 
-    private static void row(RemoteViews v, Context c, WidgetModel m, int i, WidgetModel.Prayer x) {
+    /** narrow: a large under WIDE_W (after a tap, just "✓" beside Undo, so the prayer's name keeps its room). */
+    private static void row(RemoteViews v, Context c, WidgetModel m, int i, WidgetModel.Prayer x, boolean narrow) {
         v.setViewVisibility(R_STATUS[i], View.GONE);
         v.setViewVisibility(R_BTNS[i], View.GONE);
         v.setViewVisibility(R_REMEMBER[i], View.GONE);
@@ -374,7 +475,8 @@ final class WidgetRenderer {
         if (m.showTimesOnly) { v.setContentDescription(R_ROOT[i], desc); return; }
 
         if (inWindow && "now".equals(m.mode) && "log".equals(m.action)) {
-            boolean solo = m.sister();
+            // the narrowest large (under WIDE_W): only "On time", so the prayer's name keeps its room (user, 7 Dec 2026)
+            boolean solo = m.sister() || narrow;
             v.setViewVisibility(R_BTNS[i], View.VISIBLE);
             v.setViewVisibility(R_CONG[i], solo ? View.GONE : View.VISIBLE);
             v.setViewVisibility(R_ONTIME[i], solo ? View.GONE : View.VISIBLE);
@@ -399,7 +501,7 @@ final class WidgetRenderer {
             v.setContentDescription(R_REMEMBER[i], x.name + ": " + m.label("remembrance"));
         } else if (inWindow && "logged".equals(m.mode) && m.tap != null) {
             v.setViewVisibility(R_LOGGED[i], View.VISIBLE);
-            v.setTextViewText(R_LOGGED_TEXT[i], tapShort(m));
+            v.setTextViewText(R_LOGGED_TEXT[i], narrow && !"remember".equals(m.tap.status) ? "✓" : tapShort(m));
             v.setTextViewText(R_UNDO[i], m.label("undo"));
             v.setOnClickPendingIntent(R_UNDO[i], LogActionReceiver.pending(c, m.tap.date, m.tap.p, "undo", "widget"));
             v.setContentDescription(R_UNDO[i], m.label("undo") + " " + x.name);

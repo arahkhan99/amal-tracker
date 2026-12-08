@@ -139,7 +139,7 @@ writeJson("credits.json", {
     { name: "Tanzil Project", what: "Surah names, juz, manzil, hizb, ruku and sajdah positions", licence: "CC BY 3.0", url: "https://tanzil.net" },
     { name: "Pickthall, The Meaning of the Glorious Koran (1930)", what: "English translation, via English Wikisource", licence: "Public domain", url: "https://en.wikisource.org/wiki/The_Meaning_of_the_Glorious_Koran_(1930)" },
     { name: "Tanzil.net en.pickthall", what: "Pickthall text for the surahs not yet on Wikisource (edited text)", url: "https://tanzil.net/trans/" },
-    { name: "Tarteel / QUL", what: "Reference layouts used to check page breaks", url: "https://qul.tarteel.ai" },
+    { name: "Tarteel / QUL", what: "13-line IndoPak page and line layout (Taj Company, layout 313), and reference layouts used to check page breaks", url: "https://qul.tarteel.ai" },
   ],
 });
 

@@ -19,6 +19,7 @@ let drawFn = () => {};
 export const setDraw = fn => { drawFn = fn; };
 export const redraw = () => drawFn();
 export function open(screen, extra = {}) {
+  A.navWill?.({ same: screen === T.screen && !!document.querySelector("#v-tools.view.on") }); // the slide (src/nav.js)
   Object.assign(T, { screen }, extra);
   if (document.querySelector("#v-tools.view.on")) redraw(); else A.go("tools");
 }

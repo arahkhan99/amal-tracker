@@ -32,12 +32,14 @@ import { setHijriSource, currentHijri, normalizeHijri, hijriLabel, hijriParts, c
 import { COMMITTEES, committeeById, committeeData, regionCache, editorMonths, plausibleStart, monthId } from "../hijri-committees.js";
 import { hijriEditors, refreshHijriCommittee, saveCommitteeMonth } from "../cloud.js";
 import { setCrashReporting } from "../crash.js";
-import { TEXT_SIZES, AR_SIZES, textSizeIndex, arSizeIndex, setSize, applyScales } from "../appearance.js";
+import { TEXT_SIZES, AR_SIZES, textSizeIndex, arSizeIndex, setSize, applyScales, matchesPhone, setMatchPhone } from "../appearance.js";
+import { TEXT_MATCH } from "../strings.js";
 import { plusPage } from "./plus.js";
 import { goalOf } from "../quran-goal.js";
 import { goalSummary } from "./quran-goal.js";
 import { QGOAL } from "../strings.js";
 import { bandHead, bandCover } from "../band.js";
+import { navRegister, locOf } from "../nav.js";
 
 /* Settings-only labels (strings.js SETTINGS_X). */
 const X = SETTINGS_X;
@@ -112,8 +114,14 @@ const parentTitle = p => (p === "help" ? GUIDE.helpTitle : X.pages[p] || T.title
 // "help" (Help & feedback, views/help.js) | one level down: "features" | "sunnah" | "hStatus" | "hMakeups"
 let page = "main";
 let backTo = ""; // "tools" when the Features page was opened from the Tools hub
-A.settingsPage = p => { page = p; backTo = ""; $("#screen").scrollTop = 0; UI.settingsPage = p; renderSettings(); };
+A.settingsPage = p => { A.navWill?.({ same: p === page && UI.view === "settings" }); page = p; backTo = ""; $("#screen").scrollTop = 0; UI.settingsPage = p; renderSettings(); };
 A.settingsBack = () => { if (backTo) { const v = backTo; backTo = ""; page = "main"; A.go(v); } else if (page !== "main") A.settingsPage(PARENT[page] || "main"); else A.settingsDone(); };
+// for the slide and the edge swipe (src/nav.js): which page shows, and where Back goes from it
+navRegister("settings", {
+  sub: cur => (cur ? page : "main"),
+  dest: () => (backTo ? locOf(backTo) : page !== "main" ? `settings:${PARENT[page] || "main"}` : locOf(UI.lastView || "home")),
+  back: () => A.settingsBack(),
+});
 /** From the Tools hub: open Settings → Features, scrolled to the Tools section. Back returns to Tools. */
 A.settingsTools = () => {
   A.go("settings"); A.settingsPage("features"); backTo = "tools";
@@ -169,8 +177,13 @@ A.setSize = (kind, v, save = false) => {
   applyScales(S);
   const el = document.getElementById(kind === "ar" ? "apAr" : "apText");
   if (el) { el.style.setProperty("--p", `${(i / (n - 1)) * 100}%`); el.setAttribute("aria-valuetext", X.sizeOf(i + 1, n)); }
+  // moving the text slider is choosing your own size: "Match phone" goes off (shown now, saved on release)
+  const m = kind === "text" && document.getElementById("apMatch");
+  if (m) { m.classList.remove("on"); m.setAttribute("aria-checked", "false"); }
   if (save) commit();
 };
+/** Text size → Match phone (src/appearance.js): follow the phone's text size, or keep the size it is now. */
+A.textMatch = () => { setMatchPhone(S, !matchesPhone(S)); applyScales(S); commit(); };
 function sizeSlider(kind, i, n, label, lo, hi, cls = "") {
   return `<div class="ap-row"><span class="ap-a s ${cls}" aria-hidden="true">${lo}</span><input type="range" class="ap-range" id="${kind === "ar" ? "apAr" : "apText"}" min="0" max="${n - 1}" step="1" value="${i}" style="--p:${(i / (n - 1)) * 100}%" aria-label="${esc(label)}" aria-valuetext="${esc(X.sizeOf(i + 1, n))}" oninput="A.setSize('${kind}',this.value)" onchange="A.setSize('${kind}',this.value,true)"><span class="ap-a l ${cls}" aria-hidden="true">${hi}</span></div>`;
 }
@@ -181,8 +194,10 @@ function appearancePage() {
   return `${head(T.appearance)}<div class="ap">
     <p class="ap-lab" id="apModeL">${esc(T.mode)}</p><div class="ap-seg" role="radiogroup" aria-labelledby="apModeL">${opt("system")}${opt("light")}${opt("dark")}</div>
     ${cur === "system" ? `<p class="sfoot">${esc(X.appearanceFollow(systemIsDark()))}</p>` : ""}
-    <p class="ap-lab">${esc(X.textSize)}</p><div class="card ap-card">${sizeSlider("text", textSizeIndex(S), TEXT_SIZES.length, X.textSize, "A", "A")}
-      <p class="ap-smp">${esc(prayerName("Asr"))} · ${esc(asr)}<small>${esc(X.textSizeNote)}</small></p></div>
+    <p class="ap-lab">${esc(X.textSize)}</p><div class="card ap-card">
+      <div class="ap-match"><span class="t"><b>${esc(TEXT_MATCH.match)}</b><small>${esc(TEXT_MATCH.matchSub)}</small></span><button type="button" id="apMatch" class="switch${matchesPhone(S) ? " on" : ""}" role="switch" aria-checked="${matchesPhone(S)}" aria-label="${esc(TEXT_MATCH.match)}" onclick="A.textMatch()"></button></div>
+      ${sizeSlider("text", textSizeIndex(S), TEXT_SIZES.length, X.textSize, "A", "A", matchesPhone(S) ? "match" : "")}
+      <p class="ap-smp">${esc(prayerName("Asr"))} · ${esc(asr)}<small>${esc(matchesPhone(S) ? TEXT_MATCH.noteMatch : TEXT_MATCH.noteOwn)}</small></p></div>
     <p class="ap-lab">${esc(X.arSize)}</p><div class="card ap-card">${sizeSlider("ar", arSizeIndex(S), AR_SIZES.length, X.arSize, "ع", "ع", "ar-a")}
       <p class="ar ap-arsample" lang="ar" dir="rtl">${esc(GUIDE.previewAr)}</p><p class="ap-smp"><small>${esc(X.arSizeNote)}</small></p></div>
   </div><div class="space"></div>`;

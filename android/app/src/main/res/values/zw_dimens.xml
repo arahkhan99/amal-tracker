@@ -3,6 +3,8 @@
     <!-- One-tap buttons on the widgets (zw_part_actions) -->
     <dimen name="zw_btn_h">40dp</dimen>
     <dimen name="zw_btn_text">14sp</dimen>
+    <!-- Sunnah chips (zw_part_sunnah) -->
+    <dimen name="zw_chip_h">28dp</dimen>
     <!-- The widget card corner (values-v31: the launcher's own) -->
     <dimen name="zw_radius">24dp</dimen>
 </resources>
