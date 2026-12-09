@@ -17,13 +17,12 @@ import org.json.JSONObject;
  *   or a sunnah chip ticked or cleared: { id, date, prayer, status: "sunnah", chip: "asr-b4" | "witr", on: bool, at, src }.
  *   The app merges it on open and resume (src/pending.js) and clears what it handled (ZadWidgets.clearPending).
  *   The same format is used on iPhone.
- * - "lastTap": the last one-tap log ({ id, date, prayer, status, at }), for "ʿAsr logged ✓ · Undo".
+ * (Up to Dec 2026 a "lastTap" entry drove a "ʿAsr logged ✓ · Undo" step; nothing reads it any more.)
  */
 public final class WidgetStore {
     public static final String PREFS = "zad_widgets";
     public static final String KEY = "snapshot";
     public static final String KEY_PENDING = "pendingLogs";
-    public static final String KEY_TAP = "lastTap";
     /** A runaway queue (the app never opened for months) keeps its newest entries. */
     static final int MAX_PENDING = 500;
     private static final Object LOCK = new Object();
@@ -95,15 +94,5 @@ public final class WidgetStore {
             }
             prefs(c).edit().putString(KEY_PENDING, keep.toString()).commit();
         }
-    }
-
-    /* ---------- the last tap (for Undo) ---------- */
-
-    public static String readTap(Context c) {
-        return prefs(c).getString(KEY_TAP, null);
-    }
-
-    public static void writeTap(Context c, JSONObject tap) {
-        prefs(c).edit().putString(KEY_TAP, tap == null ? null : tap.toString()).commit();
     }
 }

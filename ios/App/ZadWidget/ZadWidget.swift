@@ -250,7 +250,7 @@ struct LogNowIntent: AppIntent {
 /// A one-tap log button for the focus prayer: an App Intent on iOS 17+, a link to its log sheet before that.
 struct LogButton<Content: View>: View {
     let m: WidgetModel
-    let status: String // congregation | ontime | remember | undo
+    let status: String // congregation | ontime | remember
     let content: Content
 
     init(m: WidgetModel, status: String, @ViewBuilder content: () -> Content) {
@@ -362,41 +362,8 @@ struct RowMark: View {
     }
 }
 
-/// "ʿAsr logged ✓ · Undo" (compact: "Logged ✓  Undo"). Only Undo is tappable.
-struct LoggedBar: View {
-    let m: WidgetModel
-    let pal: Pal
-    let compact: Bool
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(compact ? m.label("loggedShort") : m.fill("logged", p: m.focusName))
-                .font(Z.sans(compact ? 14 : 15, .semibold)).foregroundColor(pal.secondaryInk)
-                .lineLimit(1).minimumScaleFactor(0.7)
-            if !compact {
-                Text("·").font(Z.sans(15)).foregroundColor(pal.ink2)
-            }
-            if compact { Spacer(minLength: 2) }
-            LogButton(m: m, status: "undo") {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.uturn.backward").font(Z.sans(compact ? 12 : 13, .semibold))
-                    Text(m.label("undo")).font(Z.sans(compact ? 14 : 15, .semibold)).lineLimit(1)
-                }
-                .foregroundColor(pal.secondaryInk)
-                .padding(.horizontal, compact ? 8 : 6)
-                .frame(minHeight: compact ? 28 : 32)
-                .background(Capsule().fill(compact ? pal.card.opacity(0.6) : Color.clear))
-            }
-            if !compact { Spacer(minLength: 0) }
-        }
-        .padding(.horizontal, compact ? 10 : 16)
-        .frame(maxWidth: .infinity, minHeight: compact ? 38 : 44, maxHeight: compact ? 38 : 44)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(pal.secondaryBg))
-    }
-}
-
-/// The bottom of the small and medium widgets: the buttons, the logged bar, Remembrance, or (nothing to tap)
-/// when the next prayer begins / the day's times.
+/// The bottom of the small and medium widgets: the buttons, Remembrance, or (nothing to tap) when the next prayer
+/// begins / the day's times. After a one-tap log the model has already moved on to the next prayer (no Undo here).
 struct ActionArea: View {
     let m: WidgetModel
     let pal: Pal
@@ -424,8 +391,6 @@ struct ActionArea: View {
                 Pill(text: m.label(compact ? "remembranceShort" : "remembrance"), icon: "moon", bg: pal.secondaryBg,
                      fg: pal.secondaryInk, height: compact ? 38 : 44, size: compact ? 14 : 15)
             }
-        case .logged:
-            LoggedBar(m: m, pal: pal, compact: compact)
         case .idle:
             if m.showTimesOnly {
                 if !compact { TimesRow(m: m, pal: pal) }
@@ -765,14 +730,6 @@ struct PrayerRow: View {
                 Pill(text: m.label("remembranceShort"), icon: "moon", bg: pal.secondaryBg, fg: pal.secondaryInk,
                      height: 32, size: 14, expand: false)
             }
-        } else if open && m.isLoggedAction {
-            HStack(spacing: 6) {
-                Text(m.label("loggedShort")).font(Z.sans(14, .semibold)).foregroundColor(pal.ink2).lineLimit(1)
-                LogButton(m: m, status: "undo") {
-                    Pill(text: m.label("undo"), icon: "arrow.uturn.backward", bg: pal.secondaryBg, fg: pal.secondaryInk,
-                         height: 30, size: 13, expand: false)
-                }
-            }
         } else if x.state == "late" {
             Link(destination: WidgetModel.logLink(x.p, m.date)) {
                 Text(m.statusLabel(x.state)).font(Z.sans(14)).foregroundColor(pal.ink2).lineLimit(1)
@@ -844,7 +801,8 @@ struct ZadLockView: View {
 }
 
 /// Rectangular: the current prayer and when it ends, the next prayer, and (only when the lock-screen dots
-/// setting is on, and Show times only is off) the day's five dots and "logged ✓". Times only by default.
+/// setting is on, and Show times only is off) the day's five dots. Times only by default. Once the open prayer is
+/// logged (a tap included) it shows the next prayer.
 struct LockRect: View {
     let m: WidgetModel
     let now: Date
@@ -853,7 +811,6 @@ struct LockRect: View {
 
     private var line1: String {
         if !m.isNow { return m.fill("begins", p: m.focusName, t: m.focusTime) }
-        if dots && m.isLoggedAction { return m.fill("logged", p: m.focusName) }
         return "\(m.focusName) · \(m.label("until")) \(WidgetModel.fmtTime(m.countdownTo))"
     }
 
@@ -896,21 +853,22 @@ struct ZadControlValue {
     let title: String
     let symbol: String
 
-    /// What the Control shows now: "Log ʿAsr · on time" when a prayer is open; otherwise when the next one
-    /// begins (pressing it then does nothing). Excused days show nothing to log. With Show times only on,
-    /// the logged state isn't shown.
+    /// What the Control shows now: "Log ʿAsr · on time" when a prayer is open; otherwise (also straight after it
+    /// is logged: no "logged ✓" step) when the next one begins, and pressing it then does nothing. Excused days show
+    /// nothing to log. With Show times only on, what is logged isn't shown: "Log ʿAsr · on time" whenever a prayer's
+    /// time is in, whatever is logged (as the Android tile); a press still logs only an open prayer.
     static func current(now: Date = Date()) -> ZadControlValue {
         let snap = SnapshotStore.load()
-        guard let m = WidgetModel.build(snap, pending: PendingStore.load(), now: now, respectTimesOnly: false) else {
+        let pending = PendingStore.load()
+        guard let m = WidgetModel.build(snap, pending: pending, now: now, respectTimesOnly: false) else {
             return ZadControlValue(title: WidgetModel.label("stale", snap?.labels ?? [:]), symbol: "checkmark")
         }
-        let timesOnly = snap?.showTimesOnly == true
+        if snap?.showTimesOnly == true, let t = WidgetModel.build(snap, pending: pending, now: now), t.isNow {
+            return ZadControlValue(title: t.fill("logOnTime", p: t.focusName), symbol: "checkmark")
+        }
         switch m.action {
         case .buttons:
             return ZadControlValue(title: m.fill("logOnTime", p: m.focusName), symbol: "checkmark")
-        case .logged:
-            return timesOnly ? ZadControlValue(title: m.fill("logOnTime", p: m.focusName), symbol: "checkmark")
-                             : ZadControlValue(title: m.fill("logged", p: m.focusName), symbol: "checkmark.circle.fill")
         case .remembrance:
             return ZadControlValue(title: m.label("nothingOpen"), symbol: "clock")
         case .idle:

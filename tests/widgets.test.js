@@ -3,7 +3,7 @@ import * as store from "../src/store.js";
 import { timesFor } from "../src/times.js";
 import { hijriLabel } from "../src/hijri.js";
 import { PRAYERS, addDays } from "../src/util.js";
-import { buildSnapshot, serializeSnapshot, snapshotInputSig, linkDeduper, widgetModel, fmtCountdown, fmtTime, UNDO_MS, parseDeepLink, deepLink, SNAPSHOT_VERSION, DAY_OFFSETS, MAX_DEEDS } from "../src/widgets.js";
+import { buildSnapshot, serializeSnapshot, snapshotInputSig, linkDeduper, widgetModel, fmtCountdown, fmtTime, parseDeepLink, deepLink, SNAPSHOT_VERSION, DAY_OFFSETS, MAX_DEEDS } from "../src/widgets.js";
 
 const NOW = new Date(2026, 10, 5, 14, 18); // Thu 5 Nov 2026, 2:18 PM local (the mockups' sample day)
 const KEY = "2026-11-05";
@@ -219,23 +219,27 @@ describe("widgetModel (reference for the native widgets)", () => {
   });
 });
 
-describe("widgetModel: one-tap queue, Undo and Show times only", () => {
+describe("widgetModel: one-tap queue and Show times only", () => {
   const tapAt = +NOW;
   const q = (status, at = tapAt, prayer = "Dhuhr", date = KEY) => ({ id: `${status}${at}`, date, prayer, status, at, src: "widget" });
 
-  it("shows a queued log at once, and 'logged ✓ · Undo' while the tap is recent", () => {
-    const snap = buildSnapshot(fresh(), NOW);
+  it("a queued log shows at once and moves straight on to the next prayer (no 'logged ✓ · Undo' step)", () => {
+    const S = fresh(), t = T(S);
+    const snap = buildSnapshot(S, NOW);
     const e = q("congregation");
-    let m = widgetModel(snap, +NOW + 1000, { pending: [e], tap: e });
-    expect(m.mode).toBe("logged");
-    expect(m.tap).toEqual(e);
-    expect(m.focus.p).toBe("Dhuhr");
-    expect(m.prayers[1].state).toBe("congregation");
-    expect(m.nextChange).toBe(tapAt + UNDO_MS);
-    // After the Undo window: straight on to the next prayer
-    m = widgetModel(snap, tapAt + UNDO_MS + 1, { pending: [e], tap: e });
+    const m = widgetModel(snap, +NOW + 1000, { pending: [e] });
     expect(m.mode).toBe("next");
+    expect(m.action).toBeNull();
     expect(m.focus.p).toBe("Asr");
+    expect(m.countdownLabel).toBe(`ʿAsr begins ${fmtTime(+t.Asr)}`);
+    expect(m.prayers[1].state).toBe("congregation");
+    expect(m.logTarget).toBeNull();
+    expect("tap" in m).toBe(false);
+    // Nothing to wait for: the next redraw is the next boundary, not the end of an Undo window
+    expect(m.nextChange).toBe(+t.Asr);
+    // The same a second or ten minutes later
+    expect(widgetModel(snap, +NOW + 1, { pending: [e] }).mode).toBe("next");
+    expect(widgetModel(snap, +NOW + 11 * 60000, { pending: [e] }).focus.p).toBe("Asr");
   });
 
   it("an undo in the queue reverts the log; one for a log already merged clears it", () => {
@@ -248,19 +252,19 @@ describe("widgetModel: one-tap queue, Undo and Show times only", () => {
     expect(m.prayers[1].state).toBe("now");
   });
 
-  it("a tap that no longer stands (refused by the app) doesn't show as logged", () => {
-    const m = widgetModel(buildSnapshot(fresh(), NOW), +NOW + 1000, { tap: q("ontime") });
+  it("a log no longer in the queue (refused or cleared by the app) leaves the prayer open", () => {
+    const m = widgetModel(buildSnapshot(fresh(), NOW), +NOW + 1000, { pending: [] });
     expect(m.mode).toBe("now");
-    expect(m.tap).toBeNull();
+    expect(m.action).toBe("log");
   });
 
-  it("remembrance from the queue on an excused day", () => {
+  it("remembrance from the queue on an excused day moves straight on to the next prayer", () => {
     const S = fresh();
     store.setExcusedDay(S, KEY, true, NOW);
     const e = q("remember");
-    const m = widgetModel(buildSnapshot(S, NOW), +NOW + 1000, { pending: [e], tap: e });
-    expect(m.mode).toBe("logged");
-    expect(widgetModel(buildSnapshot(S, NOW), tapAt + UNDO_MS + 1, { pending: [e] }).mode).toBe("next");
+    const m = widgetModel(buildSnapshot(S, NOW), +NOW + 1000, { pending: [e] });
+    expect(m.mode).toBe("next");
+    expect(m.focus.p).toBe("Asr");
   });
 
   it("Show times only: the prayer whose time is in, whatever is logged, and no action", () => {

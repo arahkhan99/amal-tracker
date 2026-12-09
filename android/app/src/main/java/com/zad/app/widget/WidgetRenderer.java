@@ -49,7 +49,7 @@ final class WidgetRenderer {
      * the large's rows from LARGE_CHIPS_H (below that, the medium tall with its chips).
      */
     static final float MEDIUM_CHIPS_H = 180f, TALL_CHIPS_H = 230f, LARGE_CHIPS_H = 330f;
-    /** The large with last night's ʿIshāʾ open after midnight: its buttons (or Undo) and its chips under the header. */
+    /** The large with last night's ʿIshāʾ open after midnight: its buttons and its chips under the header. */
     static final float LARGE_OFFLIST_CHIPS_H = 380f;
 
     /** The layout for a widget this size (dp). */
@@ -111,13 +111,10 @@ final class WidgetRenderer {
     private static final int[] R_ONTIME = { R.id.zw_r0_ontime, R.id.zw_r1_ontime, R.id.zw_r2_ontime, R.id.zw_r3_ontime, R.id.zw_r4_ontime };
     private static final int[] R_SOLO = { R.id.zw_r0_solo, R.id.zw_r1_solo, R.id.zw_r2_solo, R.id.zw_r3_solo, R.id.zw_r4_solo };
     private static final int[] R_REMEMBER = { R.id.zw_r0_remember, R.id.zw_r1_remember, R.id.zw_r2_remember, R.id.zw_r3_remember, R.id.zw_r4_remember };
-    private static final int[] R_LOGGED = { R.id.zw_r0_logged, R.id.zw_r1_logged, R.id.zw_r2_logged, R.id.zw_r3_logged, R.id.zw_r4_logged };
-    private static final int[] R_LOGGED_TEXT = { R.id.zw_r0_logged_text, R.id.zw_r1_logged_text, R.id.zw_r2_logged_text, R.id.zw_r3_logged_text, R.id.zw_r4_logged_text };
     private static final int[] R_CHIPS = { R.id.zw_r0_chips, R.id.zw_r1_chips, R.id.zw_r2_chips, R.id.zw_r3_chips, R.id.zw_r4_chips };
     private static final int[] SC = { R.id.zw_sc0, R.id.zw_sc1, R.id.zw_sc2, R.id.zw_sc3 };
     private static final int[] SC_RING = { R.id.zw_sc0_ring, R.id.zw_sc1_ring, R.id.zw_sc2_ring, R.id.zw_sc3_ring };
     private static final int[] SC_TEXT = { R.id.zw_sc0_text, R.id.zw_sc1_text, R.id.zw_sc2_text, R.id.zw_sc3_text };
-    private static final int[] R_UNDO = { R.id.zw_r0_undo, R.id.zw_r1_undo, R.id.zw_r2_undo, R.id.zw_r3_undo, R.id.zw_r4_undo };
 
     private WidgetRenderer() {}
 
@@ -172,18 +169,6 @@ final class WidgetRenderer {
         }
     }
 
-    /** What the tap logged, short: "✓ On time" / "Remembrance ✓". */
-    static String tapShort(WidgetModel m) {
-        if (m.tap == null) return "✓";
-        return "remember".equals(m.tap.status) ? m.label("remembered") : "✓ " + statusLabel(m, m.tap.status);
-    }
-
-    /** What the tap logged, long: "ʿAsr logged ✓" / "Remembrance ✓". */
-    static String tapLong(WidgetModel m) {
-        if (m.tap != null && "remember".equals(m.tap.status)) return m.label("remembered");
-        return m.label("logged", m.focusName, null);
-    }
-
     /* ---------- shared pieces ---------- */
 
     private static void hero(RemoteViews v, Context c, WidgetModel m) {
@@ -224,7 +209,6 @@ final class WidgetRenderer {
     /** The bottom bar (zw_part_actions). Returns whether it shows anything. */
     private static boolean bottom(RemoteViews v, Context c, WidgetModel m, Size size) {
         v.setViewVisibility(R.id.zw_actions, View.GONE);
-        v.setViewVisibility(R.id.zw_logged, View.GONE);
         v.setViewVisibility(R.id.zw_remember, View.GONE);
         if (m.showTimesOnly) return false;
         if ("now".equals(m.mode) && "log".equals(m.action)) {
@@ -253,14 +237,6 @@ final class WidgetRenderer {
             v.setTextViewText(R.id.zw_remember_text, m.label(size == Size.SMALL ? "remembranceShort" : "remembrance"));
             v.setOnClickPendingIntent(R.id.zw_remember, LogActionReceiver.pending(c, m.focusDate, m.focusP, "remember", "widget"));
             v.setContentDescription(R.id.zw_remember, m.focusName + ": " + m.label("remembrance"));
-            return true;
-        }
-        if ("logged".equals(m.mode) && m.tap != null) {
-            v.setViewVisibility(R.id.zw_logged, View.VISIBLE);
-            v.setTextViewText(R.id.zw_logged_text, size == Size.SMALL ? tapShort(m) : tapLong(m));
-            v.setTextViewText(R.id.zw_undo_text, m.label("undo"));
-            v.setOnClickPendingIntent(R.id.zw_undo, LogActionReceiver.pending(c, m.tap.date, m.tap.p, "undo", "widget"));
-            v.setContentDescription(R.id.zw_undo, m.label("undo") + " " + m.focusName);
             return true;
         }
         return false;
@@ -455,12 +431,11 @@ final class WidgetRenderer {
         return v;
     }
 
-    /** narrow: a large under WIDE_W (after a tap, just "✓" beside Undo, so the prayer's name keeps its room). */
+    /** narrow: a large under WIDE_W (only "On time" on the open row, so the prayer's name keeps its room). */
     private static void row(RemoteViews v, Context c, WidgetModel m, int i, WidgetModel.Prayer x, boolean narrow) {
         v.setViewVisibility(R_STATUS[i], View.GONE);
         v.setViewVisibility(R_BTNS[i], View.GONE);
         v.setViewVisibility(R_REMEMBER[i], View.GONE);
-        v.setViewVisibility(R_LOGGED[i], View.GONE);
         v.setTextViewText(R_NAME[i], x.name);
         v.setOnClickPendingIntent(R_ROOT[i], link(c, logUrl(x.p, m.date)));
         boolean inWindow = x.focus && !"next".equals(m.mode);
@@ -499,13 +474,6 @@ final class WidgetRenderer {
             v.setTextViewText(R_REMEMBER[i], m.label("remembranceShort"));
             v.setOnClickPendingIntent(R_REMEMBER[i], LogActionReceiver.pending(c, m.date, x.p, "remember", "widget"));
             v.setContentDescription(R_REMEMBER[i], x.name + ": " + m.label("remembrance"));
-        } else if (inWindow && "logged".equals(m.mode) && m.tap != null) {
-            v.setViewVisibility(R_LOGGED[i], View.VISIBLE);
-            v.setTextViewText(R_LOGGED_TEXT[i], narrow && !"remember".equals(m.tap.status) ? "✓" : tapShort(m));
-            v.setTextViewText(R_UNDO[i], m.label("undo"));
-            v.setOnClickPendingIntent(R_UNDO[i], LogActionReceiver.pending(c, m.tap.date, m.tap.p, "undo", "widget"));
-            v.setContentDescription(R_UNDO[i], m.label("undo") + " " + x.name);
-            desc += ", " + tapShort(m);
         } else if (!hideStatus) {
             String s = "due".equals(x.state) ? m.label("notLogged") : statusLabel(m, x.state);
             if (!s.isEmpty()) {

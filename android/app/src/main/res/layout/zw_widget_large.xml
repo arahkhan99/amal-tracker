@@ -50,12 +50,6 @@
         </LinearLayout>
         <TextView android:id="@+id/zw_r0_remember" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:background="@drawable/zw_bg_btn1" android:visibility="gone"
             android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Remembrance" android:textColor="@color/zw_btn1_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        <LinearLayout android:id="@+id/zw_r0_logged" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
-            <TextView android:id="@+id/zw_r0_logged_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="On time ✓" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
-            <TextView android:id="@+id/zw_r0_undo" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/zw_bg_btn2"
-                android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        </LinearLayout>
     </LinearLayout>
     <FrameLayout android:id="@+id/zw_r0_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="@drawable/zw_line" />
@@ -80,12 +74,6 @@
         </LinearLayout>
         <TextView android:id="@+id/zw_r1_remember" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:background="@drawable/zw_bg_btn1" android:visibility="gone"
             android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Remembrance" android:textColor="@color/zw_btn1_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        <LinearLayout android:id="@+id/zw_r1_logged" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
-            <TextView android:id="@+id/zw_r1_logged_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="On time ✓" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
-            <TextView android:id="@+id/zw_r1_undo" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/zw_bg_btn2"
-                android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        </LinearLayout>
     </LinearLayout>
     <FrameLayout android:id="@+id/zw_r1_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="@drawable/zw_line" />
@@ -110,12 +98,6 @@
         </LinearLayout>
         <TextView android:id="@+id/zw_r2_remember" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:background="@drawable/zw_bg_btn1" android:visibility="gone"
             android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Remembrance" android:textColor="@color/zw_btn1_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        <LinearLayout android:id="@+id/zw_r2_logged" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
-            <TextView android:id="@+id/zw_r2_logged_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="On time ✓" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
-            <TextView android:id="@+id/zw_r2_undo" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/zw_bg_btn2"
-                android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        </LinearLayout>
     </LinearLayout>
     <FrameLayout android:id="@+id/zw_r2_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="@drawable/zw_line" />
@@ -140,12 +122,6 @@
         </LinearLayout>
         <TextView android:id="@+id/zw_r3_remember" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:background="@drawable/zw_bg_btn1" android:visibility="gone"
             android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Remembrance" android:textColor="@color/zw_btn1_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        <LinearLayout android:id="@+id/zw_r3_logged" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
-            <TextView android:id="@+id/zw_r3_logged_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="On time ✓" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
-            <TextView android:id="@+id/zw_r3_undo" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/zw_bg_btn2"
-                android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        </LinearLayout>
     </LinearLayout>
     <FrameLayout android:id="@+id/zw_r3_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="@drawable/zw_line" />
@@ -170,12 +146,6 @@
         </LinearLayout>
         <TextView android:id="@+id/zw_r4_remember" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:background="@drawable/zw_bg_btn1" android:visibility="gone"
             android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Remembrance" android:textColor="@color/zw_btn1_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        <LinearLayout android:id="@+id/zw_r4_logged" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
-            <TextView android:id="@+id/zw_r4_logged_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="On time ✓" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
-            <TextView android:id="@+id/zw_r4_undo" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/zw_bg_btn2"
-                android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Undo" android:textColor="@color/zw_btn2_label" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
-        </LinearLayout>
     </LinearLayout>
     <FrameLayout android:id="@+id/zw_r4_chips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="38dp" android:paddingBottom="8dp" android:visibility="gone" />
 </LinearLayout>

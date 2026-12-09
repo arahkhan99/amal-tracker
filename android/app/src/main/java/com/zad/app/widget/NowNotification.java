@@ -15,8 +15,8 @@ import com.zad.app.R;
 /**
  * The optional ongoing "Now" notification (Android; off by default, snapshot.ongoingNow from More → Widgets):
  * "ʿAsr · ends 16:05" with a live countdown and the one-tap buttons (brothers: Congregation and On time; sisters:
- * On time; excused days: Remembrance at prayer time), "ʿAsr logged ✓" with Undo after a tap, or "Zuhr begins 11:50"
- * when nothing is open. Low importance and silent; redrawn with the widgets at every boundary (WidgetUpdater).
+ * On time; excused days: Remembrance at prayer time), or "Zuhr begins 11:50" when nothing is open (also straight
+ * after a tap logs the open prayer: no Undo here, a mistaken tap is put right in the app). Low importance and silent; redrawn with the widgets at every boundary (WidgetUpdater).
  * With "Show times only" on, it is private: the lock screen shows a public version with the times only.
  * Needs the notification permission (Android 13+); without it nothing is posted.
  * Android 14+ lets people swipe away ongoing notifications; it comes back at the next boundary or app open.
@@ -61,9 +61,6 @@ final class NowNotification {
         if ("next".equals(m.mode)) {
             title = m.countdownLabel; // "Zuhr begins 11:50"
             text = null;
-        } else if ("logged".equals(m.mode) && !m.showTimesOnly) {
-            title = WidgetRenderer.tapLong(m);
-            text = m.label("ends", m.focusName, m.focusEndLabel);
         } else {
             title = m.label("ends", m.focusName, m.focusEndLabel); // "ʿAsr · ends 16:05"
             text = m.nextName != null ? m.label("nextAt", m.nextName, m.nextTimeLabel) : null;
@@ -93,8 +90,6 @@ final class NowNotification {
             b.addAction(action(c, m.label("onTime"), m.focusDate, m.focusP, "ontime"));
         } else if ("now".equals(m.mode) && "remember".equals(m.action)) {
             b.addAction(action(c, m.label("remembrance"), m.focusDate, m.focusP, "remember"));
-        } else if ("logged".equals(m.mode) && m.tap != null) {
-            b.addAction(action(c, m.label("undo"), m.tap.date, m.tap.p, "undo"));
         }
     }
 

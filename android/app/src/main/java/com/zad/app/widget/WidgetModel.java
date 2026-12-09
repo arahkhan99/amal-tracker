@@ -25,17 +25,15 @@ import org.json.JSONObject;
  * Modes:
  * - "now": a prayer's time is in and it's open (not logged). action "log" (Congregation / On time) or, on an
  *   excused day, "remember" (Remembrance at prayer time) when not ticked yet.
- * - "logged": that prayer was just logged by a tap (UNDO_MS): "ʿAsr logged ✓ · Undo".
- * - "next": nothing open: the next prayer, "Zuhr begins 11:50", no buttons. After a prayer's time ends the widget
- *   moves straight on to the next prayer.
+ * - "next": nothing open: the next prayer, "Zuhr begins 11:50", no buttons. After a prayer's time ends, and as soon
+ *   as it is logged (a one-tap log too: no "logged ✓ · Undo" step, a mistaken tap is put right in the app), the
+ *   widget moves straight on to the next prayer.
  * Show times only: no status, dots or buttons; the hero is the prayer whose time is in (whatever its status), else
  * the next one, so nothing about what's logged shows.
  */
 public final class WidgetModel {
     public static final String[] PRAYERS = { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
     static final int SNAPSHOT_VERSION = 1;
-    /** How long "logged ✓ · Undo" stays after a tap. */
-    public static final long UNDO_MS = 10 * 60_000L;
 
     public static final class Prayer {
         public String p, name, timeLabel;
@@ -51,28 +49,22 @@ public final class WidgetModel {
         public boolean done, base, witr, nafl;
     }
 
-    public static final class Tap {
-        public String id, date, p, status;
-        public long at;
-    }
-
     public String date, hijri;
     /** The day as the widgets write it: "Wed 25 Nov" (the phone's language), the Hijri date without its year
      *  ("15 Jumada al-Akhirah") and short ("15 Jumada II", for the small widget). */
     public String dateLabel, hijriNoYear, hijriShort;
     /** The time of day, at the app's prayer boundaries (src/band.js bandAt): dawn | day | afternoon | dusk | night. */
     public String band;
-    public String mode; // "now" | "logged" | "next"
+    public String mode; // "now" | "next"
     public String action; // "log" | "remember" | null (only in mode "now")
     public String focusP, focusName, focusDate, focusTimeLabel;
     public long focusTime;
-    /** The end of the focus prayer's time (now / logged), else 0. */
+    /** The end of the focus prayer's time (mode "now"), else 0. */
     public long focusEnd;
     public String focusEndLabel;
     public long countdownTo;
     public String countdownLabel; // under the countdown: "left · until 16:05", "Zuhr begins 11:50"
     public String nextP, nextName, nextTimeLabel; // the next prayer to begin (null when unknown)
-    public Tap tap; // mode "logged"
     public String gender; // "m" | "f" | null (null: as "m")
     public boolean excusedToday, showTimesOnly, ongoingNow, lockDots;
     public boolean use24;
@@ -86,7 +78,7 @@ public final class WidgetModel {
     public boolean sunnahOn;
     public final List<Chip> chips = new ArrayList<>();
     public String chipsP, chipsDate, chipsName;
-    public long nextChange; // the next moment the picture changes (a boundary, the end of Undo, midnight)
+    public long nextChange; // the next moment the picture changes (a boundary, midnight)
     public long builtAt;
     public final Map<String, String> labels = new HashMap<>();
 
@@ -105,13 +97,10 @@ public final class WidgetModel {
         DEFAULT_LABELS.put("stale", "Open Zad to update");
         DEFAULT_LABELS.put("onTime", "On time");
         DEFAULT_LABELS.put("congregation", "Congregation");
-        DEFAULT_LABELS.put("logged", "{p} logged ✓");
-        DEFAULT_LABELS.put("undo", "Undo");
         DEFAULT_LABELS.put("begins", "{p} begins {t}");
         DEFAULT_LABELS.put("beginsShort", "Begins {t}");
         DEFAULT_LABELS.put("remembrance", "Remembrance at prayer time");
         DEFAULT_LABELS.put("remembranceShort", "Remembrance");
-        DEFAULT_LABELS.put("remembered", "Remembrance ✓");
         DEFAULT_LABELS.put("notLogged", "Not logged");
         DEFAULT_LABELS.put("madeup", "Made up");
         DEFAULT_LABELS.put("missed", "Missed");
@@ -237,16 +226,16 @@ public final class WidgetModel {
         }
     }
 
-    /** Build from the stored snapshot, queue and last tap. Null when there's no snapshot for today. */
+    /** Build from the stored snapshot and queue. Null when there's no snapshot for today. */
     public static WidgetModel build(Context c, long now, boolean ignoreTimesOnly) {
-        return build(WidgetStore.read(c), now, DateFormat.is24HourFormat(c), WidgetStore.pending(c), WidgetStore.readTap(c), ignoreTimesOnly);
+        return build(WidgetStore.read(c), now, DateFormat.is24HourFormat(c), WidgetStore.pending(c), ignoreTimesOnly);
     }
 
     /**
      * ignoreTimesOnly: work out the full picture even when "Show times only" is on (the unlocked form of the
      * ongoing notification and the tile).
      */
-    public static WidgetModel build(String json, long now, boolean use24, JSONArray pending, String tapJson, boolean ignoreTimesOnly) {
+    public static WidgetModel build(String json, long now, boolean use24, JSONArray pending, boolean ignoreTimesOnly) {
         if (json == null) return null;
         try {
             JSONObject snap = new JSONObject(json);
@@ -319,18 +308,8 @@ public final class WidgetModel {
                 m.nextTimeLabel = fmtTime(nextDay.time(nextP), use24);
             }
 
-            // The last tap, while Undo is offered and the log still stands
-            Tap tap = parseTap(tapJson);
-            if (tap != null && curDay != null && tap.date.equals(curDay.date) && tap.p.equals(curP) && now - tap.at < UNDO_MS && tap.at <= now + 60_000L) {
-                boolean stands = "remember".equals(tap.status) ? curDay.remember.contains(curP) : tap.status.equals(curDay.status.get(curP));
-                if (!stands) tap = null;
-            } else tap = null;
-
             if (curDay != null && m.showTimesOnly) {
                 m.mode = "now";
-            } else if (curDay != null && tap != null) {
-                m.mode = "logged";
-                m.tap = tap;
             } else if (curDay != null && curDay.statusOf(curP) == null) {
                 m.mode = "now";
                 m.action = "log";
@@ -398,7 +377,7 @@ public final class WidgetModel {
                 m.prayers.add(x);
             }
 
-            // Next change: any prayer start, sunrise, middle of the night, the end of Undo, or midnight
+            // Next change: any prayer start, sunrise, middle of the night, or midnight
             long nc = nextMidnight(now);
             for (Day d : all) {
                 JSONObject t = d.raw.optJSONObject("times");
@@ -409,7 +388,6 @@ public final class WidgetModel {
                 long best = d.raw.optLong("ishaBest", 0);
                 if (best > now && best < nc) nc = best;
             }
-            if (m.tap != null && m.tap.at + UNDO_MS > now && m.tap.at + UNDO_MS < nc) nc = m.tap.at + UNDO_MS;
             m.nextChange = nc;
             return m;
         } catch (Exception e) {
@@ -426,23 +404,6 @@ public final class WidgetModel {
     static String shortHijri(String s) {
         for (String[] r : HIJRI_SHORT) s = s.replace(r[0], r[1]);
         return s;
-    }
-
-    static Tap parseTap(String json) {
-        if (json == null) return null;
-        try {
-            JSONObject o = new JSONObject(json);
-            Tap t = new Tap();
-            t.id = o.optString("id");
-            t.date = o.optString("date");
-            t.p = o.optString("prayer");
-            t.status = o.optString("status");
-            t.at = o.optLong("at");
-            if (t.date.isEmpty() || t.p.isEmpty() || t.status.isEmpty() || t.at <= 0) return null;
-            return t;
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     /**

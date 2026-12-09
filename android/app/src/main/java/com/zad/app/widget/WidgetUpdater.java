@@ -15,7 +15,7 @@ import android.widget.RemoteViews;
  * notification and the Quick Settings tile, from the stored snapshot plus the unmerged one-tap queue, and
  * schedules the next redraw.
  * The countdown is a count-down Chronometer that ticks by itself, so the only redraw needed is at the next
- * boundary (a prayer starts or its window ends, sunrise, the middle of the night, the end of Undo, midnight:
+ * boundary (a prayer starts or its window ends, sunrise, the middle of the night, midnight:
  * model.nextChange). That alarm is exact when the app may schedule exact alarms (SCHEDULE_EXACT_ALARM is declared
  * for the reminders; always true before Android 12), otherwise an inexact window that starts at the boundary.
  * The alarm is RTC (not a wake-up alarm): while the phone sleeps it waits, and it fires as soon as the

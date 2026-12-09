@@ -69,13 +69,10 @@ export const WIDGET_LABELS = {
   // One-tap logging (widgets, tile, notifications). {p} is a prayer name, {t} a time.
   onTime: "On time",
   congregation: "Congregation",
-  logged: "{p} logged ✓",
-  undo: "Undo",
   begins: "{p} begins {t}",
   beginsShort: "Begins {t}",
   remembrance: "Remembrance at prayer time",
   remembranceShort: "Remembrance",
-  remembered: "Remembrance ✓",
   notLogged: "Not logged",
   madeup: "Made up",
   missed: "Missed",
@@ -229,9 +226,6 @@ export function fmtTime(ms, use24 = false) {
   return use24 ? `${String(h).padStart(2, "0")}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}`;
 }
 
-/** How long "ʿAsr logged ✓ · Undo" stays after a one-tap log. */
-export const UNDO_MS = 10 * 60000;
-
 /** A label with {p} (prayer name) and {t} (a time) filled in. */
 const fill = (s, p = "", t = "") => s.replace("{p}", p).replace("{t}", t);
 
@@ -294,19 +288,19 @@ function overlay(byDate, pending) {
  * What the widgets, the Quick Settings tile and the ongoing "Now" notification show at `nowMs`: the reference for
  * the native ports (android/.../widget/WidgetModel.java, ios/App/ZadWidget/WidgetModel.swift). Null when the
  * snapshot doesn't cover today (the widget then says "Open Zad to update").
- * opts: { pending: the unmerged one-tap queue, tap: the last one-tap log { id, date, prayer, status, at },
- *         use24: the phone's 24-hour setting, ignoreTimesOnly: the full picture even with "Show times only" on }.
+ * opts: { pending: the unmerged one-tap queue, use24: the phone's 24-hour setting,
+ *         ignoreTimesOnly: the full picture even with "Show times only" on }.
  *
  * mode:
  * - "now": a prayer's time is in and it's open. action "log" (Congregation / On time; sisters On time) or, on an
  *   excused day, "remember" (Remembrance at prayer time) until ticked.
- * - "logged": that prayer was just logged by a tap (UNDO_MS): "ʿAsr logged ✓ · Undo".
- * - "next": nothing open; the next prayer, "Zuhr begins 11:50", no buttons. After a prayer's time ends the
- *   widget moves straight on to the next prayer.
+ * - "next": nothing open; the next prayer, "Zuhr begins 11:50", no buttons. After a prayer's time ends, and as soon
+ *   as it is logged (a one-tap log too: there is no "logged ✓ · Undo" step on the widgets, a mistaken tap is put
+ *   right in the app), the widget moves straight on to the next prayer.
  * Show times only: no status, dots or buttons; the hero is the prayer whose time is in (whatever its status), else
  * the next, so nothing about what's logged shows (action null).
  *
- * { date, hijri, mode, action, tap,
+ * { date, hijri, mode, action,
  *   focus: { p, name, date, time, end }, focusTimeLabel, focusEndLabel,
  *   countdownTo, countdown: "1h 24m", countdownLabel: "left · until 16:05" | "to middle of night · 23:10" | "Zuhr begins 11:50",
  *   next: { p, name, time, timeLabel } | null,   // the next prayer to begin (the Now notification's "Next Maghrib 16:05")
@@ -318,13 +312,13 @@ function overlay(byDate, pending) {
  * chips: what the widgets offer as one-tap sunnah chips (medium in the dots' place, large under the prayer's row):
  * the open prayer's (snapshot days[].sunnahChips, the queue laid over), only before its fard is logged (mode "now",
  * action "log"); once it is logged the widget has moved on and offers none, the app is where to change them. One
- * exception: once ʿIshāʾ is logged (the "logged" Undo bar, then tomorrow's Fajr), its Witr chip stays until Fajr
+ * exception: once ʿIshāʾ is logged (the widget then showing tomorrow's Fajr), its Witr chip stays until Fajr
  * when it isn't done in the app (ticked from the widget it stays, so it can be cleared again). Never with Show times
  * only, on an excused day or after a missed fard (the snapshot has none for those).
  * excusedToday comes from today's own days[].excused (the top-level flag was the day the snapshot was built).
  * state: congregation | ontime | madeup | missed | excused | now (its time is in, open) | due (begun, not logged) | upcoming
  */
-export function widgetModel(snap, nowMs, { pending = [], tap = null, use24 = false, ignoreTimesOnly = false } = {}) {
+export function widgetModel(snap, nowMs, { pending = [], use24 = false, ignoreTimesOnly = false } = {}) {
   if (!snap || snap.v !== SNAPSHOT_VERSION || !Array.isArray(snap.days)) return null;
   const todayKey = keyOf(nowMs);
   const all = snap.days.map(dayView), byDate = Object.fromEntries(all.map(d => [d.date, d]));
@@ -356,16 +350,8 @@ export function widgetModel(snap, nowMs, { pending = [], tap = null, use24 = fal
   if (np) next = { day: today, p: np };
   else if (tomorrow) next = { day: tomorrow, p: "Fajr" };
 
-  // The last tap, while Undo is offered and the log still stands
-  let lastTap = null;
-  if (tap && cur && tap.date === cur.day.date && tap.prayer === cur.p && nowMs - tap.at < UNDO_MS && tap.at <= nowMs + 60000) {
-    const stands = tap.status === "remember" ? cur.day.remember.has(cur.p) : cur.day.status[cur.p] === tap.status;
-    if (stands) lastTap = tap;
-  }
-
   let mode, action = null;
   if (cur && showTimesOnly) mode = "now";
-  else if (cur && lastTap) mode = "logged";
   else if (cur && cur.day.statusOf(cur.p) == null) { mode = "now"; action = "log"; }
   else if (cur && cur.day.statusOf(cur.p) === "excused" && !cur.day.remember.has(cur.p)) { mode = "now"; action = "remember"; }
   else if (next) mode = "next";
@@ -390,11 +376,10 @@ export function widgetModel(snap, nowMs, { pending = [], tap = null, use24 = fal
     return { p, name: today.name(p), time: t(p), timeLabel: fmt(t(p)), state, sunnah: today.raw.sunnah?.[p] ?? null, focus: focus.date === today.date && focus.p === p, begun };
   });
 
-  // Redraw at the next boundary (any prayer start, sunrise, mid-night, the end of Undo, midnight)
+  // Redraw at the next boundary (any prayer start, sunrise, mid-night, midnight)
   const bounds = [];
   for (const d of snap.days) bounds.push(...Object.values(d.times || {}), d.ishaBest || 0);
   bounds.push(+addDays(parseKey(todayKey), 1));
-  if (lastTap && mode === "logged") bounds.push(lastTap.at + UNDO_MS);
   const nextChange = Math.min(...bounds.filter(b => b > nowMs), Infinity);
 
   // The one-tap sunnah chips (see above)
@@ -410,7 +395,7 @@ export function widgetModel(snap, nowMs, { pending = [], tap = null, use24 = fal
   const deeds = snap.deeds ? (snap.deeds.date === today.date ? snap.deeds : { ...snap.deeds, done: 0, items: snap.deeds.items.map(x => ({ ...x, done: false })) }) : null;
   const gender = snap.gender === "m" || snap.gender === "f" ? snap.gender : null;
   return {
-    date: today.date, hijri: today.raw.hijri, mode, action, tap: mode === "logged" ? lastTap : null, focus,
+    date: today.date, hijri: today.raw.hijri, mode, action, focus,
     focusTimeLabel: fmt(focus.time), focusEndLabel: focus.end ? fmt(focus.end) : null,
     countdownTo, countdown: fmtCountdown(countdownTo - nowMs), countdownLabel,
     next: next ? { p: next.p, name: next.day.name(next.p), time: next.day.time(next.p), timeLabel: fmt(next.day.time(next.p)) } : null,

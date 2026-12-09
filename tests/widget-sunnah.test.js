@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import * as store from "../src/store.js";
 import { timesFor } from "../src/times.js";
 import { addDays } from "../src/util.js";
-import { buildSnapshot, widgetModel, UNDO_MS } from "../src/widgets.js";
+import { buildSnapshot, widgetModel } from "../src/widgets.js";
 import { witrShown } from "../src/witr.js";
 import { applyPendingLogs, validEntry } from "../src/pending.js";
 
@@ -136,16 +136,15 @@ describe("widgetModel: chips only before the fard is logged", () => {
     expect(m.chips.list.find(c => c.id === "dhuhr-b4").done).toBe(true);
   });
 
-  it("none once the fard is logged: in the app, by a tap (logged ✓ · Undo), or after the Undo bar", () => {
+  it("none once the fard is logged: in the app, or by a tap (the widget moves straight on)", () => {
     const S = fresh();
     store.setPrayer(S, KEY, "Dhuhr", "ontime", NOW);
     expect(widgetModel(buildSnapshot(S, NOW), +NOW).chips).toBeNull();
     const snap = buildSnapshot(fresh(), NOW);
     const e = { id: "t1", date: KEY, prayer: "Dhuhr", status: "congregation", at: +NOW, src: "widget" };
-    const m = widgetModel(snap, +NOW + 1000, { pending: [e], tap: e });
-    expect(m.mode).toBe("logged");
+    const m = widgetModel(snap, +NOW + 1000, { pending: [e] });
+    expect(m.mode).toBe("next");
     expect(m.chips).toBeNull();
-    expect(widgetModel(snap, +NOW + UNDO_MS + 1000, { pending: [e] }).chips).toBeNull();
   });
 
   it("none with Show times only, on an excused day, after a missed fard, or between sunrise and Zuhr", () => {
@@ -199,11 +198,13 @@ describe("widgetModel: chips only before the fard is logged", () => {
     expect(widgetModel(buildSnapshot(S, NOW), +t.Isha + 1800e3).chips).toBeNull();
   });
 
-  it("ʿIshāʾ logged by a tap (logged ✓ · Undo): Witr stays", () => {
+  it("ʿIshāʾ logged by a tap: straight on to tomorrow's Fajr, and Witr stays until Fajr", () => {
     const S = fresh(), t = T(S);
     const e = { id: "t2", date: KEY, prayer: "Isha", status: "ontime", at: +t.Isha + 600e3, src: "widget" };
-    const m = widgetModel(buildSnapshot(S, NOW), +t.Isha + 700e3, { pending: [e], tap: e });
-    expect(m.mode).toBe("logged");
+    const m = widgetModel(buildSnapshot(S, NOW), +t.Isha + 700e3, { pending: [e] });
+    expect(m.mode).toBe("next");
+    expect(m.focus).toMatchObject({ p: "Fajr", date: TOM });
+    expect(m.chips).toMatchObject({ p: "Isha", date: KEY });
     expect(ids(m.chips.list)).toEqual(["witr"]);
   });
 

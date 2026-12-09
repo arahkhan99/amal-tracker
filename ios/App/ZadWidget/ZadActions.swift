@@ -10,7 +10,8 @@ import UserNotifications
 
 enum ZadActions {
     /// Queue a log for `prayer` on `date` if the widget would offer that action right now (the prayer's time
-    /// is in; undo only after a widget log). The widget then redraws from the queue at once.
+    /// is in and it isn't logged). The widget then redraws from the queue at once and moves on to the next prayer
+    /// (no Undo on the widgets: a mistaken tap is put right in the app).
     @discardableResult
     static func log(date: String, prayer: String, status: String, src: String, now: Date = Date()) -> Bool {
         let snap = SnapshotStore.load()
@@ -18,14 +19,14 @@ enum ZadActions {
             guard let m = WidgetModel.build(snap, pending: pending, now: now, respectTimesOnly: false),
                   m.isNow, m.focusP == prayer, m.focusDate == date else { return nil }
             switch (status, m.action) {
-            case ("undo", .logged(_)), ("ontime", .buttons), ("congregation", .buttons), ("remember", .remembrance):
+            case ("ontime", .buttons), ("congregation", .buttons), ("remember", .remembrance):
                 return PendingLog(date: date, prayer: prayer, status: status,
                                   at: (now.timeIntervalSince1970 * 1000).rounded(), src: src)
             default:
                 return nil
             }
         }
-        if let e = added, e.status != "undo" { cancelReminders(date: date, prayer: prayer) }
+        if added != nil { cancelReminders(date: date, prayer: prayer) }
         reloadAll()
         return added != nil
     }
@@ -48,7 +49,7 @@ enum ZadActions {
     }
 
     /// Queue a sunnah chip tick (on) or clear for `prayer` on `date` ("witr" with ʿIshāʾ). Ticking waits for the
-    /// prayer to begin (as the app); clearing is always allowed. No Undo bar (lastTap) and no reminders cancelled:
+    /// prayer to begin (as the app); clearing is always allowed. No reminders cancelled:
     /// the chip is its own undo, and the fard may still be open. The app merges it (src/pending.js, status "sunnah").
     @discardableResult
     static func toggleChip(date: String, prayer: String, chip: String, on: Bool, src: String = "widget", now: Date = Date()) -> Bool {

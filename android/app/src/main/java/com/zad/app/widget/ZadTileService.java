@@ -10,12 +10,12 @@ import com.zad.app.R;
 
 /**
  * Quick Settings tile (Android 7+): "Log ʿAsr · On time" while a prayer is open; one tap logs it On time through the
- * pending-log queue (as the small widget). After a tap it reads "ʿAsr logged ✓ · Undo" for a few minutes, and a
- * second tap undoes it. When nothing is open it is unavailable ("Nothing to log now", "Zuhr begins 11:50").
+ * pending-log queue (as the small widget), and then moves straight on: unavailable with the next prayer (no Undo; a
+ * mistaken tap is put right in the app). When nothing is open it is unavailable ("Nothing to log now", "Zuhr begins 11:50").
  * On an excused day it is unavailable too (remembrance is on the widget and the Now notification).
  * With "Show times only" on it never shows what is logged: while a prayer's time is in it reads
  * "Log ʿAsr · On time" (whatever is logged, also after a tap and on an excused day), otherwise unavailable with the
- * next time. A tap then logs On time only if the prayer is really open; otherwise it does nothing (no Undo).
+ * next time. A tap then logs On time only if the prayer is really open; otherwise it does nothing.
  * It logs straight away, also on a locked phone (it only queues; nothing is shown that the lock screen hides).
  */
 public class ZadTileService extends TileService {
@@ -38,8 +38,6 @@ public class ZadTileService extends TileService {
         WidgetModel m = WidgetModel.build(this, System.currentTimeMillis(), true);
         if (m != null && "now".equals(m.mode) && "log".equals(m.action)) {
             LogActionReceiver.log(this, m.focusDate, m.focusP, "ontime", "tile");
-        } else if (m != null && "logged".equals(m.mode) && m.tap != null && !timesOnly()) {
-            LogActionReceiver.log(this, m.tap.date, m.tap.p, "undo", "tile");
         }
         refresh();
     }
@@ -64,10 +62,6 @@ public class ZadTileService extends TileService {
             label = m.label("logTile", m.focusName, null);
             sub = m.label("onTime");
             state = Tile.STATE_ACTIVE;
-        } else if (m != null && !timesOnly && "logged".equals(m.mode) && m.tap != null) {
-            label = WidgetRenderer.tapLong(m);
-            sub = m.label("undo");
-            state = Tile.STATE_INACTIVE;
         } else {
             label = m != null ? m.label("nothingOpen") : getString(R.string.zw_tile_label);
             sub = m != null && "next".equals(m.mode) ? m.countdownLabel : null;

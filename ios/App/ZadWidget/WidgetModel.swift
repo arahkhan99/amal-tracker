@@ -194,12 +194,13 @@ enum PendingStore {
 struct WidgetModel {
     static let prayers = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]
 
-    /// What the focused (current) prayer offers.
+    /// What the focused (current) prayer offers. Once it is logged (in the app, or by a tap still in the queue) the
+    /// widget moves straight on to the next prayer: there is no "logged ✓ · Undo" step, a mistaken tap is put right
+    /// in the app.
     enum Action: Equatable {
         case idle            // next mode, or Show times only: nothing to tap
         case buttons         // the prayer's time is in and it isn't logged: Congregation / On time
         case remembrance     // excused day, the prayer's time is in: "Remembrance at prayer time"
-        case logged(String)  // logged from a widget (still in the queue): "ʿAsr logged ✓ · Undo"
     }
 
     struct Prayer: Identifiable {
@@ -267,11 +268,11 @@ struct WidgetModel {
         "prayed": "Prayed", "logToday": "Log today", "goodDeeds": "Good Deeds", "makeups": "{n} make-ups left",
         "makeupsOne": "{n} make-up left", "addDeed": "+ Add deed", "prayers": "prayers", "nextPrayer": "Next prayer",
         "stale": "Open Zad to update",
-        "onTime": "On time", "congregation": "Congregation", "logged": "{p} logged ✓", "undo": "Undo",
+        "onTime": "On time", "congregation": "Congregation",
         "begins": "{p} begins {t}", "beginsShort": "Begins {t}", "remembrance": "Remembrance at prayer time",
         "remembranceShort": "Remembrance", "notLogged": "Not logged", "madeup": "Made up", "missed": "Missed",
         "excused": "Excused", "logOnTime": "Log {p} · on time", "nothingOpen": "No prayer to log",
-        "loggedShort": "Logged ✓", "in": "in",
+        "in": "in",
         "sunnahWord": "Sunnah", "chipOff": "{p} sunnah, {t}: tap when prayed", "chipOn": "{p} sunnah, {t}: prayed, tap to clear",
         "witrOff": "Witr: tap when prayed", "witrOn": "Witr: prayed, tap to clear",
     ]
@@ -364,12 +365,6 @@ struct WidgetModel {
     func countdown(at now: Date) -> String { WidgetModel.fmtCountdown(countdownTo.timeIntervalSince(now)) }
     func countdownLong(at now: Date) -> String { WidgetModel.fmtCountdownLong(countdownTo.timeIntervalSince(now)) }
     func countdownClock(at now: Date) -> String { WidgetModel.fmtCountdownClock(countdownTo.timeIntervalSince(now)) }
-
-    /// The focus prayer was logged from a widget and can be undone.
-    var isLoggedAction: Bool {
-        if case .logged = action { return true }
-        return false
-    }
 
     /// "left · until 16:05" (now) or "until Zuhr" (next).
     var countdownSub: String {
@@ -474,16 +469,17 @@ struct WidgetModel {
             }
         }
 
-        // What the current prayer offers
+        // What the current prayer offers. Logged (in the app, or by a tap still in the queue): nothing, so the widget
+        // shows the next prayer at once (src/widgets.js widgetModel).
         var curAction: Action?
         if let c = cur {
             let rec = recorded(c.day, c.p), q = queued(c.day, c.p)
             if timesOnly {
                 curAction = .idle
             } else if isExcused(c.day) && (rec == nil || rec == "excused") {
-                if let q = q { curAction = .logged(q) } else if !remembered(c.day, c.p) { curAction = .remembrance }
-            } else if rec == nil {
-                curAction = q.map { Action.logged($0) } ?? .buttons
+                if q == nil && !remembered(c.day, c.p) { curAction = .remembrance }
+            } else if rec == nil && (q == nil || q == "remember") { // remembrance only counts on an excused day
+                curAction = .buttons
             }
         }
 

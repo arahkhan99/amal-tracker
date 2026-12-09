@@ -199,10 +199,25 @@ export function reschedule(S) {
   lastS = S;
   listenForActions();
   clearTimeout(timer);
-  timer = setTimeout(() => doSchedule(S).catch(e => console.warn("notify", e)), 800);
+  timer = setTimeout(() => runSchedule(S), 800);
+}
+
+/*
+ * One schedule at a time. Two overlapping runs could each miss the other's new reminders when cancelling, so a
+ * reminder for a prayer logged meanwhile (from a widget, say) survived. A call during a run runs once more after it.
+ */
+let running = null, again = false;
+function runSchedule(S) {
+  if (running) { again = true; return; }
+  running = (async () => {
+    do { again = false; await doSchedule(S).catch(e => console.warn("notify", e)); } while (again);
+  })().finally(() => { running = null; });
 }
 
 async function doSchedule(S) {
+  // Logs made from a widget, the tile, Siri or a notification while Zad was closed first, so a prayer logged there
+  // doesn't get its "has begun" / "ends soon" reminders back (pending.js is loaded lazily, as it loads the app)
+  try { await (await import("./pending.js")).mergePendingLogs(S); } catch (e) { console.warn("notify", e); }
   const { LocalNotifications } = await import("@capacitor/local-notifications");
   let perm = await LocalNotifications.checkPermissions();
   if (perm.display !== "granted") perm = await LocalNotifications.requestPermissions();

@@ -39,10 +39,11 @@ describe("snapshot: one-tap fields (top level, still version 1)", () => {
     expect(buildSnapshot(S, NOW).days[0].remember).toEqual({});
   });
   it("has the shared label keys", () => {
-    for (const k of ["onTime", "congregation", "logged", "undo", "begins", "beginsShort", "remembrance", "notLogged", "madeup", "missed", "excused", "logOnTime", "nothingOpen"])
+    for (const k of ["onTime", "congregation", "begins", "beginsShort", "remembrance", "notLogged", "madeup", "missed", "excused", "logOnTime", "nothingOpen"])
       expect(typeof WIDGET_LABELS[k]).toBe("string");
-    expect(WIDGET_LABELS.logged).toContain("{p}");
     expect(WIDGET_LABELS.begins).toMatch(/\{p\}.*\{t\}/);
+    // No "ʿAsr logged ✓ · Undo" step on the widgets any more (8 Dec 2026): a log moves straight on to the next prayer
+    for (const k of ["logged", "undo", "loggedShort", "remembered"]) expect(WIDGET_LABELS[k]).toBeUndefined();
   });
   it("a gender change alone changes the input signature (so the widgets get it)", () => {
     const S = fresh(), a = snapshotInputSig(S, NOW);

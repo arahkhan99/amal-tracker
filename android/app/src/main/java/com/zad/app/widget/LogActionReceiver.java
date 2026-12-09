@@ -7,13 +7,14 @@ import android.content.Intent;
 import android.net.Uri;
 import java.util.Arrays;
 import java.util.List;
-import org.json.JSONObject;
 
 /**
  * One-tap logging from the home-screen widgets and the ongoing "Now" notification (the Quick Settings tile calls
- * log() directly). It appends to the pending-log queue (WidgetStore), remembers the tap for Undo, and redraws every
- * surface at once; the app merges the queue on its next open or resume (src/pending.js) with the same rules.
- * Nothing is logged before its prayer has begun (the same rule as the app); a stale button just redraws.
+ * log() directly). It appends to the pending-log queue (WidgetStore) and redraws every surface at once, so they move
+ * straight on to the next prayer; the app merges the queue on its next open or resume (src/pending.js) with the same
+ * rules. Nothing is logged before its prayer has begun (the same rule as the app); a stale button just redraws.
+ * The widgets offer no Undo (a mistaken tap is put right in the app), but "undo" is still accepted and queued as
+ * before (pending.js and the overlay still apply it).
  */
 public class LogActionReceiver extends BroadcastReceiver {
     static final String ACTION_LOG = "com.zad.app.widget.LOG";
@@ -76,14 +77,11 @@ public class LogActionReceiver extends BroadcastReceiver {
         long now = System.currentTimeMillis();
         if ("undo".equals(status)) {
             WidgetStore.append(c, date, prayer, "undo", src, now);
-            WidgetModel.Tap tap = WidgetModel.parseTap(WidgetStore.readTap(c));
-            if (tap != null && date.equals(tap.date) && prayer.equals(tap.p)) WidgetStore.writeTap(c, null);
             return true;
         }
         // Buttons only show once a prayer has begun, but a widget can be stale: check again
         if (!WidgetModel.begun(WidgetStore.read(c), date, prayer, now)) return false;
-        JSONObject e = WidgetStore.append(c, date, prayer, status, src, now);
-        WidgetStore.writeTap(c, e);
+        WidgetStore.append(c, date, prayer, status, src, now);
         // Logged (or remembrance ticked on an excused day): its "has begun" / "ends soon" reminders are no longer wanted
         ReminderCanceller.cancel(c, date, prayer);
         return true;
@@ -91,7 +89,7 @@ public class LogActionReceiver extends BroadcastReceiver {
 
     /**
      * Queue a sunnah tick (on) or clear. Ticking waits for the prayer to begin (as the app); clearing is always
-     * allowed. No Undo bar and no reminders cancelled: the chip is its own undo, and the fard may still be open.
+     * allowed. No reminders cancelled: the chip is its own undo, and the fard may still be open.
      */
     private static boolean queueChip(Context c, String date, String prayer, String chip, boolean on, String src) {
         if (date == null || !date.matches("\\d{4}-\\d{2}-\\d{2}")) return false;
