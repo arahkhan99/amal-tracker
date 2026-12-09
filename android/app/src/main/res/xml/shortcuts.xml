@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Voice (Android). Google Assistant App Actions: "Hey Google, open Qibla in Zad", "… log ʿAsr in Zad".
+  The built-in intent OPEN_APP_FEATURE hands the spoken feature name to zad://feature?name=…, which src/widgets.js
+  parseDeepLink maps (Qibla, Continue reading, Make-ups, "log my prayer", "log ʿAsr", "log ʿAsr in congregation") and
+  src/widget-bridge.js opens; a log request opens that prayer's log sheet (it never logs by itself).
+  Status (Dec 2026): App Actions only run for apps published on Google Play, and Gemini, which replaced Assistant on
+  phones, has not said it honours them. Until then this is ignored and harmless. Nothing else is declared here: the
+  app-icon shortcuts are dynamic (widget/ZadShortcuts) so their order and the prayer name can change.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent>
+            <url-template android:value="zad://feature{?name}" />
+            <parameter android:name="feature" android:key="name" />
+        </intent>
+    </capability>
+</shortcuts>

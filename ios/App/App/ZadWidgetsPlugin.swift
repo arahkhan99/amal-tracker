@@ -1,6 +1,8 @@
 import Foundation
 import Capacitor
 import WidgetKit
+import UIKit
+import UserNotifications
 
 /// Bridge from the web app to the home-screen and lock-screen widgets and the Control (src/widget-bridge.js,
 /// src/pending.js).
@@ -8,6 +10,8 @@ import WidgetKit
 ///   UserDefaults and asks WidgetKit to redraw. The widget extension (ios/App/ZadWidget) reads only this.
 /// - getPending() → { logs: [...] } returns the one-tap logs the widgets / Control queued, and
 ///   clearPending({ ids: [...] }) removes the ones the app has merged.
+/// - setShortcuts({ items }) sets the Home Screen quick actions (src/shortcuts.js; ZadVoice.swift ZadQuickActions).
+/// - Event "pendingChanged": a Siri log was queued while the app runs (ZadVoice.swift VoiceLog), so it merges at once.
 /// Registered by ZadBridgeViewController (it is a local plugin, not an npm package).
 @objc(ZadWidgetsPlugin)
 public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -19,7 +23,8 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "reload", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSnapshot", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getPending", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "clearPending", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "clearPending", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setShortcuts", returnType: CAPPluginReturnPromise)
     ]
 
     /// Must match ZadWidget/WidgetModel.swift and the App Group entitlement of both targets.
@@ -36,6 +41,33 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         WidgetCenter.shared.reloadAllTimelines()
         if #available(iOS 18.0, *) {
             ControlCenter.shared.reloadAllControls()
+        }
+    }
+
+    private var observers: [NSObjectProtocol] = []
+
+    override public func load() {
+        let centre = NotificationCenter.default
+        // A Siri log queued while the app runs: the web app merges it now (src/widget-bridge.js)
+        observers.append(centre.addObserver(forName: .zadPendingChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.notifyListeners("pendingChanged", data: [:])
+        })
+        // The quick actions' "Log ʿAsr" is worked out again whenever Zad leaves the screen (iOS has no timer for it)
+        for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
+            observers.append(centre.addObserver(forName: name, object: nil, queue: .main) { _ in ZadQuickActions.apply() })
+        }
+    }
+
+    deinit {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
+
+    /// The Home Screen quick actions: [{ id, short, long, sub?, url, icon }] (src/shortcuts.js shortcutItems).
+    @objc func setShortcuts(_ call: CAPPluginCall) {
+        let items = (call.getArray("items") ?? []).compactMap { $0 as? [String: Any] }
+        DispatchQueue.main.async {
+            ZadQuickActions.set(items)
+            call.resolve()
         }
     }
 
@@ -151,5 +183,119 @@ enum PendingQueue {
         guard let data = try? JSONSerialization.data(withJSONObject: entries),
               let s = String(data: data, encoding: .utf8) else { return }
         store.set(s, forKey: key)
+    }
+}
+
+/// "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE has the rules).
+///
+/// The button is a background UNNotificationAction (notify.js actionTypes, foreground: false). For it iOS runs the app
+/// in the background without connecting a scene, so Capacitor's bridge, and the NotificationRouter it makes the
+/// notification centre's delegate, may not exist. So ZadSnooze is the delegate from launch (AppDelegate calls
+/// install()): it handles "snooze" itself and passes everything else on to Capacitor's router, so the plugin's
+/// listeners (the log buttons, taps) work as before. The router makes itself the delegate when the bridge loads;
+/// ZadSnooze takes over again, keeping the router to pass things on to, whenever the app becomes active. A response
+/// that arrives before there is a router is held until there is one.
+///
+/// A snooze re-posts the same content (title, body, buttons, the plugin's userInfo) under the prayer's snooze id
+/// ("6004"…: one per prayer and day, so another snooze replaces it). The plugin's getPending() lists it with its
+/// extra, so the app's reschedule keeps it while the prayer is open; the reminder map cancels it on a one-tap log
+/// (ZadActions.cancelReminders).
+final class ZadSnooze: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = ZadSnooze()
+    static let actionId = "snooze"
+    private weak var forward: UNUserNotificationCenterDelegate?
+    private var held: [(UNNotificationResponse, () -> Void)] = []
+    private var observer: NSObjectProtocol?
+
+    /// From application(_:didFinishLaunchingWithOptions:), so a snooze that launched the app in the background is caught.
+    static func install() {
+        UNUserNotificationCenter.current().delegate = shared
+        if shared.observer == nil {
+            shared.observer = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                                     object: nil, queue: .main) { _ in shared.takeOver() }
+        }
+    }
+
+    private func takeOver() {
+        let centre = UNUserNotificationCenter.current()
+        if let current = centre.delegate, current !== self { forward = current }
+        centre.delegate = self
+        guard let f = forward, !held.isEmpty else { return }
+        let waiting = held
+        held = []
+        for (response, done) in waiting {
+            if f.userNotificationCenter?(centre, didReceive: response, withCompletionHandler: done) == nil { done() }
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if let f = forward, f.userNotificationCenter?(center, willPresent: notification, withCompletionHandler: completionHandler) != nil { return }
+        completionHandler([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.actionIdentifier == ZadSnooze.actionId {
+            ZadSnooze.snooze(response.notification.request, completion: completionHandler)
+            return
+        }
+        DispatchQueue.main.async {
+            if let f = self.forward {
+                if f.userNotificationCenter?(center, didReceive: response, withCompletionHandler: completionHandler) == nil { completionHandler() }
+            } else {
+                self.held.append((response, completionHandler))
+            }
+        }
+    }
+
+    /// Re-post `request` at the earlier of now + 10 min and 5 min before its prayer's window ends (cap_extra.snooze:
+    /// { id, end, ms, margin, alt, title }); with under a minute left for that, only put it away.
+    static func snooze(_ request: UNNotificationRequest, now: Date = Date(), completion: @escaping () -> Void) {
+        let centre = UNUserNotificationCenter.current()
+        centre.removeDeliveredNotifications(withIdentifiers: [request.identifier])
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent,
+              let extra = content.userInfo["cap_extra"] as? [String: Any],
+              let snz = extra["snooze"] as? [String: Any],
+              let date = extra["date"] as? String,
+              let prayer = extra["p"] as? String,
+              let sid = (snz["id"] as? NSNumber)?.intValue, (6000...6999).contains(sid),
+              let end = (snz["end"] as? NSNumber)?.doubleValue,
+              stillOpen(date: date, prayer: prayer, id: sid) else {
+            completion()
+            return
+        }
+        let ms = (snz["ms"] as? NSNumber)?.doubleValue ?? 600_000
+        let margin = (snz["margin"] as? NSNumber)?.doubleValue ?? 300_000
+        let nowMs = now.timeIntervalSince1970 * 1000
+        let at = min(nowMs + ms, end - margin) // never past the window
+        guard at - nowMs >= min(60_000, ms) else {
+            completion()
+            return
+        }
+        if let title = snz["title"] as? String, !title.isEmpty {
+            content.title = title.replacingOccurrences(of: "{m}", with: String(Int(((end - at) / 60_000).rounded())))
+        }
+        if at + ms > end - margin {
+            // No room for another snooze: the buttons without it (alt), or none
+            content.categoryIdentifier = (snz["alt"] as? String) ?? ""
+        }
+        var info = content.userInfo
+        info["cap_schedule"] = ["at": Date(timeIntervalSince1970: at / 1000)]
+        content.userInfo = info
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, (at - nowMs) / 1000), repeats: false)
+        centre.add(UNNotificationRequest(identifier: "\(sid)", content: content, trigger: trigger)) { _ in
+            completion()
+        }
+    }
+
+    /// Whether the prayer is still waiting for a log as far as the phone knows: the app's last reschedule listed this
+    /// snooze id under it in the reminder map (src/notify.js reminderMap). No map yet: assume so.
+    static func stillOpen(date: String, prayer: String, id: Int) -> Bool {
+        let store = UserDefaults(suiteName: ZadWidgetsPlugin.appGroup) ?? .standard
+        guard let s = store.string(forKey: "reminders"), let data = s.data(using: .utf8),
+              let map = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return true }
+        guard let ids = map["\(date)|\(prayer)"] as? [Any] else { return false }
+        return ids.contains { ($0 as? NSNumber)?.intValue == id }
     }
 }

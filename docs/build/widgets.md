@@ -55,6 +55,10 @@ The app writes the snapshot after every redraw (`app.js` `onRender`). That cover
 | `zad://log?p=Asr&d=2026-11-05` | Home, then that prayer's log sheet (`A.prayerSheet`). A future date opens Today instead. |
 | `zad://today` | Home, then the Today sheet |
 | `zad://open?v=qada` | That tab, if it's enabled (otherwise Home) |
+| `zad://qibla` | The Qibla page (app-icon shortcut) |
+| `zad://read` | The Qurʾān reader at its saved page, over Read (app-icon shortcut) |
+| `zad://voice?p=Asr` | Android voice: that prayer's log sheet (`src/voice.js` voiceTarget; no `p`: the prayer whose time is in, else Today). It never logs by itself, since any app can open a link |
+| `zad://feature?name=…` | An assistant's "open app feature" (`res/xml/shortcuts.xml`): Qibla, Continue reading, Make-ups, "log ʿAsr (in congregation)" |
 
 `parseDeepLink` only accepts the five prayer keys and a `YYYY-MM-DD` date.
 
@@ -105,7 +109,7 @@ The widget extension's sources are in `ios/App/ZadWidget/`:
 
 `project.pbxproj` in git has no `ZadWidget` target. On every run, `.github/workflows/ios.yml` (both the `build` and the `testflight` job) runs `scripts/ios/add-widget-target.rb` after `npx cap sync ios`. The script uses the `xcodeproj` Ruby gem (the one CocoaPods uses) and:
 
-- adds the app-extension target `ZadWidget`: the two Swift files in its Sources, `WidgetKit`, `SwiftUI` and `AppIntents` linked, bundle id `<app id>.ZadWidget` (`com.zad.app.ZadWidget`), `INFOPLIST_FILE` = `ZadWidget/Info.plist`, `CODE_SIGN_ENTITLEMENTS` = `ZadWidget/ZadWidget.entitlements`, minimum **iOS 16.0**, Swift 5, `SKIP_INSTALL` = YES, automatic signing, the same version numbers as the app
+- adds the app-extension target `ZadWidget`: its Swift files (ZadWidget, WidgetModel, ZadActions) in its Sources, `WidgetKit`, `SwiftUI` and `AppIntents` linked, bundle id `<app id>.ZadWidget` (`com.zad.app.ZadWidget`), `INFOPLIST_FILE` = `ZadWidget/Info.plist`, `CODE_SIGN_ENTITLEMENTS` = `ZadWidget/ZadWidget.entitlements`, minimum **iOS 16.0**, Swift 5, `SKIP_INSTALL` = YES, automatic signing, the same version numbers as the app
 - embeds `ZadWidget.appex` in `App.app/PlugIns` (an "Embed Foundation Extensions" phase on the App target) and makes App depend on ZadWidget, so building the `App` scheme builds the widget too
 - sets the App target's `CODE_SIGN_ENTITLEMENTS` to `App/App.entitlements` (App Group `group.com.zad.app` and Sign in with Apple), which the project didn't use before
 - checks the result and stops the build if anything is missing
@@ -130,6 +134,14 @@ After installing: open Zad once so it writes the snapshot, then add the widgets:
   - Lock-screen widgets (inline, rectangular, circular) can't hold buttons here: a tap opens the current prayer's log sheet.
 - **Fonts.** The views use the system serif (New York) and sans. To use Amiri or Manrope, add the TTFs to the extension target and list them under `UIAppFonts` in `ZadWidget/Info.plist`.
 
+## App-icon shortcuts and voice logging (Dec 2026)
+
+- **Shortcuts** (long-press the icon): "Log ʿAsr" (the prayer whose time is in and isn't logged, by the widget rule; otherwise "Log a prayer" → Today), Qibla, Continue reading (while the Qurʾān tool shows), Make-ups (while the module is on). `src/shortcuts.js` builds the list; `widget-bridge.js` sends it with `ZadWidgets.setShortcuts` when it changes.
+  - Android: `widget/ZadShortcuts.java` publishes dynamic shortcuts and recomputes the first one with `WidgetModel.java` at every widget boundary tick (the tick now runs while shortcuts exist, even with no widget placed). Icons: `res/drawable*/zs_*.xml` (adaptive, light and dark colours in `zs_colors.xml`).
+  - iPhone: `App/ZadVoice.swift` `ZadQuickActions` sets `UIApplication.shortcutItems`; the first one is recomputed from the snapshot when the app goes to the background (no timer exists while it is closed). `SceneDelegate` hands a tapped item's link to Capacitor.
+- **Siri** (iPhone, iOS 17+): App Intents and an `AppShortcutsProvider` in the app target (`App/ZadVoice.swift`): "Log Fajr in Zad", "Log ʿAsr in congregation in Zad", "Log my prayer in Zad". Only the prayer whose time is in now is logged (as the widget); a named prayer whose time has ended gets "Fajr’s time has ended. Open Zad to log it.". They run without opening the app: `VoiceLog` (the port of `src/voice.js`) decides from the snapshot, appends to the same `pendingLogs` queue under the same lock (src `siri`), cancels that prayer's reminders (`ZadActions.cancelReminders`) and reloads the widgets. `ZadActions` moved to `ZadWidget/ZadActions.swift`; it and `WidgetModel.swift` are compiled into both targets (the script adds them to the App target and links `AppIntents` weakly, as the app still supports iOS 15).
+- **Android voice**: Google Assistant App Actions only work for apps published on Google Play, and Gemini (which replaced Assistant on phones in 2026) has not said it honours them, so `res/xml/shortcuts.xml` declares one `OPEN_APP_FEATURE` capability that does nothing until then. `zad://voice` (opens the log sheet) works today for automations (Tasker, Routines).
+
 ## Tests
 
 `tests/widgets.test.js` covers:
@@ -137,5 +149,7 @@ After installing: open Zad once so it writes the snapshot, then add the widgets:
 - the snapshot builder: days, times, Jumuʿah, statuses, sunnah, Good Deeds, modules off, the signature and the size
 - the widget logic: next mode vs now mode, later moments from one snapshot, the ʿIshāʾ middle of the night, the midnight rollover with last night's ʿIshāʾ, excused days, a stale snapshot, and the next redraw time
 - countdown formatting and deep-link parsing
+
+`tests/shortcuts-voice.test.js` covers the shortcut list, the new links and the voice rules (the reference for Siri's Swift port).
 
 The Java and Swift ports have no unit tests of their own. They follow the JS reference.

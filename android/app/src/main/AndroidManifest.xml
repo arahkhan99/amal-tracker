@@ -35,6 +35,10 @@
                 <data android:scheme="zad" />
             </intent-filter>
 
+            <!-- Voice: the assistant capability in res/xml/shortcuts.xml (zad://feature?name=…). The app-icon shortcuts
+                 themselves are dynamic (widget/ZadShortcuts, src/shortcuts.js). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+
         </activity>
 
         <!-- Home-screen widgets (docs/build/widgets.md). They read the snapshot the app writes
@@ -72,6 +76,13 @@
         </receiver>
         <!-- One-tap logging from the widgets and the Now notification: appends to the pending-log queue (src/pending.js merges it) -->
         <receiver android:name=".widget.LogActionReceiver" android:exported="false" />
+        <!-- "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE); after a restart it
+             re-arms the stored reminders' Snooze button -->
+        <receiver android:name=".widget.ReminderSnooze" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- Quick Settings tile: "Log ʿAsr · On time" -->
         <service
             android:name=".widget.ZadTileService"

@@ -42,7 +42,7 @@ import * as store from "./store.js";
 import { hijriLabel } from "./hijri.js";
 import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
 import { isOn } from "./features.js";
-import { prayerName, DEEDS, STATUS_EXTRA, HOME_X, TODAY, WITR_UI } from "./strings.js";
+import { prayerName, DEEDS, STATUS_EXTRA, HOME_X, TODAY, WITR_UI, SHORTCUTS, VOICE } from "./strings.js";
 import { witrShown } from "./witr.js";
 
 export const SNAPSHOT_VERSION = 1;
@@ -91,6 +91,19 @@ export const WIDGET_LABELS = {
   chipOn: "{p} sunnah, {t}: prayed, tap to clear",
   witrOff: "Witr: tap when prayed",
   witrOn: "Witr: prayed, tap to clear",
+  // App-icon shortcut when no prayer is open (Android names the open one itself with logTile: "Log ʿAsr")
+  logAny: SHORTCUTS.logAny,
+  logAnyShort: SHORTCUTS.logAnyShort,
+  // Siri's replies (iPhone App Intents; src/voice.js is the reference). {p} a prayer name, {t} a time or "on time"
+  voiceLogged: VOICE.logged("{p}", "{t}"),
+  voiceOnTime: VOICE.onTime,
+  voiceCongregation: VOICE.congregation,
+  voiceAlready: VOICE.already("{p}"),
+  voiceNotYet: VOICE.notYet("{p}", "{t}"),
+  voiceEnded: VOICE.ended("{p}"),
+  voiceExcused: VOICE.excused,
+  voiceNone: VOICE.none("{p}", "{t}"),
+  voiceStale: VOICE.stale,
 };
 
 /** Whether day `key` is excused: flagged, or covered by excused mode (it carries forward day by day, store.syncExcusedMode). */
@@ -413,15 +426,52 @@ export function widgetModel(snap, nowMs, { pending = [], tap = null, use24 = fal
 }
 
 
-/** Deep links the widgets open (handled in widget-bridge.js). */
+/** Deep links the widgets and the app-icon shortcuts open (handled in widget-bridge.js). */
 export const deepLink = {
   log: (p, date) => `zad://log?p=${encodeURIComponent(p)}&d=${encodeURIComponent(date)}`,
   today: () => "zad://today",
   open: view => `zad://open?v=${encodeURIComponent(view)}`,
+  // App-icon shortcuts (src/shortcuts.js): the Qibla page, and the Qurʾān reader at its saved page
+  qibla: () => "zad://qibla",
+  read: () => "zad://read",
+  // Android voice (src/voice.js voiceTarget): opens the log sheet of p (one of the five), or of the prayer whose time
+  // is in now (Today when none is). It never logs by itself: any app can open a link.
+  voice: (p = null, congregation = false) => {
+    const q = [p ? `p=${encodeURIComponent(p)}` : "", congregation ? "c=1" : ""].filter(Boolean).join("&");
+    return `zad://voice${q ? "?" + q : ""}`;
+  },
 };
 
+/** A spoken or typed prayer name ("ʿAsr", "zuhr", "Isha", "Asr") as its key, or null. */
+const SPOKEN = { fajr: "Fajr", dhuhr: "Dhuhr", zuhr: "Dhuhr", zohr: "Dhuhr", duhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", magrib: "Maghrib", isha: "Isha", esha: "Isha" };
+const squash = s => String(s || "").normalize("NFD").replace(/[^a-zA-Z]/g, "").toLowerCase();
+export function prayerFromSpeech(s) { return SPOKEN[squash(s)] || null; }
+
 /**
- * Parse a zad:// URL. Returns { kind: "log", p, date } | { kind: "today" } | { kind: "open", view } | null.
+ * Names an assistant may pass to zad://feature?name=… (the Android "open app feature" capability in
+ * res/xml/shortcuts.xml), matched without case, marks or spaces: the link each stands for.
+ */
+const FEATURES = {
+  qibla: { kind: "qibla" }, qiblafinder: { kind: "qibla" },
+  read: { kind: "read" }, quran: { kind: "read" }, continuereading: { kind: "read" }, reading: { kind: "read" },
+  makeups: { kind: "open", view: "makeups" }, qada: { kind: "open", view: "makeups" },
+  today: { kind: "today" }, prayers: { kind: "today" },
+  log: { kind: "voice", p: null, congregation: false }, logprayer: { kind: "voice", p: null, congregation: false },
+  logmyprayer: { kind: "voice", p: null, congregation: false },
+};
+function featureLink(name) {
+  const k = squash(name);
+  if (FEATURES[k]) return { ...FEATURES[k] };
+  // "log asr", "Log ʿAsr in congregation", "asr"
+  const m = /^(?:log)?(?:my)?([a-z]+?)(?:(?:in|with)(?:congregation|jamaah|jamaat|jamat))?$/.exec(k);
+  const p = m && SPOKEN[m[1]];
+  return p ? { kind: "voice", p, congregation: k !== m[1] && /(congregation|jamaah|jamaat|jamat)$/.test(k) } : null;
+}
+
+/**
+ * Parse a zad:// URL. Returns { kind: "log", p, date } | { kind: "today" } | { kind: "open", view } |
+ * { kind: "qibla" } | { kind: "read" } | { kind: "voice", p: "Asr" | null, congregation } | null.
+ * zad://feature?name=… (an assistant's "open app feature") becomes one of those.
  * Only well-formed values pass (the prayer must be one of the five, the date YYYY-MM-DD).
  */
 export function parseDeepLink(url) {
@@ -436,6 +486,14 @@ export function parseDeepLink(url) {
     return { kind: "log", p, date };
   }
   if (what === "today") return { kind: "today" };
+  if (what === "qibla") return { kind: "qibla" };
+  if (what === "read") return { kind: "read" };
+  if (what === "voice") {
+    const raw = u.searchParams.get("p") || "", p = PRAYERS.includes(raw) ? raw : prayerFromSpeech(raw);
+    if (raw && !p) return null;
+    return { kind: "voice", p, congregation: u.searchParams.get("c") === "1" };
+  }
+  if (what === "feature") return featureLink(u.searchParams.get("name"));
   if (what === "open") {
     const view = u.searchParams.get("v") || "home";
     return /^[a-z]+$/.test(view) ? { kind: "open", view } : null;

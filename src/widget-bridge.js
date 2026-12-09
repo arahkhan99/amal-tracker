@@ -7,15 +7,23 @@
  *   ongoingNow, lockDots (from S.profile.gender and S.settings.showTimesOnly / ongoingNow / lockDots).
  * - addTile(): the system prompt to add the Quick Settings tile (Android 13+).
  * - refreshWidgets() pushes at once (pending.js calls it after merging the one-tap queue, before clearing it).
- * - Open the right sheet for zad:// links from a widget tap (log sheet, Today, or a tab).
+ * - Open the right sheet for zad:// links from a widget tap (log sheet, Today, or a tab), an app-icon shortcut
+ *   (Qibla, the Qurʾān reader at its saved page, Make-ups) or a voice link (zad://voice: the prayer's log sheet; it
+ *   never logs by itself, since any app can open a link).
+ * - Keep the app-icon shortcuts (src/shortcuts.js) in step: sent to the native side whenever the list changes.
+ * - Merge the one-tap queue at once when the native side says it changed while the app is open (a Siri log).
  * On the web nothing here runs.
  */
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { S, A, NOW, onRender, go, todayKey } from "./app.js";
 import { isNative } from "./platform.js";
-import { navTabs, isOn } from "./features.js";
+import { navTabs, isOn, toolVisible } from "./features.js";
 import { resolveView, tabFor } from "./routes.js";
 import { buildSnapshot, serializeSnapshot, snapshotInputSig, linkDeduper, parseDeepLink } from "./widgets.js";
+import { shortcutItems } from "./shortcuts.js";
+import { voiceTarget } from "./voice.js";
+import { mergePendingLogs } from "./pending.js";
+import { dkey } from "./util.js";
 
 const ZadWidgets = registerPlugin("ZadWidgets");
 
@@ -27,6 +35,7 @@ function pushSnapshot() {
   try {
     // Most redraws (the 20 s tick, view switches) change nothing the snapshot reads: skip building it
     const now = NOW(), input = snapshotInputSig(S, now);
+    syncShortcuts(now, input);
     if (input === lastInput) return Promise.resolve();
     lastInput = input;
     const { json, sig } = serializeSnapshot(buildSnapshot(S, now));
@@ -35,6 +44,22 @@ function pushSnapshot() {
     return ZadWidgets.setSnapshot({ json }).catch(e => { lastSig = ""; lastInput = ""; console.warn("widgets", e); });
   } catch (e) { lastInput = ""; console.warn("widgets", e); return Promise.resolve(); }
 }
+/*
+ * App-icon shortcuts: the first one ("Log ʿAsr") changes at prayer boundaries without S changing, so the list is
+ * worked out on every redraw (the 20 s tick included) from a snapshot rebuilt only when its input changed, and
+ * sent only when it differs from what was sent.
+ */
+let scInput = "", scSnap = null, scSig = "";
+function syncShortcuts(now, input) {
+  try {
+    if (input !== scInput || !scSnap) { scSnap = buildSnapshot(S, now); scInput = input; }
+    const items = shortcutItems(S, now, { snapshot: scSnap }), sig = JSON.stringify(items);
+    if (sig === scSig) return;
+    scSig = sig;
+    ZadWidgets.setShortcuts({ items }).catch(e => { scSig = ""; console.warn("shortcuts", e); });
+  } catch (e) { scSig = ""; console.warn("shortcuts", e); }
+}
+
 /** Coalesce bursts of redraws into one write. */
 function schedule() { if (!timer) timer = setTimeout(pushSnapshot, 400); }
 
@@ -63,6 +88,19 @@ function handleUrl(url) {
   if (!firstTime(url)) return;
   const link = parseDeepLink(url);
   if (!link || !S.profile?.onboarded) return;
+  if (link.kind !== "log") A.closeSheet?.(); // a sheet left open must not cover where the link goes (a log link replaces it)
+  if (link.kind === "qibla") { A.openQibla?.(); return; }
+  if (link.kind === "read") {
+    // The Qurʾān reader at its saved page, over Read (Back returns to Read); Read itself when the Qurʾān is hidden
+    if (toolVisible(S, "quran")) { go("tools"); A.readOpen?.("quranCont"); } else go(navTabs(S).some(t => t.id === "tools") ? "tools" : "home");
+    return;
+  }
+  if (link.kind === "voice") {
+    const t = voiceTarget(S, link.p, NOW());
+    go("home");
+    if (t) A.prayerSheet?.(t.p, dkey(t.date)); else A.todaySheet?.();
+    return;
+  }
   if (link.kind === "open") {
     // Old names (tracker, qada, tools) redirect through routes.js; a view whose feature is off falls back to Today
     const v = resolveView(link.view);
@@ -80,6 +118,8 @@ function handleUrl(url) {
 export async function initWidgets() {
   if (!isNative()) return;
   onRender(schedule);
+  // iPhone: a Siri log queued while Zad is open (ZadVoice.swift) is merged at once, not on the next resume
+  ZadWidgets.addListener("pendingChanged", () => mergePendingLogs(S)).catch?.(e => console.warn("widgets", e));
   // Redraw every placed widget with this version's layouts straight away (after an update the system may still
   // show what the previous version drew until the next boundary), then write the fresh snapshot.
   ZadWidgets.reload().catch(e => console.warn("widgets", e));

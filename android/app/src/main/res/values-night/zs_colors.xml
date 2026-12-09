@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-icon shortcut icons (zs_*): dark mode: honey glyph on deep green, as the widgets' dark secondary button -->
+<resources>
+    <color name="zs_bg">#2B3A2C</color>
+    <color name="zs_fg">#D6B868</color>
+</resources>

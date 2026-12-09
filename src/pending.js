@@ -7,7 +7,9 @@
  *
  * Queue entry (shared with iOS, keep exactly):
  *   { id: "<random>", date: "YYYY-MM-DD" (local date of the prayer), prayer: "Fajr|Dhuhr|Asr|Maghrib|Isha",
- *     status: "congregation" | "ontime" | "remember" | "undo", at: <epoch ms>, src: "widget" | "notif" | "tile" | "ongoing" }
+ *     status: "congregation" | "ontime" | "remember" | "undo", at: <epoch ms>,
+ *     src: "widget" | "notif" | "tile" | "ongoing" | "control" | "lock" (iPhone) | "siri" (iPhone voice, App Intents) }.
+ *     src is informational: any value is merged the same way.
  *   or a sunnah chip ticked (on: true) or cleared (on: false) on a widget:
  *   { id, date, prayer, status: "sunnah", chip: "<madhhab item id>" | "witr" (prayer "Isha"), on: bool, at, src }
  * Android keeps it in WidgetStore's SharedPreferences ("pendingLogs"), iOS in the App Group UserDefaults.
@@ -32,7 +34,7 @@ import { PRAYERS } from "./util.js";
 import { itemById, madhhabOf } from "./rules/madhhab.js";
 
 export const QUEUE_STATUSES = ["congregation", "ontime", "remember", "undo", "sunnah"];
-export const QUEUE_SOURCES = ["widget", "notif", "tile", "ongoing"];
+export const QUEUE_SOURCES = ["widget", "notif", "tile", "ongoing", "control", "lock", "siri"];
 /** How long merged ids (and what each log replaced, for Undo) are remembered. */
 export const SEEN_MS = 4 * 86400e3;
 export const SEEN_MAX = 400;

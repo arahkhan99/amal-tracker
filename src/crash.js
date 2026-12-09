@@ -14,9 +14,11 @@ const native = () => Capacitor.isNativePlatform();
 let plugin = null, enabled = false, sent = 0, lastView = "", base = {};
 const seen = new Set();
 
+// Returned inside an object: resolving a promise with the native plugin itself makes the browser look for a
+// .then() on it, which Capacitor's plugin proxy reports as "not implemented" on every open.
 async function crashlytics() {
   if (!plugin) plugin = (await import("@capacitor-firebase/crashlytics")).FirebaseCrashlytics;
-  return plugin;
+  return { c: plugin };
 }
 
 /** Keep only the allowed keys, as short strings. */
@@ -58,7 +60,7 @@ export async function recordError(err) {
   if (!message || /^Script error\.?$/.test(message) || seen.has(message) || sent >= MAX_PER_RUN) return false;
   seen.add(message); sent++;
   try {
-    await (await crashlytics()).recordException({ message, stacktrace: stackFrames(err) });
+    await (await crashlytics()).c.recordException({ message, stacktrace: stackFrames(err) });
     return true;
   } catch (e) { return false; }
 }
@@ -67,7 +69,7 @@ export async function recordError(err) {
 export async function crashView(view) {
   if (!native() || !enabled || !view || view === lastView) return;
   lastView = view;
-  try { await (await crashlytics()).setCustomKey(safeKeys({ view })[0]); } catch (e) { /* ignore */ }
+  try { await (await crashlytics()).c.setCustomKey(safeKeys({ view })[0]); } catch (e) { /* ignore */ }
 }
 
 /** Settings switch: turn collection on or off (applies fully from the next launch; unsent reports are dropped when off). */
@@ -75,7 +77,7 @@ export async function setCrashReporting(on) {
   if (!native()) return;
   enabled = !!on;
   try {
-    const c = await crashlytics();
+    const { c } = await crashlytics();
     await c.setEnabled({ enabled });
     if (!enabled) await c.deleteUnsentReports();
   } catch (e) { /* ignore */ }
@@ -106,7 +108,7 @@ export async function initCrash(ctx = {}, target = globalThis.window) {
 
 async function setKeys() {
   try {
-    const c = await crashlytics();
+    const { c } = await crashlytics();
     for (const kv of safeKeys({ ...base, view: lastView })) await c.setCustomKey(kv);
   } catch (e) { /* ignore */ }
 }

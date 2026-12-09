@@ -1,0 +1,109 @@
+package com.zad.app.widget;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import com.capacitorjs.plugins.localnotifications.LocalNotification;
+import com.capacitorjs.plugins.localnotifications.NotificationAction;
+import com.capacitorjs.plugins.localnotifications.NotificationStorage;
+import com.getcapacitor.JSObject;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Debug builds only: post a test prayer reminder with the Snooze button a few seconds from now, as the app would.
+ *   adb shell am broadcast -n com.zad.app/.widget.SnoozeDebugReceiver -a com.zad.app.debug.SNOOZE_TEST \
+ *     [--es p Asr] [--ei in 5] [--ei endMin 60] [--el ms 30000] [--ez sister false] [--ez pre false]
+ * adb shell am broadcast -n com.zad.app/.widget.SnoozeDebugReceiver -a com.zad.app.debug.SNOOZE_CANCEL [--es p Isha]
+ *   (cancels today's reminders for that prayer through the reminder map, as a one-tap log does)
+ * ms: a shorter snooze for testing (ReminderSnooze.KEY_DEBUG_MS, read only in debuggable builds); 0 clears it.
+ */
+public class SnoozeDebugReceiver extends BroadcastReceiver {
+    private static final String[] PRAYERS = { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
+    private static final String[] NAMES = { "Fajr", "Zuhr", "ʿAsr", "Maghrib", "ʿIshāʾ" };
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        Context c = context.getApplicationContext();
+        if ("com.zad.app.debug.SNOOZE_CANCEL".equals(intent.getAction())) {
+            // What a one-tap log (widget, tile, Siri) does to that prayer's reminders: ReminderCanceller by the reminder map
+            String p = intent.getStringExtra("p");
+            ReminderCanceller.cancel(c, WidgetModel.dayKey(System.currentTimeMillis()), p == null ? "Isha" : p);
+            return;
+        }
+        if (!"com.zad.app.debug.SNOOZE_TEST".equals(intent.getAction())) return;
+        try {
+            String p = intent.getStringExtra("p");
+            int pi = Math.max(0, Arrays.asList(PRAYERS).indexOf(p == null ? "Asr" : p));
+            p = PRAYERS[pi];
+            String name = NAMES[pi];
+            long now = System.currentTimeMillis();
+            long at = now + intent.getIntExtra("in", 5) * 1000L;
+            long end = now + intent.getIntExtra("endMin", 60) * 60_000L;
+            boolean sister = intent.getBooleanExtra("sister", false), pre = intent.getBooleanExtra("pre", false);
+            if (intent.hasExtra("ms")) {
+                c.getSharedPreferences(WidgetStore.PREFS, Context.MODE_PRIVATE).edit().putLong(ReminderSnooze.KEY_DEBUG_MS, intent.getLongExtra("ms", 0)).apply();
+            }
+            String date = WidgetModel.dayKey(now);
+            int sid = snoozeId(date, pi);
+            int id = (pre ? 2000 : 1000) + pi;
+            NotificationStorage storage = new NotificationStorage(c);
+            ensureTypes(storage);
+
+            JSONObject src = new JSONObject();
+            src.put("id", id);
+            src.put("title", pre ? name + " window ends in 15 min" : "Isha".equals(p) ? name + " has begun" : name + " time");
+            src.put("body", pre ? name + " isn't logged yet. Pray before it becomes a make-up." : "It's time for " + name + ". Tap to log it once you've prayed.");
+            src.put("schedule", new JSONObject().put("at", ReminderSnooze.isoUtc(at)).put("allowWhileIdle", true));
+            src.put("isExactNotification", true);
+            src.put("iconColor", "#0F3D2E");
+            src.put("actionTypeId", pre ? "zad-pre-s" : sister ? "zad-prayer-f-s" : "zad-prayer-m-s");
+            JSONObject snooze = new JSONObject().put("id", sid).put("end", end).put("ms", 600_000L).put("margin", 300_000L)
+                .put("alt", pre ? JSONObject.NULL : sister ? "zad-prayer-f" : "zad-prayer-m");
+            if (pre) snooze.put("title", name + " window ends in {m} min");
+            src.put("extra", new JSONObject().put("p", p).put("date", date).put("snooze", snooze));
+
+            // The reminder map, as the app's reschedule writes it (ReminderSnooze.stillOpen reads it)
+            android.content.SharedPreferences prefs = c.getSharedPreferences(WidgetStore.PREFS, Context.MODE_PRIVATE);
+            String raw = prefs.getString(ReminderCanceller.KEY, null);
+            JSONObject map = raw == null ? new JSONObject() : new JSONObject(raw);
+            map.put(date + "|" + p, new JSONArray().put(id).put(sid));
+            ReminderCanceller.write(c, map.toString());
+
+            LocalNotification n = LocalNotification.Companion.buildNotificationFromJSObject(new JSObject(src.toString()));
+            storage.appendNotifications(Collections.singletonList(n));
+            ReminderSnooze.armOne(c, storage, n);
+        } catch (Exception e) {
+            android.util.Log.e("ZadSnooze", "test failed", e);
+        }
+    }
+
+    /** src/notify.js snoozeId */
+    private static int snoozeId(String date, int pi) {
+        String[] d = date.split("-");
+        java.util.Calendar cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+        cal.clear();
+        cal.set(Integer.parseInt(d[0]), Integer.parseInt(d[1]) - 1, Integer.parseInt(d[2]));
+        long day = Math.floorDiv(cal.getTimeInMillis(), 86_400_000L);
+        return (int) (6000 + (day % 50) * 10 + pi);
+    }
+
+    /** The app registers these on start (src/notify.js actionTypes); a fresh install may not have yet. */
+    private static void ensureTypes(NotificationStorage storage) {
+        if (storage.getActionGroup("zad-prayer-m-s").length > 0) return;
+        NotificationAction cong = new NotificationAction("congregation", "In congregation", false);
+        NotificationAction on = new NotificationAction("ontime", "On time", false);
+        NotificationAction snz = new NotificationAction("snooze", "Snooze 10 min", false);
+        Map<String, NotificationAction[]> types = new HashMap<>();
+        types.put("zad-prayer-m", new NotificationAction[] { cong, on });
+        types.put("zad-prayer-f", new NotificationAction[] { on });
+        types.put("zad-prayer-m-s", new NotificationAction[] { cong, on, snz });
+        types.put("zad-prayer-f-s", new NotificationAction[] { on, snz });
+        types.put("zad-pre-s", new NotificationAction[] { snz });
+        storage.writeActionGroup(types);
+    }
+}

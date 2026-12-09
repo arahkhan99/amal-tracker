@@ -1,0 +1,86 @@
+import Foundation
+import WidgetKit
+import UserNotifications
+
+// Compiled into both targets: the widget extension (its intents and the Control) and the app (Siri's App Intents,
+// App/ZadVoice.swift), so a log made by voice follows exactly the widget's rules and queue. Added to both targets by
+// scripts/ios/add-widget-target.rb. Moved here unchanged from ZadWidget.swift (Dec 2026).
+
+// MARK: - Actions (shared by the widget intents and the Control)
+
+enum ZadActions {
+    /// Queue a log for `prayer` on `date` if the widget would offer that action right now (the prayer's time
+    /// is in; undo only after a widget log). The widget then redraws from the queue at once.
+    @discardableResult
+    static func log(date: String, prayer: String, status: String, src: String, now: Date = Date()) -> Bool {
+        let snap = SnapshotStore.load()
+        let added = PendingStore.append { pending -> PendingLog? in
+            guard let m = WidgetModel.build(snap, pending: pending, now: now, respectTimesOnly: false),
+                  m.isNow, m.focusP == prayer, m.focusDate == date else { return nil }
+            switch (status, m.action) {
+            case ("undo", .logged(_)), ("ontime", .buttons), ("congregation", .buttons), ("remember", .remembrance):
+                return PendingLog(date: date, prayer: prayer, status: status,
+                                  at: (now.timeIntervalSince1970 * 1000).rounded(), src: src)
+            default:
+                return nil
+            }
+        }
+        if let e = added, e.status != "undo" { cancelReminders(date: date, prayer: prayer) }
+        reloadAll()
+        return added != nil
+    }
+
+    /// A one-tap log cancels that prayer's reminders ("has begun", "ends soon") at once, scheduled or showing,
+    /// instead of leaving them until the app next opens and reschedules. The app writes which ids belong to which
+    /// prayer after every reschedule (src/notify.js reminderMap → ZadWidgetsPlugin.setReminders): App Group
+    /// UserDefaults "reminders", a JSON string { "YYYY-MM-DD|Fajr": [1004, 2004] }. @capacitor/local-notifications
+    /// names each request by its id ("1004"). An app extension shares its app's notification centre.
+    static func cancelReminders(date: String, prayer: String) {
+        guard let s = UserDefaults(suiteName: SnapshotStore.appGroup)?.string(forKey: "reminders"),
+              let data = s.data(using: .utf8),
+              let map = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let ids = map["\(date)|\(prayer)"] as? [Any] else { return }
+        let names = ids.compactMap { ($0 as? NSNumber).map { "\($0.intValue)" } }
+        guard !names.isEmpty else { return }
+        let centre = UNUserNotificationCenter.current()
+        centre.removePendingNotificationRequests(withIdentifiers: names)
+        centre.removeDeliveredNotifications(withIdentifiers: names)
+    }
+
+    /// Queue a sunnah chip tick (on) or clear for `prayer` on `date` ("witr" with ʿIshāʾ). Ticking waits for the
+    /// prayer to begin (as the app); clearing is always allowed. No Undo bar (lastTap) and no reminders cancelled:
+    /// the chip is its own undo, and the fard may still be open. The app merges it (src/pending.js, status "sunnah").
+    @discardableResult
+    static func toggleChip(date: String, prayer: String, chip: String, on: Bool, src: String = "widget", now: Date = Date()) -> Bool {
+        guard date.range(of: "^\\d{4}-\\d{2}-\\d{2}$", options: .regularExpression) != nil,
+              WidgetModel.prayers.contains(prayer),
+              chip.range(of: "^[a-z0-9-]{1,40}$", options: .regularExpression) != nil,
+              chip != "witr" || prayer == "Isha" else { return false }
+        let snap = SnapshotStore.load()
+        let added = PendingStore.append { _ -> PendingLog? in
+            if on && !WidgetModel.begun(snap, date: date, prayer: prayer, now: now) { return nil }
+            return PendingLog(date: date, prayer: prayer, status: "sunnah", at: (now.timeIntervalSince1970 * 1000).rounded(),
+                              src: src, chip: chip, on: on)
+        }
+        reloadAll()
+        return added != nil
+    }
+
+    /// The single-action surfaces (the Control): log the open prayer On time.
+    @discardableResult
+    static func logCurrentOnTime(src: String, now: Date = Date()) -> Bool {
+        guard let m = WidgetModel.build(SnapshotStore.load(), pending: PendingStore.load(), now: now, respectTimesOnly: false),
+              m.isNow, m.action == .buttons else {
+            reloadAll()
+            return false
+        }
+        return log(date: m.focusDate, prayer: m.focusP, status: "ontime", src: src, now: now)
+    }
+
+    static func reloadAll() {
+        WidgetCenter.shared.reloadAllTimelines()
+        if #available(iOS 18.0, *) {
+            ControlCenter.shared.reloadAllControls()
+        }
+    }
+}

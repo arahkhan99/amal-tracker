@@ -13,6 +13,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.zad.app.widget.ReminderCanceller;
 import com.zad.app.widget.WidgetStore;
 import com.zad.app.widget.WidgetUpdater;
+import com.zad.app.widget.ZadShortcuts;
 import com.zad.app.widget.ZadTileService;
 import java.util.HashSet;
 import java.util.Set;
@@ -25,8 +26,11 @@ import org.json.JSONObject;
  * - setSnapshot({ json }) stores the snapshot (src/widgets.js buildSnapshot) and redraws everything.
  * - setReminders({ json }) stores which reminder ids belong to which prayer (src/notify.js reminderMap), so a
  *   one-tap log can cancel them at once (widget/ReminderCanceller).
+ * - armSnooze({ ids }) / snooze({ json }): the reminders' "Snooze 10 min" button (widget/ReminderSnooze).
  * - getPending() → { logs: [...] }: the one-tap queue the widgets, tile and notification wrote.
  * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed), then redraw.
+ * - setShortcuts({ items: [{ id, short, long, url, icon }] }): the app-icon shortcuts (src/shortcuts.js), published as
+ *   dynamic shortcuts by widget/ZadShortcuts, which keeps the first one ("Log ʿAsr") right at prayer boundaries.
  * - requestAddTile() → { result, added } on Android 13+ (the system's "Add tile" prompt; result is the
  *   StatusBarManager code: 2 added, 1 already added, 0 not added, 1000+ an error), { unsupported: true } before.
  */
@@ -53,6 +57,37 @@ public class ZadWidgetsPlugin extends Plugin {
             return;
         }
         ReminderCanceller.write(getContext(), json);
+        call.resolve();
+    }
+
+    /** armSnooze({ ids }): after a reschedule, give these reminders a Snooze button that doesn't open the app (widget/ReminderSnooze). */
+    @PluginMethod
+    public void armSnooze(PluginCall call) {
+        try {
+            com.zad.app.widget.ReminderSnooze.arm(getContext(), call.getArray("ids"));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not arm snooze", e);
+        }
+    }
+
+    /** snooze({ json }): a Snooze tap that opened the app (a reminder the plugin built itself): snooze it natively. */
+    @PluginMethod
+    public void snooze(PluginCall call) {
+        try {
+            com.zad.app.widget.ReminderSnooze.snooze(getContext(), call.getString("json"));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not snooze", e);
+        }
+    }
+
+    @PluginMethod
+    public void setShortcuts(PluginCall call) {
+        JSArray items = call.getArray("items");
+        ZadShortcuts.set(getContext(), items == null ? "[]" : items.toString());
+        // Keeps the boundary tick running for the first shortcut, even with no widget placed
+        WidgetUpdater.updateAll(getContext());
         call.resolve();
     }
 

@@ -8,6 +8,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
+        // The reminders' "Snooze 10 min" runs in the background, before any scene or bridge (ZadWidgetsPlugin.swift)
+        ZadSnooze.install()
         return true
     }
 

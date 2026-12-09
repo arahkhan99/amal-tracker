@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-icon shortcut icons (zs_*): forest glyph on the soft green tint, as the widgets' secondary button (zw_btn2) -->
+<resources>
+    <color name="zs_bg">#E3EBE0</color>
+    <color name="zs_fg">#0F3D2E</color>
+</resources>

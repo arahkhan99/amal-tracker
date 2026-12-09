@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-icon shortcut "makeups" (src/shortcuts.js, ZadShortcuts.java). The glyph is the app's own (src/views/home.js I). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/zs_bg" />
+    <foreground android:drawable="@drawable/zs_makeups_fg" />
+</adaptive-icon>

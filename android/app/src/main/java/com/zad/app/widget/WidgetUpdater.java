@@ -69,7 +69,10 @@ public final class WidgetUpdater {
         boolean ongoing = WidgetModel.flag(json, "ongoingNow");
         try { NowNotification.update(c, now); } catch (Exception e) { /* never let the notification break the widgets */ }
         try { ZadTileService.requestUpdate(c); } catch (Exception e) { Log.w(TAG, "tile update failed", e); }
-        schedule(c, any || ongoing, model, now);
+        // The app-icon shortcuts' "Log ʿAsr" follows the same boundaries (ZadShortcuts), so the tick runs for them too
+        boolean shortcuts = ZadShortcuts.active(c);
+        if (shortcuts) ZadShortcuts.update(c);
+        schedule(c, any || ongoing || shortcuts, model, now);
     }
 
     /** One layout; a failure falls back to the message, never leaving what an older version drew in place. */

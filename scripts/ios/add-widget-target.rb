@@ -7,8 +7,13 @@
 # Run by .github/workflows/ios.yml on the GitHub Mac before every build. It can also be run on any Mac:
 #   gem install xcodeproj && ruby scripts/ios/add-widget-target.rb [path/to/App.xcodeproj]
 #
+# It also gives the App target what Siri's App Intents and the Home Screen quick actions need (App/ZadVoice.swift):
+# that file, plus the widget's WidgetModel.swift and ZadActions.swift compiled into the app as well (one copy of the
+# snapshot, queue and logging rules for both), and AppIntents linked weakly (the app still supports iOS 15).
+#
 # Idempotent: if the ZadWidget target already exists, its settings are left alone and only the wiring
-# (embed phase, target dependency, App entitlements) is checked and completed. A second run changes nothing.
+# (sources, embed phase, target dependency, App sources and entitlements) is checked and completed. A second run
+# changes nothing.
 
 require 'xcodeproj'
 
@@ -19,7 +24,11 @@ SRC_ROOT = File.dirname(PROJECT_PATH) # ios/App: the project's main group and th
 APP_TARGET = 'App'
 WIDGET = 'ZadWidget'
 WIDGET_DIR = 'ZadWidget' # relative to ios/App
-WIDGET_SOURCES = %w[ZadWidget.swift WidgetModel.swift].freeze
+WIDGET_SOURCES = %w[ZadWidget.swift WidgetModel.swift ZadActions.swift].freeze
+# Compiled into the App target too (relative to ios/App): the shared widget code, and the app's Siri / quick actions
+APP_SHARED_SOURCES = %w[WidgetModel.swift ZadActions.swift].freeze # in ZadWidget/
+APP_OWN_SOURCES = %w[ZadVoice.swift].freeze # in App/
+APP_WEAK_FRAMEWORKS = %w[AppIntents].freeze
 WIDGET_INFO_PLIST = 'Info.plist'
 WIDGET_ENTITLEMENTS = 'ZadWidget.entitlements'
 APP_ENTITLEMENTS = 'App/App.entitlements' # relative to ios/App
@@ -60,6 +69,10 @@ fail!("project not found: #{PROJECT_PATH}") unless File.directory?(PROJECT_PATH)
 
 [*WIDGET_SOURCES, WIDGET_INFO_PLIST, WIDGET_ENTITLEMENTS].each do |f|
   path = File.join(SRC_ROOT, WIDGET_DIR, f)
+  fail!("missing #{path}") unless File.file?(path)
+end
+APP_OWN_SOURCES.each do |f|
+  path = File.join(SRC_ROOT, APP_TARGET, f)
   fail!("missing #{path}") unless File.file?(path)
 end
 app_entitlements_path = File.join(SRC_ROOT, APP_ENTITLEMENTS)
@@ -148,6 +161,47 @@ end
 product = widget.product_reference
 fail!("#{WIDGET} has no product reference") unless product
 
+# Every widget source in the widget target (a target added by an older run may lack a newer file)
+widget_group = project.main_group[WIDGET] || project.main_group.new_group(WIDGET, WIDGET_DIR)
+WIDGET_SOURCES.each do |f|
+  ref = find_or_add_file_ref(widget_group, f)
+  next if widget.source_build_phase.files_references.include?(ref)
+  log "adding #{f} to #{WIDGET} Sources"
+  widget.source_build_phase.add_file_reference(ref, true)
+  changed = true
+end
+
+# --- App target: Siri's App Intents and the quick actions (App/ZadVoice.swift) and the shared widget code -------
+
+APP_SHARED_SOURCES.each do |f|
+  ref = find_or_add_file_ref(widget_group, f)
+  next if app.source_build_phase.files_references.include?(ref)
+  log "adding #{WIDGET_DIR}/#{f} to #{APP_TARGET} Sources"
+  app.source_build_phase.add_file_reference(ref, true)
+  changed = true
+end
+app_files_group = project.main_group[APP_TARGET]
+fail!("no #{APP_TARGET} group in the project") unless app_files_group
+APP_OWN_SOURCES.each do |f|
+  ref = find_or_add_file_ref(app_files_group, f)
+  next if app.source_build_phase.files_references.include?(ref)
+  log "adding #{APP_TARGET}/#{f} to #{APP_TARGET} Sources"
+  app.source_build_phase.add_file_reference(ref, true)
+  changed = true
+end
+APP_WEAK_FRAMEWORKS.each do |name|
+  ref = find_or_add_file_ref(project.frameworks_group, "System/Library/Frameworks/#{name}.framework", :sdk_root)
+  build_file = app.frameworks_build_phase.files.find { |bf| bf.file_ref == ref }
+  unless build_file
+    log "linking #{name} weakly in #{APP_TARGET}"
+    build_file = app.frameworks_build_phase.add_file_reference(ref, true)
+    changed = true
+  end
+  next if Array(build_file.settings&.dig('ATTRIBUTES')).include?('Weak')
+  build_file.settings = (build_file.settings || {}).merge('ATTRIBUTES' => ['Weak'])
+  changed = true
+end
+
 # --- Embed ZadWidget.appex in App.app/PlugIns -----------------------------------------------------------------
 
 embed = app.copy_files_build_phases.find { |p| p.dst_subfolder_spec == PLUGINS_SUBFOLDER_SPEC }
@@ -215,6 +269,8 @@ if c_widget
     p.dst_subfolder_spec == PLUGINS_SUBFOLDER_SPEC && p.files_references.include?(c_widget.product_reference)
   end
   problems << "#{WIDGET}.appex is not embedded in #{APP_TARGET}" unless embedded
+  app_sources = c_app.source_build_phase.files_references.map { |f| f&.path }
+  (APP_SHARED_SOURCES + APP_OWN_SOURCES).each { |f| problems << "#{f} is not in #{APP_TARGET} Sources" unless app_sources.include?(f) }
   c_widget.build_configurations.each do |config|
     s = config.build_settings
     log "#{WIDGET} #{config.name}: #{s['PRODUCT_BUNDLE_IDENTIFIER']}, iOS #{s['IPHONEOS_DEPLOYMENT_TARGET']}, " \

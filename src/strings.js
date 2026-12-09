@@ -1639,3 +1639,25 @@ export const ROW_SWIPE = {
   ontime: "On time", congregation: "In congregation", more: "Options",
   already: (prayer, how) => `${prayer} is already logged ${how.toLowerCase()}`,
 };
+
+/* ---------- Quick access (Dec 2026): app-icon shortcuts (src/shortcuts.js) and voice logging (src/voice.js) ---------- */
+// Long-press the app icon. Android shows the long label where it fits, else the short one (aim for 10 characters).
+export const SHORTCUTS = {
+  logP: p => `Log ${p}`,
+  logAny: "Log a prayer", logAnyShort: "Log prayer",
+  qibla: "Qibla",
+  read: "Continue reading", readStart: "Read Qurʾān", readPage: n => `Page ${n}`,
+  makeups: "Make-ups",
+};
+// What Siri says after a voice log (iPhone; src/voice.js). Spoken too, so plain sentences.
+export const VOICE = {
+  logged: (p, how) => `${p} logged, ${how}.`,
+  onTime: "on time", congregation: "in congregation",
+  already: p => `${p} is already logged.`,
+  notYet: (p, t) => `${p} hasn’t begun yet. It begins at ${t}.`,
+  ended: p => `${p}’s time has ended. Open Zad to log it.`,
+  excused: "Today is marked as an excused day, so there’s nothing to log.",
+  none: (p, t) => `No prayer time is open right now. ${p} begins at ${t}.`,
+  stale: "Open Zad once so it can bring its prayer times up to date.",
+  notSetUp: "Open Zad to finish setting it up first.",
+};
