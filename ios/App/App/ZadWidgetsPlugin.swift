@@ -11,6 +11,8 @@ import UserNotifications
 /// - getPending() → { logs: [...] } returns the one-tap logs the widgets / Control queued, and
 ///   clearPending({ ids: [...] }) removes the ones the app has merged.
 /// - setShortcuts({ items }) sets the Home Screen quick actions (src/shortcuts.js; ZadVoice.swift ZadQuickActions).
+/// - clear(): Reset all data (src/reset.js): removes the snapshot, the one-tap queue, the reminder map and the quick
+///   actions, then redraws (the widgets and Siri then say "Open Zad …" until set-up is done again).
 /// - Event "pendingChanged": a Siri log was queued while the app runs (ZadVoice.swift VoiceLog), so it merges at once.
 /// Registered by ZadBridgeViewController (it is a local plugin, not an npm package).
 @objc(ZadWidgetsPlugin)
@@ -24,7 +26,8 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getSnapshot", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getPending", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearPending", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setShortcuts", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setShortcuts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise)
     ]
 
     /// Must match ZadWidget/WidgetModel.swift and the App Group entitlement of both targets.
@@ -125,6 +128,19 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             return out
         }
         call.resolve(["logs": logs])
+    }
+
+    /// Reset all data: everything the widgets, the Control, Siri and the quick actions read from the old record.
+    @objc func clear(_ call: CAPPluginCall) {
+        let store = self.store
+        PendingQueue.withLock { () -> Void in PendingQueue.write([], store) }
+        store.removeObject(forKey: ZadWidgetsPlugin.key)
+        store.removeObject(forKey: "reminders")
+        DispatchQueue.main.async {
+            ZadQuickActions.set([]) // stores the empty list and sets no quick actions
+            ZadWidgetsPlugin.reloadWidgets()
+            call.resolve()
+        }
     }
 
     /// Removes the queued logs with these ids (the ones the app has merged), then redraws the widgets.

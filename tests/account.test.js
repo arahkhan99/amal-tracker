@@ -65,13 +65,27 @@ vi.mock("firebase/firestore", () => {
       if (c.path === "feedback" && h.feedbackFails > 0) { h.feedbackFails--; throw new Error("permission-denied"); }
       const docs = [...h.docs.keys()].filter(p => p.startsWith(c.path + "/") && !p.slice(c.path.length + 1).includes("/"))
         .filter(p => !c.w || h.docs.get(p)?.[c.w.field] === c.w.value)
-        .map(p => ({ ref: { path: p }, data: () => h.docs.get(p) }));
+        .map(p => ({ id: p.split("/").pop(), ref: { path: p }, data: () => h.docs.get(p) }));
       return { docs, forEach: f => docs.forEach(f) };
     },
     async getDoc(r) { h.pulls++; return { exists: () => h.docs.has(r.path), data: () => h.docs.get(r.path) }; },
     async setDoc(r, v) { h.log.push("set " + r.path); h.docs.set(r.path, v); },
     async deleteDoc(r) { h.log.push("delete " + r.path); h.docs.delete(r.path); },
     serverTimestamp: () => 0,
+    increment: by => ({ __inc: by }),
+    // cloud.js writes in one batch; merge sets keep the other fields, and increment adds to the stored number
+    writeBatch: () => {
+      const ops = [];
+      return { set(r, v, o) { ops.push([r, v, o]); }, async commit() {
+        for (const [r, v, o] of ops) {
+          h.log.push("set " + r.path);
+          const prev = o?.merge ? h.docs.get(r.path) || {} : {};
+          const out = { ...prev, ...v };
+          for (const [k, x] of Object.entries(v)) if (x?.__inc) out[k] = (typeof prev[k] === "number" ? prev[k] : 0) + x.__inc;
+          h.docs.set(r.path, out);
+        }
+      } };
+    },
   };
 });
 
@@ -257,6 +271,20 @@ describe("deleteAccount", () => {
     expect(await keepAccount()).toBe(true);
     expect(cloud.deletePending).toBe("");
     expect(h.log).toContain("set users/u1");
+  });
+
+  it("a deletion that stops after the years: keeping the account uploads the years again (even after an earlier sync)", async () => {
+    h.S.days["2026-12-20"] = { prayers: { Fajr: "ontime" }, amal: {}, note: "", u: 5 };
+    await sync(); // this phone now has a record of what the cloud holds
+    expect(JSON.parse(h.docs.get("users/u1/years/2026").days)["2026-12-20"]).toBeTruthy();
+    const real = h.docs.delete.bind(h.docs);
+    h.docs.delete = p => { if (p === "users/u1") throw new Error("unavailable"); return real(p); };
+    const e = await deleteAccount().catch(x => x);
+    h.docs.delete = real;
+    expect(e.step).toBe("data");
+    expect(h.docs.has("users/u1/years/2026")).toBe(false); // the years went, the main document stayed
+    expect(await keepAccount()).toBe(true);
+    expect(JSON.parse(h.docs.get("users/u1/years/2026").days)["2026-12-20"]).toBeTruthy();
   });
 
   it("keeping the account without a current consent opens the re-consent sheet instead of syncing", async () => {

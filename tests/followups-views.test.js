@@ -16,7 +16,7 @@ vi.mock("../src/platform.js", () => ({
   notificationsGranted: async () => false, requestNotifications: async () => true, authenticate: async () => {},
 }));
 vi.mock("../src/cloud.js", () => ({ cloud: { available: true, user: null }, signIn: async () => {}, signOut: async () => {}, agreeConsent: async () => {} }));
-vi.mock("../src/crash.js", () => ({ setCrashReporting() {} }));
+vi.mock("../src/crash.js", () => ({ setCrashReporting() {}, crashSupported: () => false }));
 vi.mock("@capacitor/core", () => ({ Capacitor: { getPlatform: () => "web", isNativePlatform: () => false } }));
 
 const app = await import("../src/app.js");

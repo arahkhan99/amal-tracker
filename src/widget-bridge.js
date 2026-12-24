@@ -72,6 +72,24 @@ export async function refreshWidgets() {
 }
 
 /**
+ * Reset all data (src/reset.js): empty the native side, so the widgets, the tile, the Control, the Now notification and
+ * Siri show the not-set-up state ("Open Zad to update") instead of the old record. ZadWidgets.clear removes the
+ * snapshot, the one-tap queue, the reminder map and the app-icon shortcuts, then redraws. Nothing is written again
+ * until set-up is finished (pushSnapshot), and then everything is sent afresh.
+ */
+export async function clearWidgets() {
+  if (!isNative()) return;
+  if (timer) { clearTimeout(timer); timer = null; }
+  lastSig = ""; lastInput = ""; scInput = ""; scSnap = null; scSig = "";
+  try { await ZadWidgets.clear(); }
+  catch (e) {
+    // An older native build without clear(): at least remove the shortcuts and redraw
+    console.warn("widgets", e);
+    await ZadWidgets.setShortcuts({ items: [] }).catch(() => {});
+  }
+}
+
+/**
  * Ask Android to add the Quick Settings tile ("Log ʿAsr"), for the "Add" button in More → Widgets.
  * Resolves { added: true|false, result } on Android 13+ (the system prompt), { unsupported: true } on older Android
  * (show the help steps instead), and null on the web / iPhone.

@@ -12,7 +12,9 @@ import com.zad.app.R;
  * Quick Settings tile (Android 7+): "Log ʿAsr · On time" while a prayer is open; one tap logs it On time through the
  * pending-log queue (as the small widget), and then moves straight on: unavailable with the next prayer (no Undo; a
  * mistaken tap is put right in the app). When nothing is open it is unavailable ("Nothing to log now", "Zuhr begins 11:50").
- * On an excused day it is unavailable too (remembrance is on the widget and the Now notification).
+ * On an excused day it is unavailable too (remembrance is on the widget and the Now notification), and reads exactly
+ * as after a log: "Nothing to log now" with the next prayer's time. The tile shows on a locked phone, so it must never
+ * tell that the day is excused (privacy audit 24 Dec 2026, C1).
  * With "Show times only" on it never shows what is logged: while a prayer's time is in it reads
  * "Log ʿAsr · On time" (whatever is logged, also after a tap and on an excused day), otherwise unavailable with the
  * next time. A tap then logs On time only if the prayer is really open; otherwise it does nothing.
@@ -64,7 +66,10 @@ public class ZadTileService extends TileService {
             state = Tile.STATE_ACTIVE;
         } else {
             label = m != null ? m.label("nothingOpen") : getString(R.string.zw_tile_label);
-            sub = m != null && "next".equals(m.mode) ? m.countdownLabel : null;
+            // "Zuhr begins 11:50": in mode "next" the countdown label; on an excused day (mode "now", remembrance) the
+            // same words for the next prayer, so it looks just like a logged prayer
+            sub = m == null ? null : "next".equals(m.mode) ? m.countdownLabel
+                : m.nextName != null ? m.label("begins", m.nextName, m.nextTimeLabel) : null;
             state = Tile.STATE_UNAVAILABLE;
         }
         t.setIcon(Icon.createWithResource(this, R.drawable.ic_stat_zad));

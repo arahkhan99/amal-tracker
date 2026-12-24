@@ -17,7 +17,11 @@ import com.zad.app.R;
  * "ʿAsr · ends 16:05" with a live countdown and the one-tap buttons (brothers: Congregation and On time; sisters:
  * On time; excused days: Remembrance at prayer time), or "Zuhr begins 11:50" when nothing is open (also straight
  * after a tap logs the open prayer: no Undo here, a mistaken tap is put right in the app). Low importance and silent; redrawn with the widgets at every boundary (WidgetUpdater).
- * With "Show times only" on, it is private: the lock screen shows a public version with the times only.
+ * It is always private (privacy audit 24 Dec 2026, C1): a secure lock screen that hides sensitive content shows the
+ * public version, the Show times only one (the prayer whose time is in and when it ends, or the next one, with no
+ * buttons), so nothing there tells what is logged, that the day is excused, or (by the buttons) brother or sister.
+ * Android shows the full version on the lock screen too when the phone is set to show all notification content;
+ * "Show times only" then makes the full version the times-only one as well.
  * Needs the notification permission (Android 13+); without it nothing is posted.
  * Android 14+ lets people swipe away ongoing notifications; it comes back at the next boundary or app open.
  */
@@ -45,13 +49,10 @@ final class NowNotification {
 
         NotificationCompat.Builder b = base(c, full);
         addActions(c, b, full);
-        if (timesOnly) {
-            WidgetModel pub = WidgetModel.build(c, now, false);
-            b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE);
-            if (pub != null) b.setPublicVersion(base(c, pub).build());
-        } else {
-            b.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-        }
+        // Always private, with the times-only picture as the public (lock screen) version
+        WidgetModel pub = timesOnly ? WidgetModel.build(c, now, false) : WidgetModel.buildTimesOnly(c, now);
+        b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE);
+        if (pub != null) b.setPublicVersion(base(c, pub).build());
         try { nm.notify(ID, b.build()); } catch (SecurityException e) { /* permission withdrawn meanwhile */ }
     }
 
@@ -88,9 +89,9 @@ final class NowNotification {
         if ("now".equals(m.mode) && "log".equals(m.action)) {
             if (!m.sister()) b.addAction(action(c, m.label("congregation"), m.focusDate, m.focusP, "congregation"));
             b.addAction(action(c, m.label("onTime"), m.focusDate, m.focusP, "ontime"));
-        } else if ("now".equals(m.mode) && "remember".equals(m.action)) {
-            b.addAction(action(c, m.label("remembrance"), m.focusDate, m.focusP, "remember"));
         }
+        // No "Remembrance at prayer time" button: most phones show the full notification on the lock screen, and the
+        // button only appears on an excused day, so it would reveal one (privacy audit, 24 Dec 2026). It stays in the app.
     }
 
     private static NotificationCompat.Action action(Context c, String title, String date, String p, String status) {

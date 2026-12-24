@@ -232,10 +232,23 @@ public final class WidgetModel {
     }
 
     /**
+     * The Show times only picture whatever the setting (the lock-screen version of the ongoing notification: what a
+     * locked phone shows never tells what is logged or that the day is excused).
+     */
+    public static WidgetModel buildTimesOnly(Context c, long now) {
+        return build(WidgetStore.read(c), now, DateFormat.is24HourFormat(c), WidgetStore.pending(c), false, true);
+    }
+
+    /**
      * ignoreTimesOnly: work out the full picture even when "Show times only" is on (the unlocked form of the
      * ongoing notification and the tile).
      */
     public static WidgetModel build(String json, long now, boolean use24, JSONArray pending, boolean ignoreTimesOnly) {
+        return build(json, now, use24, pending, ignoreTimesOnly, false);
+    }
+
+    /** forceTimesOnly: the Show times only picture whatever the setting (buildTimesOnly). */
+    public static WidgetModel build(String json, long now, boolean use24, JSONArray pending, boolean ignoreTimesOnly, boolean forceTimesOnly) {
         if (json == null) return null;
         try {
             JSONObject snap = new JSONObject(json);
@@ -274,7 +287,7 @@ public final class WidgetModel {
             m.gender = snap.isNull("gender") || g.isEmpty() ? null : g;
             // Today's own flag: the top-level "excused" is the day the snapshot was built, wrong after midnight
             m.excusedToday = today.excused;
-            m.showTimesOnly = snap.optBoolean("showTimesOnly", false) && !ignoreTimesOnly;
+            m.showTimesOnly = forceTimesOnly || (snap.optBoolean("showTimesOnly", false) && !ignoreTimesOnly);
             m.ongoingNow = snap.optBoolean("ongoingNow", false);
             m.lockDots = snap.optBoolean("lockDots", false);
             m.sunnahOn = snap.optBoolean("sunnahOn", false);

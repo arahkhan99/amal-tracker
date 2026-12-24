@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zad Privacy Policy</title>
-<meta name="description" content="How Zad, the prayer, amal and qada tracker, handles your data.">
+<meta name="description" content="How Zad, the prayer, good-deeds and make-up tracker, handles your data.">
 <meta name="theme-color" content="#0F3D2E">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,189 +19,227 @@
 </div></header>
 
 <!--
-  Maintainers: this page must match the app. Source of truth: docs/privacy-answers.md and
-  docs/legal/privacy-audit.md. When this page changes, bump TERMS_VERSION in src/cloud.js so signed-in
-  users are asked again. Placeholders filled 15 Nov 2026.
-  Not legal advice: have a lawyer review this page before the public launch.
+  Maintainers: this page must match the app. Sources of truth: the code, docs/privacy-answers.md,
+  docs/legal/privacy-audit.md and docs/legal/policy-update-2026-12.md (audit of 24 Dec 2026).
+  When this page changes in substance, bump TERMS_VERSION in src/cloud.js and replace CONSENT.reBullets / reVersion
+  in src/strings.js, so signed-in users are asked again (sync pauses until they answer).
+  Draft for review by a licensed attorney before the public launch. It is not legal advice.
+  Lawyer notes are in HTML comments marked LAWYER.
+  Before publishing: replace "[launch date, 2027]" and add health-data.html and licenses.html to the
+  file list in .github/workflows/pages.yml (otherwise they are not deployed).
 -->
 <main class="wrap">
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective 15 November 2026</p>
+  <p class="meta">Effective [launch date, 2027] · Last updated 24 December 2026</p>
 
-  <p class="lead">Zad is a free tracker for the five daily prayers, good deeds (amal) and qada. Your worship is between you and Allah, so Zad is built to keep it private: by default everything stays on your phone. Data only leaves your phone when you turn on cloud backup, look up a city, or when the app sends a crash report, all explained below.</p>
+  <p class="lead">Zad is a free app for keeping track of the five daily prayers, good deeds and make-up (qaḍāʾ) prayers and fasts. Your worship is between you and Allah, so Zad is built to keep it private. By default everything stays on your phone. Your records leave your phone only if you turn on cloud backup. A few other things (looking up a city name, crash reports if you allow them, feedback you choose to send) are explained below.</p>
 
   <div class="card">
     <p><strong>In short</strong></p>
     <ul>
-      <li>No ads, no analytics, no tracking. We never sell your data or share it for advertising.</li>
-      <li>Your prayer logs stay on your phone unless you choose cloud backup. Cloud backup is optional and stored in your own private space on Google's Firebase service, in the United States.</li>
-      <li>Your logs show your religious practice, and excused days (hayd or nifās) can reveal health information. We only back these up after you clearly agree, and you can delete them at any time from inside the app.</li>
-      <li>Location is rounded to about 1&nbsp;km before it is saved or sent anywhere.</li>
-      <li>Crash reports contain technical details only, never your logs, and you can turn them off.</li>
-      <li>You can see, export, correct and delete your data. Questions: <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</li>
+      <li>No ads, no analytics, no tracking. We do not sell your data or share it for advertising.</li>
+      <li>Your records stay on your phone unless you turn on cloud backup. Cloud backup is optional. It is stored on Google's Firebase service in the United States, under your own account.</li>
+      <li>Your records show your religious practice. Excused days (ḥayḍ or nifās) can reveal health information. We back them up only after you tick a separate box to agree, and you can delete them from inside the app at any time. Read more in our <a href="health-data.html">Consumer Health Data Privacy Policy</a>.</li>
+      <li>Your location is rounded to about 1&nbsp;km before it is saved or sent anywhere.</li>
+      <li>Crash reports are off unless you say yes. They contain technical details only, never your records.</li>
+      <li>You can export, correct and delete your data. Questions: <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</li>
     </ul>
   </div>
 
-  <h2>Who we are</h2>
-  <p>Zad is made by an individual developer, Abdul Khan, based in the United States ("we", "us"). We are responsible for (the "controller" of) the personal data described here. Contact: <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>. We are a one-person team, so we have not appointed a data protection officer; please send any privacy question to that email and we will answer it ourselves.</p>
-  <p>This policy covers the Zad app for Android and iPhone (app ID <code>com.zad.app</code> on both), offered on Google Play and the App Store, and the Zad pages at <a href="https://arahkhan99.github.io/amal-tracker/">arahkhan99.github.io/amal-tracker</a>.</p>
+  <h2 id="who">1. Who we are</h2>
+  <p>Zad is made by Abdul Khan, an individual developer in Illinois, United States ("we", "us", "our"). For the personal data we receive, as described in this policy, we are the person responsible (the "controller" under European and UK law). Contact: <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</p>
+  <!-- LAWYER: decide whether a postal address is needed here (some laws and app stores expect one; a PO box or
+       registered-agent address keeps a home address private). Decide on an EU / UK Art. 27 representative and add it
+       here if appointed. If an LLC is formed, replace the name with the company and update every page. -->
+  <p>We are a one-person team, so we have not appointed a data protection officer. Please send any privacy question to the email above and we will answer it ourselves.</p>
+  <p>This policy covers the Zad app for Android and iPhone (app ID <code>com.zad.app</code>), offered on Google Play and the App Store (including test versions on Google Play testing tracks, TestFlight and Firebase App Distribution), and Zad's web pages at <a href="https://arahkhan99.github.io/amal-tracker/">arahkhan99.github.io/amal-tracker</a>. If you live in Washington, Nevada or Connecticut (or anywhere else), our <a href="health-data.html">Consumer Health Data Privacy Policy</a> also applies to health-related data.</p>
 
-  <h2>What stays on your phone</h2>
-  <p>Zad saves its data in the app's own storage on your phone. We cannot see it. This includes:</p>
+  <h2 id="local">2. What stays on your phone</h2>
+  <p>Zad is "local first". It keeps its data in the app's own storage on your phone, and works fully offline. Unless you turn on cloud backup, we never receive this data and cannot see it. It includes:</p>
   <ul>
-    <li>The name you type for the greeting on Home (optional).</li>
-    <li>Your prayer logs (for example on time, in jamāʿah, made up, missed), sunnah and Witr logs, and your good-deeds logs, including counts and notes you add (such as a Quran position or a sadaqah note) and your own list of good deeds.</li>
-    <li>Excused days (hayd or nifās), if you use that feature, and whether Zad is set up for a brother or a sister, if you choose one.</li>
-    <li>Qada balances for prayers and fasts, your monthly goals and their history.</li>
-    <li>Your settings: madhhab, reminder choices, prayer-time calculation and Asr method, Hijri date choices, app lock on or off, crash reports on or off, and your approximate location (rounded to about 1&nbsp;km) with a city label.</li>
-    <li>If you use cloud backup: the version of the Terms and Privacy Policy you agreed to, your agreement to back up your records, and when you agreed.</li>
+    <li><strong>About you (optional):</strong> the name you type for the greeting, and whether Zad is set up for a brother or a sister.</li>
+    <li><strong>Your prayer records:</strong> each prayer's status (for example in congregation, on time, made up, missed or excused), sunnah and Witr prayers, and remembrance at prayer time on excused days.</li>
+    <li><strong>Good deeds:</strong> what you tick, counts, notes you add (such as a sadaqah note or a day note), your own list of good deeds, and progress in tools such as counters.</li>
+    <li><strong>Excused days</strong> (ḥayḍ or nifās), if you use that feature.</li>
+    <li><strong>Make-ups:</strong> qaḍāʾ balances for prayers and fasts, monthly goals and their history.</li>
+    <li><strong>Qurʾān reading:</strong> your mushaf, page and bookmarks, any reading goal, and the pages you read and your active reading time each day. Reading is counted only while the Qurʾān reader is open on screen. To add up reading time from two phones correctly, Zad gives each phone a short random label. It is not linked to the phone's hardware.</li>
+    <li><strong>Provisions and levels</strong> (off unless you turn them on): points worked out on your phone from your records.</li>
+    <li><strong>Settings:</strong> madhhab, prayer-time method and ʿAṣr method, Hijri date choices and any moon-sighting committee you follow, reminders, widget options, app lock on or off, and your location (rounded to about 1&nbsp;km) with a city or place name and how it was chosen.</li>
+    <li><strong>Small helper copies:</strong> place names already looked up, so Zad doesn't need to ask again in the same area (Zad may keep up to about 60 recent place names on the phone, each for up to 180 days), and the moon-sighting dates last downloaded.</li>
+    <li><strong>Agreement records,</strong> if you use cloud backup: which version of these documents you agreed to, your separate agreement to back up religious and health information, and when.</li>
   </ul>
-  <p>It is removed when you use <strong>Settings → Reset all data</strong> or uninstall the app.</p>
-  <p><strong>Things that show on your screen.</strong> Reminders and Zad's home-screen widgets show prayer names, times and whether today's prayers are logged. Anyone who can see your screen may see them. You can turn reminders off in Settings and remove widgets from your home screen.</p>
-  <p><strong>Your phone's own backups.</strong> Android's backup to your Google account and iPhone's iCloud backup may include Zad's data, depending on your phone settings. Those backups are run by Google or Apple under your own account; we cannot see or delete them.</p>
-  <p><strong>Files you export.</strong> Files you create with <strong>Settings → Back up</strong> or <strong>Export my data</strong> (CSV) are saved or shared wherever you choose. Where they go after that is up to you.</p>
+  <p><strong>Widgets, the tile, notifications, shortcuts and Siri.</strong> So the home-screen and lock-screen widgets, the Android Quick Settings tile, the optional "Now" notification, app-icon shortcuts and voice logging can work without opening Zad, Zad saves a small summary on the phone in storage that only Zad and its widgets can use (Android: Zad's private app storage; iPhone: an App Group shared only by Zad's app and widgets). The summary holds prayer times and names for a few days, those days' prayer statuses and excused-day flags, today's good deeds, your make-up count and whether Zad is set up for a brother or sister. Logs you make from a widget, the tile, a notification button, Control Center or Siri wait in a short queue there until Zad next opens and adds them to your records. None of this is sent anywhere by Zad.</p>
+  <p><strong>Siri and voice assistants.</strong> On iPhone you can log a prayer with Siri or the Shortcuts app ("Log Fajr in Zad"). Zad works out the answer on your phone and returns a short reply, such as "Fajr logged, on time" or "There’s nothing to log right now". Siri replies never say that a day is excused. Siri then shows or speaks it. Apple handles your voice request under Apple's own privacy policy. Zad does not otherwise give your records to Apple, and it does not tell Siri what you log so that Siri can make suggestions. On Android, an assistant or automation app can open Zad's log page for a prayer. That app handles your voice under its own policy, and Zad never logs anything from such a link without your tap.</p>
+  <p><strong>What others may see on your screen.</strong> Widgets, the lock screen, the tile, the Now notification, reminders and Siri replies can show prayer names and times. Depending on your settings, the home-screen widgets can also show what you have logged or that a day is excused. What shows while the phone is locked doesn't say that a day is excused: the iPhone lock-screen widgets then show the times only, the Quick Settings tile and the Control Center button look just as they do once a prayer is logged, and the Now notification is marked private (if your phone hides sensitive notification content on the lock screen, it shows the times only). Anyone who can see or use your phone may see what is on the screen, and the widgets, the tile, notification buttons, Control Center and Siri can log a prayer without unlocking the phone. You can turn on <strong>Show times only</strong> (Settings → Widgets) to hide what you have logged, keep the lock-screen dots off, turn off the Now notification and reminders, and remove widgets.</p>
+  <p><strong>Your phone's own backups.</strong> Android's backup to your Google account (and phone-to-phone transfer) and iPhone's iCloud or computer backups may include Zad's data, depending on your phone's settings. Those backups are run by Google or Apple under your own account. We cannot see or delete them.</p>
+  <p><strong>Files you export.</strong> Files you make with <strong>Settings → Back up to a file</strong> or <strong>Export my data</strong> (a spreadsheet) are saved or shared wherever you choose. Where they go after that is up to you.</p>
+  <p><strong>Removing it.</strong> <strong>Settings → Reset all data</strong> deletes your records and settings from the phone, together with the helper copies (such as saved place names) and the widget summary, and cancels Zad's scheduled reminders. Uninstalling Zad also removes everything Zad stored on the phone.</p>
 
-  <h2>Optional cloud backup</h2>
-  <p>If you turn on <strong>Settings → Cloud backup</strong> (or choose "Continue with Google" or "Continue with Apple" when you first open Zad), you sign in with your Google account or Apple ID and your tracker data is backed up and synced between your phones. This uses two services from Google's Firebase:</p>
+  <h2 id="cloud">3. Optional cloud backup</h2>
+  <p>If you turn on <strong>Settings → Cloud backup</strong> (or choose to continue with Google when you first open Zad, or with Apple where Zad offers it), you sign in and your Zad data is backed up and kept in sync between your phones. This uses two Google Firebase services:</p>
   <ul>
-    <li><strong>Firebase Authentication</strong> handles the Google or Apple sign-in. It keeps your account's email address (with Apple this can be a private relay address if you chose "Hide My Email"), a user ID, the name (and, for Google, the profile-photo link) shared at sign-in, and when you created the account and last signed in. Google also logs the IP address used to sign in for a few weeks, for security.</li>
-    <li><strong>Cloud Firestore</strong> stores a copy of everything listed under "What stays on your phone" above, under your user ID, with the time of each save. It is hosted on Google Cloud in the United States (multi-region <code>nam5</code>). Firebase Authentication also runs in the United States.</li>
+    <li><strong>Firebase Authentication</strong> handles the sign-in. It keeps your account's email address, a user ID, the name (and, for Google, the profile-photo link) shared at sign-in, which sign-in you used, and when you created the account and last signed in. With Sign in with Apple you can choose "Hide My Email", and Apple then gives us a private relay address instead. Google also logs the IP address used to sign in for a few weeks, for security, and may check that requests come from the genuine app to prevent abuse.</li>
+    <li><strong>Cloud Firestore</strong> stores a copy of the Zad data listed in section 2 (except the helper copies and the widget summary), under your user ID, with the time of each save and small counters used to tell whether anything changed. It is hosted on Google Cloud in the United States (multi-region <code>nam5</code>).</li>
   </ul>
-  <p><strong>Your agreement.</strong> Before you sign in, Zad explains that your prayer records show your religious practice, may include excused days, and will be stored on Google's servers in the United States, and asks you to tick a separate box to agree to back them up. The sign-in buttons stay off until you tick it, and nothing is uploaded before you agree. Signing in also means you accept the Terms of use. Zad saves which version you agreed to and when. If these documents change in a way that matters, the app asks you again and pauses syncing until you answer; choosing <strong>Sign out, keep data on this phone</strong> stops cloud backup and keeps everything on your phone.</p>
-  <p><strong>Who can see it.</strong> Security rules on the database let each signed-in account read and write only its own data. No other user can see it, and the app has no feature to look at other people's data. As the developer we manage the Firebase project, so we could technically open the database. We do not look at your data, except when you ask us to (for example to delete your account or fix a sync problem you report) or when the law requires it. Google stores the data for us as our service provider. Data travels over encrypted connections (HTTPS/TLS) and Google encrypts it at rest.</p>
+  <p><strong>Your agreement.</strong> Before you sign in, Zad explains what will be stored, that it includes religious and (if you use them) excused-day records, that it is stored on Google Firebase in the US and linked to your account, and that you can export or delete it. It asks you to tick a separate box: "I agree that Zad may store this, including religious and health information". The sign-in buttons stay off until you tick it, and nothing is uploaded before you agree. Signing in also means you accept our <a href="terms.html">Terms of Use</a>. Zad saves which version you agreed to and when. If we change these documents in a way that matters, the app asks signed-in users again and pauses syncing until they answer.</p>
+  <p><strong>Who can see it.</strong> Database rules let each signed-in account read and write only its own backup. No other user can see it, and the app has no feature for looking at other people's data. As the developer we manage the Firebase project, so we could technically open the database. We do not look at your data except when you ask us to (for example to delete your account or fix a sync problem you report), to keep the service secure, or when the law requires it.</p>
   <p><strong>Sign out</strong> stops syncing on that phone and keeps the data on the phone. Your cloud copy stays until you delete it.</p>
-  <p><strong>Settings → Delete my account</strong> (shown while you are signed in) permanently deletes your cloud backup and your Zad sign-in from inside the app. You can also ask us by email. See <a href="delete-account.html">Delete your account and data</a>. Withdrawing your agreement is the same thing: delete your account (or ask us to), and we stop holding your records.</p>
+  <p><strong>Withdrawing your agreement.</strong> Use <strong>Settings → Delete my account</strong> (shown while you are signed in). This permanently deletes your cloud backup, the feedback you sent while signed in, and your Zad sign-in. With Sign in with Apple, it also removes Zad's access to your Apple ID. You can also ask us by email. See <a href="delete-account.html">Delete your account and data</a>. Withdrawing doesn't affect what was done before you withdrew.</p>
 
-  <h2 id="sensitive">Sensitive information</h2>
-  <p>Some of what Zad holds is especially private, and the law treats it with extra care:</p>
+  <h2 id="sensitive">4. Sensitive information</h2>
+  <p>Some of what Zad holds is especially private, and many laws protect it more strictly:</p>
   <ul>
-    <li><strong>Religious practice.</strong> Prayer, good-deeds and qada logs, and your madhhab, show your religious beliefs and practice.</li>
-    <li><strong>Health information.</strong> If you mark excused days for hayd or nifās, those days can reveal information about menstruation or recent childbirth. In some places (for example Washington State and Nevada in the US) this counts as "consumer health data".</li>
+    <li><strong>Religious beliefs and practice.</strong> Prayer, good-deeds, Qurʾān and make-up records, and your madhhab, show your religious beliefs and practice.</li>
+    <li><strong>Health information.</strong> Excused days you mark for ḥayḍ or nifās can reveal information about menstruation or recent childbirth. Some laws (for example in Washington State, Nevada and Connecticut) call this "consumer health data". See our <a href="health-data.html">Consumer Health Data Privacy Policy</a>.</li>
   </ul>
-  <p>We only use this information to run the features you see: showing your logs and progress, working out qada, scheduling reminders, and backing up and syncing if you choose. We never sell it, never use it for advertising or profiling, never share it with anyone except Google as our storage provider for cloud backup, and never put it in crash reports. It only leaves your phone if you agree to cloud backup. If you'd rather not store excused days at all, turn off <strong>Settings → Excused days</strong>.</p>
+  <p>We use this information only to run the features you see: showing your records and progress, working out make-ups, pausing goals on excused days, scheduling reminders, and backing up and syncing if you choose. We never sell it. We never use it for advertising or profiling. We never put it in crash reports. We never share it with anyone except Google, which stores the backup for us as our service provider. It leaves your phone only if you agree to cloud backup. If you'd rather not record excused days at all, turn off <strong>Settings → Excused days</strong>.</p>
 
-  <h2>Location</h2>
-  <p>Prayer times are calculated on your phone from your location. You can allow location access or type a city instead.</p>
+  <h2 id="location">5. Location</h2>
+  <p>Prayer times are calculated on your phone from your location. You can allow location access, or search for a city instead.</p>
   <ul>
-    <li><strong>Approximate location only:</strong> when you choose to use your location, Zad reads your position once and straight away rounds it to two decimal places, which is within about 1&nbsp;km of where you are. Only this rounded location is saved, backed up or sent anywhere. The precise reading is not stored or sent. A city you pick from search is rounded the same way. If "Update location when I travel" is on (Settings, under Location; it applies only when you chose "Use my current location"), Zad checks your approximate location when it opens, only if you have already allowed location access, rounds it the same way, and looks up the city name the same way if you have moved more than 25&nbsp;km. Your location is never tracked in the background.</li>
-    <li><strong>City name:</strong> when you are online, the rounded coordinates are sent once to <strong>BigDataCloud</strong>'s reverse-geocoding service to look up your city's name. If you are offline, Zad shows "Your location" instead.</li>
-    <li><strong>City search:</strong> if you search for a city, the text you type is sent to the <strong>Open-Meteo</strong> geocoding service to find matching places.</li>
+    <li><strong>Approximate only.</strong> When Zad reads your location, it rounds it straight away to two decimal places, which is within about 1&nbsp;km of where you are. Only this rounded location is saved, backed up or sent anywhere. The precise reading is never stored or sent. A city you pick from search is rounded the same way.</li>
+    <li><strong>Update location when I travel.</strong> This is on unless you turn it off (Settings, under Location). It applies only if you chose "Use my current location" and have already allowed location access; it never asks for permission. When Zad opens or comes back on screen (at most once every 10 minutes), it reads your approximate location. If you have moved more than about 3&nbsp;km, it updates your prayer times and place name. Zad does not read your location in the background.</li>
+    <li><strong>Place names.</strong> To show a place name for your current location, Zad sends the rounded coordinates to <strong>BigDataCloud</strong>'s reverse-geocoding service. It does this only when it has no recent name for that area (about 5&nbsp;km across) saved on the phone. If you are offline, Zad shows "Your location".</li>
+    <li><strong>City search.</strong> If you search for a city, the text you type is sent to the <strong>Open-Meteo</strong> geocoding service to find matching places.</li>
   </ul>
-  <p>These services receive the request and, like any website, your IP address. We do not send them your name, account or logs, and we do not keep anything from these lookups apart from the result you choose.</p>
+  <p>These services receive the request and, like any website, your IP address and basic device information. We do not send them your name, account or records, and we keep nothing from these lookups except the place name you see. With cloud backup on, a searched city syncs to your other phones. A location from "Use my current location" stays with the phone that read it.</p>
 
-  <h2>Reminders and app lock</h2>
-  <p>Prayer reminders are scheduled on the phone itself. They are not sent through any server. The optional app lock uses your phone's own fingerprint, face or screen-lock prompt. Zad only learns "unlocked" or "not unlocked" and never sees your fingerprint or face data.</p>
+  <h2 id="lock">6. Reminders and app lock (no biometric data)</h2>
+  <p>Prayer reminders, Snooze and the widgets' updates are all scheduled on the phone itself, not sent through any server.</p>
+  <p>The optional app lock uses your phone's own Face ID, Touch ID, fingerprint or screen-lock check. Your phone does the check, and Zad only learns whether it succeeded. <strong>Zad never receives, collects, stores or shares fingerprints, face geometry or any other biometric identifier or biometric information</strong>, including as those terms are used in the Illinois Biometric Information Privacy Act.</p>
 
-  <h2>Crash reports</h2>
-  <p>To find and fix bugs, the app sends a report to <strong>Firebase Crashlytics</strong> (Google) when it crashes or hits an error. A report contains the device model, operating system version, app version, the technical error message and stack trace (which part of the app's code failed), the screen that was open (for example "home" or "settings"), the light or dark theme setting, whether the phone is Android or iPhone, and random installation IDs used to count crashes. Like any internet request, Google also sees your IP address. A report does not contain your name, email, account, location, prayer or deeds logs, notes, excused days, qada or madhhab, and it is not linked to your cloud backup. Crashlytics keeps reports for 90 days and then deletes them.</p>
-  <p>Crash reports are off until you agree. Zad asks you when you first open it whether to send crash reports, and you can change your answer at any time with <strong>Settings → Send crash reports</strong>. When you turn them off, reports not yet sent are deleted, and the change takes full effect the next time Zad opens.</p>
+  <h2 id="crash">7. Crash reports (only if you say yes)</h2>
+  <p>Zad asks during set-up whether to send crash reports. They are off unless you choose <strong>Yes</strong>, and you can change your answer at any time in <strong>Settings → Send crash reports</strong>. Your choice is kept on that phone only: it is not backed up or synced, so each phone asks for itself. At the moment only the Android app includes crash reporting, and only it asks. If we add it to the iPhone app, the same rules will apply.</p>
+  <p>When it is on and Zad crashes or hits an error, a report goes to <strong>Firebase Crashlytics</strong> (Google). It contains technical details about the phone and its state at the time (such as the model, operating-system version, and free memory and storage), the app version, the error message with anything that looks like an email address or a precise number removed, the stack trace (which part of Zad's code failed), the screen that was open (for example "home"), the theme setting (light or dark), whether it's Android or iPhone, and random installation IDs used to count crashes. Like any internet request, Google also sees your IP address. A report never contains your name, email, account, location, prayer or good-deeds records, notes, excused days, make-ups or madhhab, and it is not linked to your cloud backup. Crashlytics deletes reports after 90 days. When you turn reports off, reports not yet sent are deleted. The change takes full effect the next time Zad opens.</p>
 
-  <h2>Moon-sighting committees</h2>
-  <p>If you follow a moon-sighting committee for the Hijri date while signed in, Zad downloads that committee's published month start dates. People invited by us to update a committee's dates have their user ID saved next to each date they enter, so changes can be traced. Nothing about other users is saved.</p>
+  <h2 id="hijri">8. Moon-sighting committees</h2>
+  <p>If you follow a moon-sighting committee for the Hijri date while signed in to cloud backup, Zad downloads that committee's published month start dates from our database. Reading them doesn't record anything about you. A few people we invite can enter a committee's dates. Their user ID is saved with each date they enter, so changes can be traced. Those entries are part of the committee's published record, so deleting an editor's account does not remove them. An editor can ask us to remove their user ID from them.</p>
 
-  <!-- FEEDBACK-FORM: start -->
-  <h2>Feedback and "report a mistake"</h2>
-  <p>If you send us feedback or report a mistake from inside the app (<strong>Help &amp; tour → Send feedback</strong>, or <strong>Report a mistake</strong> on a hadith, adhkar or Quran page), we receive your message, the kind of feedback, the item and parts you were reporting (if any) and the time. The app version, whether your phone is Android or iPhone, and the phone model are added only while the "Include app and device details" box is ticked (it starts ticked, and you can untick it before sending). Nothing else from the tracker is ever attached: no prayer logs, notes, excused days or location.</p>
-  <p><strong>If you are signed in</strong>, the message is saved in our Firebase database (Cloud Firestore, United States) together with your account's user ID, which is always attached so we know which messages are yours. Adding an email address is optional; we only use it to reply to you. Your messages are deleted together with your account when you use <strong>Settings → Delete my account</strong>. <strong>If you are not signed in</strong>, Zad opens your own email app with the message ready to send, so it reaches us as a normal email from your address, and we see your email address.</p>
-  <p>Please don't include anything more personal than you need to, such as details of your own worship or health. We keep feedback for up to 12 months after we have dealt with it, then delete it. Ask us at any time to delete a message sooner.</p>
-  <!-- FEEDBACK-FORM: end -->
+  <h2 id="feedback">9. Feedback and "Report a mistake"</h2>
+  <p>If you send feedback or report a mistake from inside the app (<strong>Settings → Help &amp; tour → Send feedback / Report a mistake</strong>, or <strong>Report a mistake</strong> on a content page), we receive your message, the kind of feedback, the item and parts you were reporting (if any) and the time. The app version, whether your phone is Android or iPhone, and the phone model are added only while the "Include app version and device" box is ticked. It starts ticked, and you can untick it before sending. Nothing else from your records is attached: no prayer records, notes, excused days or location.</p>
+  <p><strong>If you are signed in,</strong> the message is saved in our Firebase database (Cloud Firestore, United States) with your account's user ID, so we know which messages are yours and can delete them with your account. An email address for a reply is optional. Zad fills in your sign-in email for you (unless it is a hidden Apple relay address), and you can clear it before sending. <strong>If you are not signed in,</strong> Zad opens your own email app with the message ready to send. It reaches us as a normal email, and we see your email address.</p>
+  <p>Please don't include more than you need to, especially details of your worship or health, or other people's personal information. We keep feedback for up to 12 months after we have dealt with it, then delete it. You can ask us to delete a message sooner.</p>
 
-  <h2>What we don't do</h2>
+  <h2 id="dont">10. What we don't do</h2>
   <ul>
-    <li>No advertising and no advertising IDs.</li>
-    <li>No analytics or tracking tools. The only diagnostics are the crash reports described above.</li>
-    <li>We do not sell your personal data, and we do not "share" it for cross-context behavioural advertising (as California law uses that word).</li>
-    <li>We do not use your data to make automated decisions about you or to build a profile of you.</li>
-    <li>We do not access your contacts, photos, microphone or camera.</li>
+    <li>No advertising, no advertising IDs, and no ad networks.</li>
+    <li>No analytics or tracking tools. The only diagnostics are the opt-in crash reports in section 7.</li>
+    <li>We do not sell personal data. We do not "share" it for cross-context behavioural advertising or use it for "targeted advertising" (as US state laws use those words).</li>
+    <li>We do not track you across other companies' apps or websites (as Apple uses the word "tracking").</li>
+    <li>We do not use your data for profiling or automated decisions that have legal or similarly significant effects on you.</li>
+    <li>Zad does not download content from the internet. The Qurʾān text, translations, fonts and other content are built into the app.</li>
+    <li>Zad does not access your contacts, photos, files, microphone or camera. (Voice requests are handled by Siri or your assistant, not by Zad.)</li>
   </ul>
 
-  <h2>Services that receive data</h2>
+  <h2 id="services">11. Services that receive data</h2>
   <div class="table"><table>
     <thead><tr><th>Service</th><th>What it receives</th><th>When</th></tr></thead>
     <tbody>
-      <tr><td>Firebase Authentication (Google, our service provider)</td><td>Google account email, user ID, name and photo link, sign-in times, IP address</td><td>Only if you turn on cloud backup</td></tr>
-      <tr><td>Cloud Firestore (Google, our service provider)</td><td>Your tracker data and settings, including religious-practice logs, any excused days, your approximate location and your agreement record</td><td>Only while signed in to cloud backup</td></tr>
-      <tr><td>Firebase Crashlytics (Google, our service provider)</td><td>Device model, OS and app version, error details and stack traces, random installation IDs, IP address</td><td>When the app crashes or hits an error, only if you said yes to crash reports</td></tr>
-      <tr><td>BigDataCloud</td><td>Your approximate coordinates (rounded to about 1&nbsp;km) and IP address</td><td>When you set your location while online, or when "Update location when I travel" finds you have moved more than 25&nbsp;km</td></tr>
-      <tr><td>Open-Meteo</td><td>The city name you search for and IP address</td><td>When you search for a city</td></tr>
-      <tr><td>GitHub Pages</td><td>Standard web request details (such as IP address)</td><td>Only when you open these web pages</td></tr>
-      <tr><td>Google Fonts</td><td>Standard web request details</td><td>When you open these web pages (the app itself bundles its fonts)</td></tr>
-      <tr><td>Google Play, Apple App Store, TestFlight, Firebase App Distribution</td><td>What those stores collect when you download or test the app, under their own policies</td><td>Installing or testing the app</td></tr>
+      <tr><td>Google Firebase Authentication (our service provider)</td><td>Account email, user ID, name and photo link, sign-in provider and times, IP address, app-verification signals</td><td>Only if you turn on cloud backup</td></tr>
+      <tr><td>Google Cloud Firestore (our service provider)</td><td>Your Zad records and settings (including religious-practice records, any excused days, approximate location), agreement records, feedback you send while signed in, moon-sighting dates read or entered</td><td>Only while signed in</td></tr>
+      <tr><td>Google Firebase Crashlytics (our service provider)</td><td>Technical crash and error details, random installation IDs, IP address</td><td>Only if you said yes to crash reports (Android, for now)</td></tr>
+      <tr><td>Google (Sign in with Google) and Apple (Sign in with Apple, where offered)</td><td>The sign-in request; they confirm your identity to us under their own policies</td><td>When you sign in, confirm before deleting your account, or delete it (Apple access is revoked)</td></tr>
+      <tr><td>Apple Siri; Google Assistant or other assistants</td><td>Your voice request and Zad's short reply (Siri)</td><td>Only when you use them with Zad</td></tr>
+      <tr><td>BigDataCloud</td><td>Approximate coordinates (about 1&nbsp;km), IP address</td><td>When Zad needs a place name for an area it hasn't looked up recently</td></tr>
+      <tr><td>Open-Meteo</td><td>The city name you type, IP address</td><td>When you search for a city</td></tr>
+      <tr><td>GitHub Pages (GitHub, Inc.)</td><td>Standard web request details (such as IP address and browser)</td><td>Only when you open these web pages</td></tr>
+      <tr><td>Google Fonts</td><td>Standard web request details</td><td>When you open these web pages (the app itself has its fonts built in)</td></tr>
+      <tr><td>Google Play, Apple App Store, TestFlight, Firebase App Distribution</td><td>What those services collect when you download, buy, update or test the app</td><td>Installing, updating or testing the app</td></tr>
     </tbody>
   </table></div>
-  <p>Google processes cloud backup, sign-in and crash-report data on our behalf under the Firebase data processing terms. BigDataCloud, Open-Meteo, GitHub and the app stores handle the requests they receive under their own privacy policies. We will disclose data only if the law truly requires it, and we will tell you if we are allowed to.</p>
+  <p>Google processes sign-in, backup, feedback and crash-report data on our behalf under the Firebase and Google Cloud data processing terms. Apple, Google (for sign-in, Play and assistants), BigDataCloud, Open-Meteo and GitHub handle the requests they receive under their own privacy policies. We do not let any of them use your data for advertising on our behalf.</p>
+  <p><strong>Other disclosures.</strong> We may disclose personal data if the law truly requires it (for example a valid court order), to protect the rights, safety or security of users, the public or us, or as part of a transfer of Zad to someone who will continue it under this policy (we will tell you first, and you can delete your data). Where the law allows, we will tell you about a demand for your data so you can challenge it.</p>
+  <!-- LAWYER: confirm the business-transfer and legal-demand wording; WA MHMDA restricts disclosure of consumer health
+       data, see health-data.html. -->
 
-  <h2>Why we use your data (legal bases)</h2>
-  <p>For people in the EU, the UK and other places with similar laws:</p>
+  <h2 id="bases">12. Why we use your data (legal bases)</h2>
+  <p>For people in the European Economic Area, the UK, Switzerland and places with similar laws:</p>
+  <div class="table"><table>
+    <thead><tr><th>Purpose</th><th>Legal basis</th></tr></thead>
+    <tbody>
+      <tr><td>Cloud backup and sync of your records, including religious-practice and health information</td><td>Your explicit consent (UK/EU GDPR Art. 6(1)(a) and Art. 9(2)(a)), given with the separate box before sign-in. Withdraw it at any time by deleting your account.</td></tr>
+      <tr><td>Your sign-in account (email, user ID, sign-in times)</td><td>Needed to provide the backup you asked for (contract, Art. 6(1)(b))</td></tr>
+      <tr><td>Place-name lookups and city search</td><td>Needed to provide the feature you are using (contract, Art. 6(1)(b))</td></tr>
+      <tr><td>Crash reports</td><td>Your consent (Art. 6(1)(a)), asked before any report is sent</td></tr>
+      <tr><td>Feedback, replies and fixing reported mistakes</td><td>Our legitimate interest in answering you and improving Zad (Art. 6(1)(f))</td></tr>
+      <tr><td>Moon-sighting dates entered by invited editors</td><td>Our legitimate interest in being able to trace changes to published dates (Art. 6(1)(f))</td></tr>
+      <tr><td>Security, preventing abuse, and records of agreements and privacy requests</td><td>Legal obligations (Art. 6(1)(c)) and our legitimate interest in showing we respected your choices and in protecting the service (Art. 6(1)(f)); for sensitive data, also establishing or defending legal claims (Art. 9(2)(f))</td></tr>
+    </tbody>
+  </table></div>
+  <p>Data that stays on your phone is handled by the app on your device. We do not receive it.</p>
+  <!-- LAWYER: confirm (a) whether the developer is a controller for local-only processing; (b) the Art. 6 basis for
+       backup (consent vs contract); (c) whether feedback that volunteers special-category data needs anything more. -->
+
+  <h2 id="transfers">13. International transfers</h2>
+  <p>Cloud backup, sign-in and feedback are stored in the United States, and crash reports may be processed wherever Google runs its services. If you live outside the US, your data is transferred there. For transfers from the EEA, the UK and Switzerland, Google relies on the European Commission's Standard Contractual Clauses (and the UK and Swiss equivalents) in its data processing terms, and Google LLC is certified under the EU–US Data Privacy Framework (with its UK Extension and the Swiss–US framework). BigDataCloud and Open-Meteo may process lookups outside your country. You can ask us for more details.</p>
+
+  <h2 id="retention">14. How long data is kept</h2>
   <ul>
-    <li><strong>Cloud backup of your records</strong>, including religious-practice and health information: your <strong>explicit consent</strong>, given when you agree before signing in. You can withdraw it at any time by deleting your account.</li>
-    <li><strong>Your Google sign-in</strong> (email, user ID, sign-in times): needed to provide the backup you asked for (<strong>contract</strong>).</li>
-    <li><strong>City lookups and search</strong>: needed to provide the feature you just asked for (<strong>contract</strong>).</li>
-    <li><strong>Crash reports</strong>: our <strong>legitimate interest</strong> in keeping the app working, using technical data only, with a switch to turn them off.</li>
-    <li><strong>Feedback you send</strong>: our legitimate interest in answering you and fixing mistakes.</li>
-    <li><strong>Records of your agreement and of deletion requests</strong>: to meet our <strong>legal obligations</strong>.</li>
-  </ul>
-
-  <h2>Where your data is stored</h2>
-  <p>Cloud backup and sign-in data is stored in the United States. Crash reports may be processed wherever Google runs its services. If you live outside the US, your data is transferred there. Google protects these transfers with the European Commission's Standard Contractual Clauses (and the UK equivalent) in its Firebase data processing terms, and Google LLC takes part in the EU–US Data Privacy Framework. You can ask us for more details.</p>
-
-  <h2>How long data is kept</h2>
-  <ul>
-    <li><strong>On your phone:</strong> until you reset the app or uninstall it.</li>
-    <li><strong>Cloud backup and sign-in:</strong> until you delete your account. <strong>Settings → Delete my account</strong> deletes it straight away. If you ask by email, we delete it within 30 days. Google then clears remaining copies from its backup systems within about 180 days; nobody can use them in the meantime.</li>
+    <li><strong>On your phone:</strong> until you delete it in the app, reset the app or uninstall it. Saved place names are kept for up to 180 days.</li>
+    <li><strong>Cloud backup and sign-in:</strong> until you delete your account. <strong>Settings → Delete my account</strong> deletes it straight away. If you ask by email, we delete it within 30 days. Google then clears remaining copies from its backup systems within about 180 days, and they are not used in the meantime.</li>
     <li><strong>Sign-in IP addresses:</strong> a few weeks (kept by Google for security).</li>
     <li><strong>Crash reports:</strong> 90 days.</li>
-    <li><strong>Emails you send us:</strong> as long as needed to help you, and no longer than 2 years, except a short record of deletion or privacy requests, which we keep to show we handled them.</li>
+    <li><strong>Feedback:</strong> up to 12 months after we have dealt with it, or until you delete your account, whichever comes first.</li>
+    <li><strong>Emails you send us:</strong> as long as needed to help you, and no longer than 2 years. We keep a short record of privacy requests (date, type of request, what we did) for up to 3 years, to show we handled them.</li>
+    <li><strong>Moon-sighting entries by editors:</strong> for as long as the committee's dates are published.</li>
   </ul>
-  <p>If a cloud account looks abandoned, we may delete it; we will email you first if we do.</p>
-  <!-- Abandoned-account deletion is optional; remove the sentence above unless an inactivity rule is actually run. -->
+  <p>If we ever decide to remove cloud backups that have not been used for a long time, we will email the account owner at least 30 days before doing so.</p>
 
-  <h2>Your choices and rights</h2>
+  <h2 id="rights">15. Your choices and rights</h2>
+  <p><strong>Everyone, wherever you live, can:</strong></p>
   <ul>
     <li>Use Zad without signing in. Everything then stays on your phone.</li>
-    <li>Turn location off and type a city instead.</li>
-    <li>Turn crash reports off with <strong>Settings → Send crash reports</strong>.</li>
-    <li>Turn off excused days with <strong>Settings → Excused days</strong>.</li>
-    <li>Get a copy of your data at any time with <strong>Settings → Back up</strong> (a complete file you can restore or keep) or <strong>Export my data</strong> (a spreadsheet).</li>
-    <li>Correct anything by editing it in the app; changes sync to your backup.</li>
+    <li>Search for a city instead of allowing location access, and turn off <strong>Update location when I travel</strong>.</li>
+    <li>Turn crash reports on or off (<strong>Settings → Send crash reports</strong>), and turn off excused days (<strong>Settings → Excused days</strong>).</li>
+    <li>Get a copy of your data at any time: <strong>Settings → Back up to a file</strong> (complete) or <strong>Export my data</strong> (a spreadsheet).</li>
+    <li>Correct anything by editing it in the app. Changes sync to your backup.</li>
     <li>Delete your cloud backup and sign-in at any time with <strong>Settings → Delete my account</strong>.</li>
-    <li>Ask us for a copy of what we hold about you (including your sign-in details), a correction, deletion, or to restrict or object to how we use it, by emailing <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</li>
+    <li>Email <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a> to ask for a copy of what we hold about you (including your sign-in details), a correction, deletion, or to restrict or object to how we use it.</li>
   </ul>
-  <p>We reply within one month (within 45 days where US state law allows that). We may ask you to confirm the request comes from you, usually by writing from the Google account email you signed in with. You can ask someone to make a request for you; we may ask for proof they are allowed to. We will never treat you differently for using your rights, and you can appeal any decision by replying to our answer.</p>
+  <p><strong>How we handle requests.</strong> We aim to reply within 30 days, and at the latest within the time your law allows (for example one month in the EU and UK, which can be extended by up to two more months for complex requests, or 45 days under US state laws, which can be extended by 45 more). We may ask you to confirm the request is yours, usually by writing from the email address of your Zad sign-in. Someone else can make a request for you, and we may ask for proof that they are allowed to. We do not charge for requests unless they are clearly unfounded or excessive. We will not treat you differently for using your rights. If we turn down a request, we will say why. You can appeal by replying with "Appeal" in the subject, and we will answer within 45 days.</p>
 
-  <h3>If you are in the EU, the UK or Switzerland</h3>
-  <p>You have the rights of access, correction, deletion, restriction, objection, data portability and to withdraw consent at any time (this doesn't affect what was done before). You can also complain to your local data protection authority, for example the Information Commissioner's Office in the UK, although we'd be grateful for the chance to fix things first.</p>
+  <h3>If you are in the EEA, the UK or Switzerland</h3>
+  <p>You have the rights of access, rectification, erasure, restriction, objection and data portability, and you can withdraw consent at any time (this doesn't affect what was done before). You can also complain to a data protection authority, in particular where you live or work. In the UK that is the Information Commissioner's Office (<a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>); in Switzerland the FDPIC (<a href="https://www.edoeb.admin.ch/">edoeb.admin.ch</a>); in the EEA, see the list of authorities at <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">edpb.europa.eu</a>. We'd be grateful for the chance to put things right first.</p>
 
   <h3>If you are in the United States</h3>
-  <p>Depending on your state, you have rights to know, access, correct, delete and get a copy of your personal data, and to opt out of sale, targeted advertising and profiling. We don't do any of those things, so there is nothing to opt out of. We only use sensitive data (religious beliefs and health information) to provide the features you ask for, and with your consent where the law requires it. We don't use Do Not Track signals or Global Privacy Control to change anything, because we don't track you across apps or websites in the first place.</p>
-  <p id="health-data"><strong>Consumer health data (Washington, Nevada, Connecticut and similar laws).</strong> The only health-related data Zad may hold is excused days you mark (hayd or nifās), and the fact that a prayer is logged as excused. We collect it only when you choose to use that feature, keep it on your phone unless you consent to cloud backup, use it only to show your tracker correctly, and never sell it or share it with anyone except Google as our storage provider. You can see, export and delete it as described above, and withdraw consent by deleting your account.</p>
+  <p>Depending on your state, you may have the right to know what personal data we hold, to access, correct and delete it and get a portable copy, and to opt out of the sale of personal data, targeted advertising and certain profiling. We don't sell, target ads or profile, so there is nothing to opt out of. We process sensitive data (religious beliefs and health information) only to provide the features you ask for, and only with your consent where the law requires it. We offer the choices in this section to everyone, whether or not a particular state's law applies to a developer of our size. Doing so voluntarily doesn't mean we accept that a law applies when it doesn't.</p>
+  <p><strong>California.</strong> In the last 12 months we collected these categories (only in the situations described above): identifiers (email, user ID, installation IDs, IP address); personal records you choose to back up; sensitive personal information (religious beliefs, health-related excused days, approximate location); internet or device activity (crash and error details); and approximate geolocation. Sources: you, your phone, and Google or Apple at sign-in. Purposes: providing and securing Zad. Each category is disclosed only to the service providers listed in section 11. We do not sell or share personal information, and we use sensitive personal information only for purposes allowed without a right to limit. We do not knowingly sell or share the personal information of anyone under 16.</p>
+  <p><strong>Do Not Track and Global Privacy Control.</strong> Zad and its web pages do not track you across other sites or apps and do not sell or share personal data, so we do not need to change anything when your browser sends Do Not Track or Global Privacy Control signals. If that ever changes, we will treat Global Privacy Control as a valid opt-out where the law requires it.</p>
+  <p><strong>Washington, Nevada, Connecticut and other consumer health data laws.</strong> See our separate <a href="health-data.html">Consumer Health Data Privacy Policy</a>.</p>
+  <p><strong>Illinois.</strong> Zad does not collect biometric identifiers or biometric information (see section 6).</p>
 
-  <h3>If you are in Canada, India, Pakistan, the Gulf, Malaysia or elsewhere</h3>
-  <p>You have the rights your local law gives you, which usually include access, correction and withdrawing consent. Email us and we will help, whatever country you live in. In India, the email address above is also our contact for grievances.</p>
+  <h3>Elsewhere (for example Canada, India, Pakistan, the Gulf, Malaysia)</h3>
+  <p>You have the rights your local law gives you, which usually include access, correction and withdrawing consent. Email us and we will help, whatever country you live in. For India, the email above is also our contact for grievances. For Quebec, the person responsible for protecting personal information is the developer, Abdul Khan, at the same email.</p>
 
-  <h2>Children and teenagers</h2>
-  <p>Zad is meant for adults and teenagers. It is not directed at children under 13, and we do not knowingly collect personal data from them. Cloud backup is only for people who are at least 13, or older where local law requires (for example 16 in some European countries, 18 in India), unless a parent or guardian has agreed. Teenagers should check with a parent before turning on cloud backup. If you believe a child has used cloud backup without permission, email us and we will delete the data. Zad has no public profiles, chat or sharing, and location is approximate and never shown to anyone.</p>
+  <h2 id="children">16. Children</h2>
+  <p>Zad is not directed to children under 13, and we do not knowingly collect personal information from children under 13. Cloud backup and signed-in feedback are only for people who are at least 13, and older where local law requires a parent's permission (for example under 16 in some European countries, or under 18 in India), unless a parent or guardian has agreed. If we learn that we have received personal information from a child under 13 without a parent's verified consent, we will delete it promptly. If you are a parent or guardian and think your child has used cloud backup or sent us feedback, email us and we will delete it. Zad has no public profiles, chat or sharing with other users.</p>
+  <p><strong>Planned family features.</strong> We plan to offer optional family profiles in the future, including for children aged 7 and over. They are not available yet. Before they launch, we will update this policy, ask for a parent's verifiable consent where the law requires it, and design them for children's privacy.</p>
+  <!-- LAWYER: COPPA (amended Rule, compliance from 22 Apr 2026), UK Age Appropriate Design Code, GDPR Art. 8 and
+       India DPDP s.9 before family profiles; whether 13 or 16 should be the minimum age for EU users. -->
 
-  <h2>Security</h2>
-  <p>We use encrypted connections, Google's encryption at rest, database rules that lock each account to its owner, and an optional app lock on your phone. No system is perfectly secure, so please keep your Google account and phone protected. If a security incident affects your data, we will tell you and the authorities where the law requires.</p>
+  <h2 id="security">17. Security</h2>
+  <p>We use encrypted connections (HTTPS/TLS) for everything Zad sends, Google's standard encryption of stored data, database rules that lock each backup to its owner, and an optional app lock on your phone. Only the developer can access the Firebase project. No system is perfectly secure, so please protect your phone with a screen lock and keep your Google or Apple account secure. If a security incident affects your personal data, we will tell you and the authorities where the law requires.</p>
 
-  <h2>Changes</h2>
-  <p>If this policy changes, we will update this page and its effective date. For important changes, especially about cloud backup or sensitive data, the app will ask you again before continuing to back up, and the <a href="release-notes.html">release notes</a> will mention it. We will never start using your existing data in a new way that needs your consent without asking first.</p>
+  <h2 id="changes">18. Changes to this policy</h2>
+  <p>If this policy changes, we will update this page and the "Last updated" date. For important changes, especially about cloud backup or sensitive data, the app will ask signed-in users again before continuing to back up, and the <a href="release-notes.html">release notes</a> will mention it. We will not start using data we already hold in a new way that needs your consent without asking you first.</p>
 
-  <h2>Contact</h2>
+  <h2 id="contact">19. Contact</h2>
   <p>Email <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>. We read every message.</p>
+  <p>Related pages: <a href="terms.html">Terms of Use</a> · <a href="health-data.html">Consumer Health Data Privacy Policy</a> · <a href="delete-account.html">Delete your account and data</a> · <a href="licenses.html">Credits and licences</a></p>
 </main>
 
 <footer class="foot"><div class="wrap">
   <nav aria-label="Zad pages">
     <a href="privacy.html" aria-current="page">Privacy</a>
+    <a href="health-data.html">Health data</a>
     <a href="terms.html">Terms</a>
     <a href="support.html">Support</a>
     <a href="delete-account.html">Delete account</a>
+    <a href="licenses.html">Licences</a>
     <a href="release-notes.html">Release notes</a>
     <a href="https://arahkhan99.github.io/amal-tracker/">Zad home</a>
   </nav>
-  <div>Zad: prayer, amal and qada tracker</div>
+  <div>Zad: prayer, good-deeds and make-up tracker</div>
 </div></footer>
 </body>
 </html>

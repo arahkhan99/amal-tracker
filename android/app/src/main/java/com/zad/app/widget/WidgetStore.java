@@ -41,6 +41,16 @@ public final class WidgetStore {
         return prefs(c).getString(KEY, null);
     }
 
+    /**
+     * Reset all data (ZadWidgetsPlugin.clear, src/reset.js): remove the snapshot, the one-tap queue and the reminder
+     * map, so the widgets, the tile and the Now notification show the not-set-up state until the app writes again.
+     */
+    public static void clearAll(Context c) {
+        synchronized (LOCK) {
+            prefs(c).edit().remove(KEY).remove(KEY_PENDING).remove(ReminderCanceller.KEY).commit();
+        }
+    }
+
     /* ---------- the one-tap queue ---------- */
 
     public static JSONArray pending(Context c) {

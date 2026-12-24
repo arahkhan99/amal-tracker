@@ -202,6 +202,23 @@ export function reschedule(S) {
   timer = setTimeout(() => runSchedule(S), 800);
 }
 
+/**
+ * Reset all data (src/reset.js): cancel every reminder still to come (snoozed copies included) and take down the ones
+ * already shown, so nothing from the old record fires or logs before set-up is done again (reschedule waits for it).
+ * The reminder map the widgets use is cleared natively (ZadWidgets.clear).
+ */
+export async function cancelAllReminders() {
+  if (!isNative()) return;
+  clearTimeout(timer); timer = null; lastS = null;
+  if (running) await running.catch(() => {}); // a schedule under way finishes first, then everything goes
+  try {
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const pending = (await LocalNotifications.getPending()).notifications || [];
+    if (pending.length) await LocalNotifications.cancel({ notifications: pending.map(n => ({ id: n.id })) });
+    await LocalNotifications.removeAllDeliveredNotifications();
+  } catch (e) { console.warn("notify", e); }
+}
+
 /*
  * One schedule at a time. Two overlapping runs could each miss the other's new reminders when cancelling, so a
  * reminder for a prayer logged meanwhile (from a widget, say) survived. A call during a run runs once more after it.

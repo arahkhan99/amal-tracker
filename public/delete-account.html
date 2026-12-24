@@ -18,67 +18,71 @@
   <a class="open-app" href="https://arahkhan99.github.io/amal-tracker/">Zad home</a>
 </div></header>
 
+<!-- Google Play's account-deletion URL and Apple 5.1.1(v). Must match deleteAccount() in src/cloud.js. -->
 <main class="wrap">
   <h1>Delete your account and data</h1>
-  <p class="meta">Zad (Android app <code>com.zad.app</code> and iPhone app <code>com.zad.app</code>) · Effective 15 November 2026</p>
+  <p class="meta">Zad (Android app <code>com.zad.app</code> and iPhone app <code>com.zad.app</code>) · Last updated 24 December 2026</p>
 
-  <p class="lead">You can delete your Zad cloud backup and your Zad sign-in at any time, right inside the app. Your Google account itself is not deleted.</p>
+  <p class="lead">You can delete your Zad cloud backup and your Zad sign-in at any time, right inside the app. Your Google account or Apple ID itself is not deleted.</p>
 
   <h2>Delete your account in the app</h2>
-  <p>This applies if you turned on <strong>Settings → Cloud backup</strong> and signed in with Google.</p>
+  <p>This applies if you turned on <strong>Settings → Cloud backup</strong> and signed in with Google (or with Apple, where Zad offers it).</p>
   <ol>
     <li>Open Zad and go to <strong>Settings</strong>.</li>
     <li>Tap <strong>Delete my account</strong>. It is shown while you are signed in to cloud backup.</li>
     <li>If you want a copy first, tap <strong>Back up first</strong> to save a backup file.</li>
     <li>If you also want to remove everything from this phone, tick <strong>Also clear Zad on this phone</strong>. Otherwise the data on your phone is kept.</li>
-    <li>Tap <strong>Delete my account</strong> to confirm. Google may ask you to confirm your account once more before the sign-in can be deleted.</li>
+    <li>Tap <strong>Delete my account</strong> to confirm. Google or Apple may ask you to confirm your account once more before the sign-in can be deleted.</li>
   </ol>
-  <p>Deletion happens straight away and can't be undone. You need to be online. If it can't finish (for example the connection drops, or you close the Google confirmation), the app tells you what was and wasn't deleted, pauses syncing so nothing is uploaded again, and lets you tap <strong>Try again</strong>.</p>
+  <p>Deletion happens straight away and can't be undone. You need to be online. If it can't finish (for example the connection drops, or you close the confirmation), the app tells you what was and wasn't deleted, pauses syncing so nothing is uploaded again, and lets you tap <strong>Try again</strong>.</p>
 
   <h2>No longer have the app?</h2>
   <p>You can ask us to delete your account by email instead.</p>
   <ol>
     <li>Email <a href="mailto:zadapp.team@gmail.com?subject=Delete%20my%20Zad%20account">zadapp.team@gmail.com</a> with the subject "Delete my Zad account".</li>
-    <li>Send it from, or include, <strong>the Google account email address you signed in with</strong>, so we can find your account.</li>
+    <li>Send it from, or include, <strong>the email address you signed in with</strong> (for Sign in with Apple with "Hide My Email", the relay address shown in your Apple ID settings), so we can find your account.</li>
     <li>We may reply to confirm the request comes from you before deleting anything.</li>
   </ol>
   <p>We delete your data <strong>within 30 days</strong> and email you when it is done.</p>
 
   <h3>What gets deleted</h3>
   <ul>
-    <li>Your backup in Cloud Firestore: the <code>users/{your user ID}</code> document (name, settings including location and city, amal list, qada balances and goals, and your terms agreement) and every year of daily prayer and amal logs and notes stored under it.</li>
-    <li>Your Zad sign-in (Firebase Authentication account): the link to your Google account, your email address, user ID, name, photo link and sign-in times.</li>
+    <li>Your backup in Cloud Firestore: the <code>users/{your user ID}</code> document (name, settings including approximate location and place name, good-deeds list, make-up balances and goals, and your agreement records) and every year of daily prayer, good-deeds, Qurʾān reading and excused-day records and notes stored under it.</li>
+    <li>Feedback and "Report a mistake" messages you sent while signed in.</li>
+    <li>Your Zad sign-in (Firebase Authentication account): the link to your Google account or Apple ID, your email address, user ID, name, photo link and sign-in times. With Sign in with Apple, Zad's access to your Apple ID is also revoked.</li>
   </ul>
-  <p>We keep nothing afterwards apart from a short note that a deletion request was handled (if you emailed us). We don't keep our own separate backups of your data, and we have no analytics or advertising records about you. Google, which stores the backup for us, clears remaining copies from its own backup systems within about 180 days; they can't be used or restored in the meantime. Crash reports are not linked to your account and are deleted automatically after 90 days.</p>
+  <p>We keep nothing afterwards apart from a short note that a deletion request was handled (if you emailed us). We don't keep our own separate backups of your data, and we have no analytics or advertising records about you. Google, which stores the backup for us, clears remaining copies from its own backup systems within about 180 days; they are not used or restored in the meantime. Crash reports (only sent if you allowed them) are not linked to your account and are deleted automatically after 90 days. If you were an invited editor of a moon-sighting committee, the dates you entered stay published with your user ID; email us if you want the ID removed from them.</p>
 
   <h3>What is not affected</h3>
   <ul>
-    <li>Your Google account itself.</li>
+    <li>Your Google account or Apple ID itself.</li>
     <li>Data saved on your phone, unless you ticked <strong>Also clear Zad on this phone</strong>. If you sign in again later, the data on that phone would be backed up again as a new account.</li>
-    <li>Backup or CSV files you exported yourself.</li>
+    <li>Backup or spreadsheet files you exported yourself, and your phone's own Google or iCloud backups.</li>
   </ul>
 
   <h2>Delete the data on your phone</h2>
   <p>Data that is only on your phone never reaches us, so you delete it yourself:</p>
   <ul>
-    <li>In the app: <strong>Settings → Reset all data</strong>. This deletes every log, your qada balance and settings from that phone, and signs you out of cloud backup. On its own it does not delete your cloud copy.</li>
-    <li>Or uninstall Zad from your phone.</li>
+    <li>In the app: <strong>Settings → Reset all data</strong>. This deletes every record, your make-ups balance and settings from that phone, and signs you out of cloud backup. On its own it does not delete your cloud copy.</li>
+    <li>Or uninstall Zad. This removes everything Zad stored on the phone, including saved place names and the summary used by widgets.</li>
   </ul>
   <p>To stop backing up without deleting anything, use <strong>Settings → Cloud backup → Sign out</strong>. Your data stays on the phone and your cloud copy stays until you delete it.</p>
 
-  <p>More about how data is handled: <a href="privacy.html">Privacy Policy</a>.</p>
+  <p>More about how data is handled: <a href="privacy.html">Privacy Policy</a> and <a href="health-data.html">Consumer Health Data Privacy Policy</a>.</p>
 </main>
 
 <footer class="foot"><div class="wrap">
   <nav aria-label="Zad pages">
     <a href="privacy.html">Privacy</a>
+    <a href="health-data.html">Health data</a>
     <a href="terms.html">Terms</a>
     <a href="support.html">Support</a>
     <a href="delete-account.html" aria-current="page">Delete account</a>
+    <a href="licenses.html">Licences</a>
     <a href="release-notes.html">Release notes</a>
     <a href="https://arahkhan99.github.io/amal-tracker/">Zad home</a>
   </nav>
-  <div>Zad: prayer, amal and qada tracker</div>
+  <div>Zad: prayer, good-deeds and make-up tracker</div>
 </div></footer>
 </body>
 </html>

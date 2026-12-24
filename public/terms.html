@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zad Terms of Use</title>
-<meta name="description" content="The terms for using Zad, the prayer, amal and qada tracker.">
+<meta name="description" content="The terms for using Zad, the prayer, good-deeds and make-up tracker.">
 <meta name="theme-color" content="#0F3D2E">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,79 +19,178 @@
 </div></header>
 
 <!--
-  Maintainers: bump TERMS_VERSION in src/cloud.js whenever this page changes in substance.
-  Placeholders filled 15 Nov 2026.
-  Not legal advice: have a lawyer review this page (governing law, liability wording, consumer-law carve-outs).
+  Maintainers: bump TERMS_VERSION in src/cloud.js (and CONSENT.reBullets / reVersion in src/strings.js) whenever this
+  page changes in substance, so signed-in users are asked again.
+  Draft for review by a licensed attorney before the public launch. It is not legal advice.
+  Visible "[LAWYER: ...]" markers and [bracketed placeholders] MUST be resolved before publishing:
+    [launch date, 2027], [COUNTY], [MAILING ADDRESS], section 22 (arbitration: keep or remove).
+  Lawyer notes are also in HTML comments marked LAWYER.
 -->
 <main class="wrap">
   <h1>Terms of Use</h1>
-  <p class="meta">Effective 15 November 2026</p>
+  <p class="meta">Effective [launch date, 2027] · Last updated 24 December 2026</p>
 
-  <p class="lead">Zad is a free, personal tool to help you keep track of your prayers, good deeds (amal) and qada. By using the Zad app on Android or iPhone, you agree to these terms. They are short and in plain language. Zad is made by Abdul Khan, an individual developer in the United States ("we", "us").</p>
+  <p class="lead">Zad is a free, personal tool to help you keep track of your prayers, good deeds and make-up (qaḍāʾ) prayers and fasts. These terms are an agreement between you and Abdul Khan, the individual developer in Illinois, United States who makes Zad ("we", "us"). We have tried to keep them short and in plain language.</p>
 
-  <h2>1. Using Zad</h2>
-  <p>You may use Zad for your own personal, non-commercial purposes. Please don't misuse it, for example by trying to get into other people's accounts or data, interfering with the service, copying the app's content to sell it, or using it to break the law.</p>
-  <p>Zad is meant for adults and teenagers. To turn on cloud backup you must be at least 13, or older where your local law requires (for example 16 in some European countries, 18 in India), or have a parent's or guardian's permission.</p>
+  <div class="card">
+    <p><strong>Please read these terms.</strong> By downloading, installing or using the Zad app on Android or iPhone, or by signing in to cloud backup, you agree to them and to our <a href="privacy.html">Privacy Policy</a>. If you don't agree, please don't use Zad. Zad is provided as is, without warranties, and our liability is limited (sections 16 and 17). <strong>If you live in the United States, section 22 contains an agreement to resolve disputes by individual arbitration and a waiver of class actions, with a way to opt out within 30 days.</strong> If you live in the EEA, the UK or Switzerland, section 23 explains how your consumer rights apply.</p>
+  </div>
 
-  <h2>2. Zad is a tool, not a religious authority</h2>
-  <p>Zad helps you keep track. It does not give fatwas or religious rulings, and it is not a substitute for a qualified scholar. Where the app explains a rule (for example about qada, Witr, excused days or sunnah prayers), it is general guidance to help you use the tracker. Questions about your own situation, such as how much qada you owe or whether a prayer is valid, should go to a scholar you trust.</p>
+  <h2 id="eligibility">1. Who can use Zad</h2>
+  <p>You must be at least 13 years old to use Zad. If you are under the age of majority where you live, a parent or guardian should read these terms with you and agree to them for you. To turn on cloud backup or send feedback while signed in, you must also be old enough under your local law to agree to the processing of your data (for example 16 in some European countries, or 18 in India), or have a parent's or guardian's permission. Zad is not directed to children under 13.</p>
+  <p>Planned family profiles for children aged 7 and over are not available yet. They will have their own terms, and a parent's consent where the law requires it.</p>
+  <!-- LAWYER: 13 vs 16 minimum for EU users; whether to require 18 (or parental agreement) for the contract itself. -->
 
-  <h2>3. Prayer times and dates are calculations</h2>
-  <p>Prayer times are calculated on your phone from your location and the calculation method you choose. They are estimates and can differ from your local masjid's timetable, especially at high latitudes or with an inaccurate location. <strong>Please verify times with your local masjid</strong>, and use your own judgement on matters of worship. The same goes for Hijri dates, moon-sighting committee dates, qada estimates and reminders: they are aids, not rulings.</p>
+  <h2 id="licence">2. Your licence to use Zad</h2>
+  <p>We give you a personal, limited, non-exclusive, non-transferable, revocable licence to install and use Zad on phones and tablets you own or control, for your own personal, non-commercial use, in line with these terms and the rules of the app store you got it from. We keep all rights we don't expressly give you. This licence ends if you break these terms, or when we stop offering Zad.</p>
 
-  <h2>4. Quran, adhkar and other content</h2>
-  <p>We take great care with the Quran text, translations, adhkar, duas and explanations in Zad, and check them against trusted sources. Even so, mistakes can happen in typing, display or translation. Translations and explanations are aids to understanding, not the Quran itself. If you spot a mistake, please tell us at <a href="mailto:zadapp.team@gmail.com?subject=Zad%20content%20mistake">zadapp.team@gmail.com</a><!-- FEEDBACK-FORM: keep the next words only if the in-app form ships --> or with <strong>Report a mistake</strong> in the app<!-- FEEDBACK-FORM: end -->, and we will fix it as soon as we can. Some content belongs to its authors or publishers and is used with permission or under its licence; please don't copy it out of the app for other uses.</p>
+  <h2 id="free">3. Zad is free</h2>
+  <p>Zad is free to download and use, and has no ads. We may add optional paid features in the future (see section 25). We intend the features that are free today to stay free.</p>
 
-  <h2>5. Points, levels and streaks</h2>
-  <p>Streaks, progress charts, and any points or levels Zad offers are only there to encourage you. They are not a measure of your worship, of its acceptance, or of your reward with Allah, which only He knows. Points have no money value and can't be exchanged or transferred. We may change how they are worked out.</p>
+  <h2 id="religious">4. Zad is a tool, not a religious authority</h2>
+  <p>Zad helps you keep track of your worship. It does not issue fatwas or religious rulings, and it is not a substitute for a qualified scholar. Explanations in the app (for example about make-ups, Witr, excused days, sunnah prayers, or the differences between madhhabs) are general information for personal devotion and learning, to help you use the tracker. We take care to base them on recognised scholarly sources, but scholars differ, and your own situation may need a different answer. For questions about your own worship, such as how much you need to make up or whether a prayer or fast is valid, please ask a qualified scholar you trust. You are responsible for your own religious practice and decisions.</p>
 
-  <h2>6. Reminders</h2>
-  <p>Reminders depend on your phone's settings, battery saving and permissions. They can arrive late or not at all. Don't rely on them alone.</p>
+  <h2 id="times">5. Prayer times, dates and directions are estimates</h2>
+  <p>Prayer times are calculated on your phone from your approximate location and the calculation method and settings you choose. They are estimates. They can differ from your local masjid's timetable, especially at high latitudes, near the edges of a prayer's time, or when the location or the phone's clock or time zone is wrong. <strong>Please check times with your local masjid or scholars</strong>, and leave a safe margin around the start and end of each prayer and fast. The same applies to the Qibla direction (which depends on your phone's compass), Hijri dates and moon-sighting committee dates (which depend on announcements we pass on and may be late or change), make-up estimates, and reminders. They are aids, not rulings. We are not responsible for a prayer or fast missed, or prayed or kept at the wrong time, because of the app.</p>
 
-  <h2>7. Your data and your account</h2>
+  <h2 id="content">6. Qurʾān, translations, adhkar and other content</h2>
+  <p>We take great care with the Qurʾān text, translations, adhkar, duʿāʾs, ḥadīth and explanations in Zad, and check them against trusted sources. Even so, mistakes can happen in typing, layout, display or translation, and some content is marked as a draft under review. A translation or explanation is an aid to understanding, not the Qurʾān itself. Any colour-coding of tajwīd rules that Zad may offer is a reading aid only, not a complete or authoritative guide to recitation; please learn recitation from a qualified teacher. If you spot a mistake, please tell us with <strong>Report a mistake</strong> in the app or at <a href="mailto:zadapp.team@gmail.com?subject=Zad%20content%20mistake">zadapp.team@gmail.com</a>, and we will fix it as soon as we can.</p>
+
+  <h2 id="medical">7. Not medical advice</h2>
+  <p>Excused days (ḥayḍ or nifās) are a religious record, so that your prayer tracker shows those days correctly. Zad is not a health, period, fertility or pregnancy app. It does not give medical advice, and it must not be used for contraception, to predict a cycle or fertility, or to make any medical decision. For health questions, speak to a doctor or other qualified health professional. For the religious rulings, speak to a qualified scholar.</p>
+
+  <h2 id="points">8. Streaks, points and levels</h2>
+  <p>Streaks, progress charts, goals, and any provisions, points or levels Zad offers are only there to encourage you. They are not a measure of your worship, of its acceptance, or of your reward with Allah, which only He knows. They have no money value and can't be sold, exchanged or transferred. We may change how they are worked out, or remove them.</p>
+
+  <h2 id="reminders">9. Reminders, widgets and voice logging</h2>
+  <p>Reminders, widgets, the Quick Settings tile, the Now notification, shortcuts and voice logging depend on your phone, its settings, battery saving, permissions and the operating system. They can be late, out of date or not work at all. Please don't rely on them alone. Logging from a widget, notification or voice assistant can be done without unlocking your phone, so anyone who has your phone could use them. Keep your phone secure and use <strong>Show times only</strong> if you prefer.</p>
+
+  <h2 id="data">10. Your data and your account</h2>
   <ul>
-    <li>Your data is yours. How we handle it is described in the <a href="privacy.html">Privacy Policy</a>.</li>
-    <li>By default your data is stored only on your phone. Back it up with <strong>Settings → Back up</strong> or the optional cloud backup. If you lose your phone, clear its data or uninstall the app without a backup, your data can't be recovered.</li>
-    <li>Before you sign in to cloud backup with Google, the app asks you to agree to these terms, the Privacy Policy and the backup of your records. Zad saves which version you agreed to and when.</li>
-    <li>If you use cloud backup, you are responsible for your Google account and for keeping it secure.</li>
+    <li>Your data is yours. How we handle it is described in the <a href="privacy.html">Privacy Policy</a> and the <a href="health-data.html">Consumer Health Data Privacy Policy</a>.</li>
+    <li>By default your data is stored only on your phone. <strong>You are responsible for keeping a backup</strong>, with <strong>Settings → Back up to a file</strong> or the optional cloud backup. If you lose your phone, clear its data or uninstall Zad without a backup, your data cannot be recovered. Even with a backup, we can't promise that data will never be lost, damaged or out of sync.</li>
+    <li>Before you sign in to cloud backup, the app asks you to agree to back up your records, and signing in means you accept these terms and the Privacy Policy. Zad saves which version you agreed to and when.</li>
+    <li>If you use cloud backup, you are responsible for your Google or Apple account, for keeping it and your phone secure, and for everything done with Zad through them.</li>
     <li>You can delete your cloud data and account at any time with <strong>Settings → Delete my account</strong>, or ask us by email. See <a href="delete-account.html">Delete your account and data</a>.</li>
-    <li>We may suspend or remove a cloud account that is used to attack or misuse the service. Your data on your phone is not affected.</li>
   </ul>
 
-  <!-- FEEDBACK-FORM: start -->
-  <h2>8. Feedback</h2>
-  <p>If you send us feedback or suggestions, we may use them to improve Zad without owing you anything. Please don't send anything you don't want us to read, and don't include other people's personal information.</p>
-  <!-- FEEDBACK-FORM: end -->
+  <h2 id="conduct">11. Using Zad properly</h2>
+  <p>Please don't:</p>
+  <ul>
+    <li>try to get into anyone else's account or data, or into our systems or database, other than through the app as intended;</li>
+    <li>interfere with, overload or attack Zad or the services it uses, or access them with bots, scripts or automated tools;</li>
+    <li>copy, sell, rent, sublicense or publish Zad or its content, or present it as your own, except as these terms or an open-source licence in section 13 allow;</li>
+    <li>reverse engineer or modify the app, except where the law or an open-source licence allows it;</li>
+    <li>send us feedback that is abusive, threatening, hateful, sexual, unlawful, spam, or that contains other people's personal information or anything you don't have the right to send; or</li>
+    <li>use Zad to break the law or anyone else's rights.</li>
+  </ul>
 
-  <h2>9. No warranty</h2>
-  <p>Zad is provided free of charge, "as is" and "as available", without warranties of any kind, express or implied. We do our best to keep it working and accurate, but we don't promise it will be error-free, always available, or that data will never be lost.</p>
+  <h2 id="feedback">12. Feedback</h2>
+  <p>We welcome ideas, problem reports and corrections. If you send us feedback, you give us a free, worldwide, perpetual and irrevocable permission to use it to improve Zad and its content, without owing you anything or naming you. Please don't send anything confidential, anything you don't want us to read, or more personal information than you need to.</p>
 
-  <h2>10. Limitation of liability</h2>
-  <p>To the extent the law allows, we are not liable for any indirect or consequential loss, or for any loss of data, arising from your use of Zad. Nothing in these terms limits rights you have under laws that can't be excluded, including consumer-protection laws where you live, or our liability for anything that by law can't be limited.</p>
+  <h2 id="ip">13. Intellectual property and third-party content</h2>
+  <p>Zad's software, design, name and logo, and the content we wrote, belong to us and are protected by law. These terms don't give you any right to use the Zad name or logo.</p>
+  <p>Zad also includes content and software from others, used under their licences or permissions, including the DigitalKhatt Qurʾān text and fonts, Tanzil Qurʾān metadata, the Pickthall English translation, page layouts from the Quranic Universal Library (Tarteel), the Amiri and Manrope fonts, and open-source software components. They are listed, with their licences and notices, on our <a href="licenses.html">Credits and licences</a> page. Those licences govern those parts, and nothing in these terms limits rights they give you. The Qurʾān itself belongs to no one; the rights here are in particular digital texts, layouts, fonts and translations.</p>
+  <p>If you believe something in Zad infringes your rights, email us at <a href="mailto:zadapp.team@gmail.com?subject=Copyright%20notice">zadapp.team@gmail.com</a> with the details, and we will look into it promptly.</p>
 
-  <h2>11. The app stores</h2>
-  <p>If you got Zad from the Apple App Store, Apple is not responsible for the app or its support, and Apple's standard terms for licensed apps also apply. If you got it from Google Play, Google Play's terms also apply. These terms are between you and us, not you and Apple or Google.</p>
+  <h2 id="third">14. Other services</h2>
+  <p>Zad uses services from others, such as Google Firebase, Sign in with Google, Sign in with Apple, Siri, place-name lookups and the app stores. Your use of them is also subject to their own terms. We are not responsible for them, for their availability, or for what they do, and they may change or stop. Links to other websites are for convenience only.</p>
 
-  <h2>12. Changes to Zad and to these terms</h2>
-  <p>We may change, add or remove features, or stop offering Zad. If we stop cloud backup, we will give you reasonable notice so you can export your data. We may also update these terms. When we do, we'll update this page and its effective date. If you are signed in to cloud backup, the app asks you to agree to the new terms: choose <strong>Agree</strong> to keep cloud backup on, or <strong>Not now</strong> to sign out of cloud backup. Not now keeps all your data on your phone. If you keep using Zad after a change, the new terms apply.</p>
+  <h2 id="stores">15. App stores</h2>
+  <p><strong>Google Play.</strong> If you got Zad from Google Play, Google Play's terms of service also apply. These terms are between you and us, not Google.</p>
+  <p><strong>Apple App Store.</strong> If you got Zad from the App Store, these points also apply:</p>
+  <ul>
+    <li>These terms are between you and us only, not with Apple. We, not Apple, are solely responsible for Zad and its content.</li>
+    <li>Your licence is to use Zad on Apple-branded products you own or control, as allowed by the Usage Rules in Apple's Media Services Terms and Conditions, except that Zad may also be used by other accounts linked to you through Family Sharing or volume purchasing.</li>
+    <li>We alone are responsible for any maintenance and support of Zad. Apple has no obligation to provide any.</li>
+    <li>If Zad fails to conform to any warranty that applies and can't be excluded, you may notify Apple, and Apple will refund the purchase price (if any) for Zad. To the maximum extent the law allows, Apple has no other warranty obligation for Zad. Any other claims, losses, liabilities, damages, costs or expenses from a failure to conform to a warranty are our responsibility, to the extent they are not disclaimed in these terms.</li>
+    <li>We, not Apple, are responsible for handling any claims from you or anyone else about Zad or your use of it, including product liability claims, claims that Zad fails to meet a legal or regulatory requirement, and claims under consumer protection, privacy or similar laws.</li>
+    <li>If anyone claims that Zad or your use of it infringes their intellectual property rights, we, not Apple, are responsible for investigating, defending, settling and discharging the claim.</li>
+    <li>You confirm that you are not located in a country subject to a US Government embargo or designated by the US Government as a "terrorist supporting" country, and that you are not on any US Government list of prohibited or restricted parties.</li>
+    <li>You must follow any third-party terms that apply when you use Zad (for example your mobile data provider's).</li>
+    <li>Apple and its subsidiaries are third-party beneficiaries of these terms. Once you accept them, Apple may enforce them against you as a third-party beneficiary.</li>
+    <li>Questions, complaints or claims about Zad: Abdul Khan, [MAILING ADDRESS], <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</li>
+  </ul>
+  <!-- LAWYER: these follow Apple's "Instructions for Minimum Terms of Developer's End-User License Agreement".
+       Alternative: remove this list and rely on Apple's Standard EULA (App Store Connect default) and say so. Apple
+       requires the developer's address here; a PO box or registered agent keeps a home address private. -->
 
-  <h2>13. Law</h2>
-  <p>These terms are governed by the laws of the State of Illinois, United States, without taking away any protection the law of the country you live in gives you as a consumer.</p>
+  <h2 id="warranty">16. No warranty</h2>
+  <p>To the fullest extent the law allows, Zad and everything in it are provided <strong>"as is" and "as available", with all faults, and without warranties of any kind</strong>, whether express, implied or statutory, including warranties of merchantability, fitness for a particular purpose, title, non-infringement, accuracy and quiet enjoyment. We do not promise that Zad will be accurate, complete, error-free, secure, uninterrupted or always available, that defects will be fixed, that prayer times, dates, directions or content will be correct, or that your data will never be lost. You use Zad at your own risk. Some places don't allow some of these exclusions, so some of them may not apply to you.</p>
 
-  <h2>14. Contact</h2>
+  <h2 id="liability">17. Limitation of liability</h2>
+  <p>To the fullest extent the law allows:</p>
+  <ul>
+    <li>we will not be liable for any indirect, incidental, special, consequential, exemplary or punitive damages, or for any loss of data, profits, revenue, goodwill or opportunity, or for any religious, spiritual or emotional loss (for example a missed, invalid or mistimed prayer or fast), arising out of or in connection with Zad or these terms, even if we were told such loss was possible; and</li>
+    <li>our total liability for all claims arising out of or in connection with Zad or these terms, whatever the legal theory (contract, tort including negligence, or otherwise), will not be more than <strong>the greater of the amount you paid us for Zad in the 12 months before the claim arose, or US$50</strong>.</li>
+  </ul>
+  <p>These limits are part of the basis of our agreement and apply even if a remedy fails of its essential purpose. They do not limit liability that cannot be limited by law, such as liability for death or personal injury caused by negligence, or for fraud, gross negligence or wilful misconduct, and they don't take away rights you have under consumer protection laws that can't be excluded.</p>
+  <!-- LAWYER: confirm the US$50 cap and the religious-loss wording; check Illinois Consumer Fraud Act interplay. -->
+
+  <h2 id="indemnity">18. Indemnity</h2>
+  <p>To the extent the law allows, you agree to defend, indemnify and hold us harmless from any claims, losses, damages, liabilities, costs and expenses (including reasonable lawyers' fees) brought by a third party that arise from your misuse of Zad, your breach of these terms, or your violation of the law or anyone else's rights. This does not apply to consumers in the EEA, the UK or Switzerland, or anywhere else where it is not allowed.</p>
+
+  <h2 id="termination">19. Ending these terms</h2>
+  <p>You can stop using Zad at any time by uninstalling it, and delete your cloud data with <strong>Settings → Delete my account</strong>. We may suspend or end your access to cloud backup or feedback, with notice where reasonable, if you break these terms, misuse or attack the service, or if we must do so by law. The data on your phone is not affected. Sections 4 to 8, 12, 13 and 16 to 24 continue after these terms end.</p>
+
+  <h2 id="changes">20. Changes to Zad and to these terms</h2>
+  <p>We may change, add or remove features, or stop offering Zad or cloud backup. If we plan to stop cloud backup, we will give you at least 30 days' notice in the app or by email, where we can, so you can export your data.</p>
+  <p>We may update these terms. When we do, we will update this page and the "Last updated" date, and for important changes tell you in the app or the release notes. If you are signed in to cloud backup, the app asks you to agree to important changes. You can agree, or sign out of cloud backup and keep your data on the phone. If you keep using Zad after a change takes effect, the new terms apply from then on. Changes will not apply to a dispute we already knew about before the change.</p>
+
+  <h2 id="law">21. Governing law and courts</h2>
+  <p>These terms and any dispute arising out of or in connection with them or Zad are governed by the laws of the State of Illinois, United States, and applicable US federal law, without regard to conflict-of-laws rules. The United Nations Convention on Contracts for the International Sale of Goods does not apply. Subject to section 22, you and we agree that the state and federal courts located in [COUNTY] County, Illinois have exclusive jurisdiction over any dispute that is not arbitrated, and you consent to their jurisdiction. If you are a consumer outside the United States, this section does not take away the protection of the mandatory laws of the country where you live, or your right to bring a claim in your local courts (see section 23).</p>
+
+  <h2 id="disputes">22. Resolving disputes (United States) <span style="color:#A33">[LAWYER: keep or remove]</span></h2>
+  <!-- LAWYER: keep or remove this whole section. Points to decide: arbitration provider (AAA Consumer Rules vs JAMS),
+       who pays the provider's fees (under AAA consumer rules the business pays most of them, which can be significant
+       for an individual developer), mass-arbitration batching, and whether to keep it at all for a free app. If removed,
+       delete the bold sentence about arbitration in the card at the top and the cross-reference in section 21. -->
+  <p><strong>Talk to us first.</strong> Most concerns can be sorted out quickly. Before starting any formal proceeding, you and we agree to try to resolve a dispute informally for at least 30 days, starting when one side sends the other a written notice describing the dispute and the remedy wanted. Send yours to <a href="mailto:zadapp.team@gmail.com?subject=Dispute%20notice">zadapp.team@gmail.com</a>.</p>
+  <p><strong>Individual arbitration.</strong> If it is not resolved, you and we agree that any dispute, claim or controversy arising out of or relating to these terms or Zad (including whether this section applies or is enforceable) will be resolved by binding individual arbitration, not in court, except as stated below. The Federal Arbitration Act governs this section. Arbitration will be administered by the American Arbitration Association under its Consumer Arbitration Rules, before a single arbitrator, and may be held by video, by phone or on written submissions, or in person in the county where you live or another place we agree. The arbitrator may award the same individual relief a court could, but only to you individually. Fees are paid as the rules provide. There is no judge or jury, and review of an award is limited.</p>
+  <p><strong>No class actions.</strong> You and we may bring claims against each other only individually, and not as a plaintiff or class member in any class, collective, consolidated or representative proceeding. The arbitrator may not combine claims of more than one person. If this class-action waiver is found unenforceable for a claim, that claim must go to court (section 21), not arbitration.</p>
+  <p><strong>Exceptions.</strong> Either side may bring an individual claim in small-claims court if it qualifies and stays there. Either side may ask a court for an order to stop infringement or misuse of intellectual property. Nothing here stops you from telling a government agency about a concern.</p>
+  <p><strong>Opting out.</strong> You can opt out of this arbitration agreement within 30 days of first accepting these terms by emailing <a href="mailto:zadapp.team@gmail.com?subject=Arbitration%20opt-out">zadapp.team@gmail.com</a> with the subject "Arbitration opt-out", your name, and the email of your Zad sign-in if you have one. Opting out doesn't affect anything else in these terms.</p>
+  <p><strong>If part of this section can't be enforced,</strong> the rest still applies. If the whole section is found unenforceable, disputes go to court as set out in section 21.</p>
+
+  <h2 id="consumers">23. If you live in the EEA, the UK or Switzerland</h2>
+  <p>If you are a consumer living in the European Economic Area, the United Kingdom or Switzerland: section 22 does not apply to you; you keep the protection of the mandatory consumer laws of the country where you live, whatever section 21 says; and you can bring a claim in the courts of the country where you live. Nothing in these terms limits our liability for death or personal injury caused by our negligence, for fraud, for gross negligence or intent, or for anything else that cannot be limited under your law. Where your law gives you statutory rights about digital content or services, those rights are not affected. The European Commission also has information on settling disputes at <a href="https://consumer-redress.ec.europa.eu/">consumer-redress.ec.europa.eu</a>. We are not obliged to take part in alternative dispute resolution, but please contact us first.</p>
+
+  <h2 id="general">24. General</h2>
+  <ul>
+    <li><strong>Entire agreement.</strong> These terms, the Privacy Policy and the Consumer Health Data Privacy Policy are the whole agreement between you and us about Zad, and replace any earlier ones.</li>
+    <li><strong>Severability.</strong> If any part of these terms can't be enforced, that part will be limited as little as needed, and the rest stays in effect.</li>
+    <li><strong>No waiver.</strong> If we don't enforce a part of these terms straight away, we can still enforce it later.</li>
+    <li><strong>Transfer.</strong> You can't transfer these terms to anyone else. We may transfer them, for example to a company we set up to run Zad or to someone who takes over Zad, as long as your rights are not reduced.</li>
+    <li><strong>Events beyond our control.</strong> We are not responsible for delays or failures caused by things we can't reasonably control, such as outages of the services Zad relies on.</li>
+    <li><strong>Notices.</strong> We may send notices to you in the app, on this page, or to the email of your Zad sign-in. You can send notices to <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</li>
+    <li><strong>Language.</strong> These terms are written in English. If we provide a translation, the English version controls where the law allows.</li>
+    <li><strong>No third-party beneficiaries,</strong> except Apple as described in section 15.</li>
+  </ul>
+
+  <h2 id="paid">25. Future paid features (not yet available)</h2>
+  <!-- PLACEHOLDER for Zad Plus (leaderboards / Circles, Mentor, Family profiles). Not live. Before launch: auto-renewal
+       disclosures (Apple 3.1.2, Google Play, California and other state auto-renewal laws), price and billing period,
+       free trial terms, cancellation via the store, refunds via the store, EU/UK 14-day withdrawal right and its waiver,
+       Family Sharing, user-generated handles and moderation (Apple 1.2, Play UGC), mentor terms, parental consent for
+       family profiles. Bump TERMS_VERSION. -->
+  <p>Zad has no paid features today, and nothing in the app can be bought. We may later offer an optional subscription, Zad Plus. If we do, it will be sold through the App Store or Google Play, and the price, billing period, renewal, cancellation and refund terms will be shown to you before you buy. Additional terms will apply to it then.</p>
+
+  <h2 id="contact">26. Contact</h2>
   <p>Questions about these terms: <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</p>
 </main>
 
 <footer class="foot"><div class="wrap">
   <nav aria-label="Zad pages">
     <a href="privacy.html">Privacy</a>
+    <a href="health-data.html">Health data</a>
     <a href="terms.html" aria-current="page">Terms</a>
     <a href="support.html">Support</a>
     <a href="delete-account.html">Delete account</a>
+    <a href="licenses.html">Licences</a>
     <a href="release-notes.html">Release notes</a>
     <a href="https://arahkhan99.github.io/amal-tracker/">Zad home</a>
   </nav>
-  <div>Zad: prayer, amal and qada tracker</div>
+  <div>Zad: prayer, good-deeds and make-up tracker</div>
 </div></footer>
 </body>
 </html>

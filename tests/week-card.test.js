@@ -29,7 +29,7 @@ vi.mock("../src/cloud.js", () => ({
 }));
 vi.mock("../src/notify.js", () => ({ reschedule() {}, askForExactAlarms: async () => true, exactAlarmStatus: async () => true }));
 vi.mock("../src/widget-bridge.js", () => ({ refreshWidgets: async () => {}, addTile: async () => null }));
-vi.mock("../src/crash.js", () => ({ setCrashReporting() {} }));
+vi.mock("../src/crash.js", () => ({ setCrashReporting() {}, crashSupported: () => false }));
 vi.mock("@capacitor/core", () => ({ Capacitor: { getPlatform: () => "web", isNativePlatform: () => false } }));
 globalThis.addEventListener ||= () => {};
 globalThis.document ||= { addEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], documentElement: { dataset: {} } };

@@ -12,13 +12,13 @@ import { S, UI, A, $, NOW, todayKey, onRender, commit, go, toast, openSheet, clo
 import * as store from "../store.js";
 import * as feat from "../features.js";
 import { PRAYERS, esc, MON, fmt12 } from "../util.js";
-import { currentPosition, cityName, notificationsGranted, requestNotifications, isNative } from "../platform.js";
+import { currentPosition, cityName, notificationsGranted, requestNotifications } from "../platform.js";
 import { FALLBACK_LOCATION, METHOD_SHORT, timesFor, nextPrayer, currentWindow } from "../times.js";
 import { cloud, signIn } from "../cloud.js";
 import { hijriLabel } from "../hijri.js";
 import { madhhabOptions, madhhabOf } from "../rules/madhhab.js";
 import { loginBodyHtml, loginButtonsHtml, consentTicked, signInError } from "./consent.js";
-import { setCrashReporting } from "../crash.js";
+import { setCrashReporting, crashSupported } from "../crash.js";
 import { SETUP, SETTINGS as T, COMMON, MAKEUPS as M, APP, prayerName, TIMES, CONSENT, MADHHAB_NAME } from "../strings.js";
 import { SETUP_X, GUIDE as G, GENDER, WHATS_NEW, TOUR } from "../strings.js";
 import { applyReading, readingOf, READING, queueTour } from "../guide.js";
@@ -49,7 +49,8 @@ const svg = (k, c = "") => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="t
 // screen: welcome | login | restored | nobackup | whatsnew | name | times | read | features | owe | reminders | crash | ready
 let screen = "welcome";
 let owe = { mode: "", span: "", goalPerDay: 2, exact: false };
-// askCrash: native builds ask about crash reports once, as the last step (Crashlytics is native only; B1)
+// askCrash: the Android app asks about crash reports once per phone, as the last step (Crashlytics is native only and
+// not in the iOS build yet: crash.js crashSupported; B1)
 let askCrash = false;
 // where What's new continues to (the view the app would have opened)
 let wnNext = "home";
@@ -294,7 +295,7 @@ function sCrash() {
 }
 /** Crash-report step: true is the only "on"; native collection starts right away (crash.js). */
 A.obCrash = yes => {
-  S.settings.crashReports = !!yes;
+  store.setCrashChoice(!!yes); // per phone, never in S (store.crashChoice)
   setCrashReporting(!!yes);
   commit();
   A.obNext();
@@ -438,8 +439,9 @@ function completeSetup({ tour = false } = {}) {
 export function startOnboarding() {
   if (!S.profile.onboarded && !S.settings.methodChosen && S.settings.method === "NorthAmerica") S.settings.method = "Karachi";
   screen = "welcome"; owe = { mode: "", span: "", goalPerDay: 2, exact: false }; drawn = "";
-  // Ask about crash reports once, on native builds, if never answered (dev-only flag lets the screenshot script show it on the web)
-  askCrash = S.settings.crashReports === undefined && (isNative() || !!(import.meta.env?.DEV && globalThis.__zadAskCrash));
+  // Ask about crash reports once per phone where they can be sent (crash.js crashSupported), if this phone never answered
+  // (dev-only flag lets the screenshot script show it on the web)
+  askCrash = store.crashChoice() === undefined && (crashSupported() || !!(import.meta.env?.DEV && globalThis.__zadAskCrash));
   go("onboard");
 }
 A.startOnboarding = startOnboarding;

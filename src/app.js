@@ -54,6 +54,7 @@ export function commit() {
 
 /** Replace the whole state object's contents (restore / reset). */
 export function replaceState(next) {
+  store.markFullSync(); // the cloud's copy may hold days this state doesn't: read all of it on the next sync
   applyState(next);
   commit();
 }

@@ -1,0 +1,157 @@
+// How big the cloud backup's Firestore documents get for a heavy user (src/cloud.js doSync). Firestore refuses a
+// document over 1 MiB, so a document over it would make every sync fail ("Couldn't sync"). Budget: 700 KB per document.
+// Builds the users from tests/helpers/heavy-state.js; prints the numbers (run with `npx vitest run tests/doc-size.test.js`).
+//
+// Tests marked it.fails document a KNOWN overrun found on 24 Dec 2026: they pass while the problem is there and turn
+// red once it is fixed (then drop the .fails).
+import { describe, it, expect, beforeAll } from "vitest";
+import * as store from "../src/store.js";
+import { setReadDone } from "../src/reading.js";
+import { heavyState, docSizes, PRUNE_LIMITS } from "./helpers/heavy-state.js";
+import { yearDocs, trimTools, byteSize, DOC_WARN_BYTES } from "../src/cloud-docs.js";
+
+/** The biggest document cloud.js actually writes for these days (years split when big, src/cloud-docs.js yearDocs). */
+const maxWritten = S => Math.max(...yearDocs(S.days).map(d => byteSize(d.json)));
+
+const KB = 1000, MiB = 1048576, BUDGET = 700 * KB;
+const kb = n => `${(n / KB).toFixed(1)} KB`;
+const enc = new TextEncoder();
+const bytes = v => (v === undefined ? 0 : enc.encode(JSON.stringify(v)).length);
+
+function report(label, r, years, toolsGrow = !/pruned/.test(label)) {
+  const ys = Object.entries(r.years).map(([y, b]) => `${y}: ${kb(b)}`).join(", ");
+  console.log(`\n[doc-size] ${label}\n  main users/{uid}: ${kb(r.mainBytes)} (${(r.mainBytes / MiB * 100).toFixed(0)}% of 1 MiB)`
+    + `\n  years/{yyyy}: max ${kb(r.maxYearBytes)} (${(r.maxYearBytes / MiB * 100).toFixed(0)}% of 1 MiB) · ${ys}`
+    + `\n  main by key: ${Object.entries(r.mainByKey).filter(([, b]) => b > 100).map(([k, b]) => `${k} ${kb(b)}`).join(", ")}`
+    + `\n  tools.*: ${Object.entries(r.toolsByKey).map(([k, b]) => `${k} ${kb(b)}${years && toolsGrow ? ` (${kb(b / years)}/yr)` : ""}`).join(", ")}`
+    + `\n  qada.*: ${Object.entries(r.qadaByKey).filter(([, b]) => b > 100).map(([k, b]) => `${k} ${kb(b)}${years ? ` (${kb(b / years)}/yr)` : ""}`).join(", ")}`);
+}
+
+/** Average JSON bytes per day of each day-record field (the year documents), split normal / excused days. */
+function dayFields(S) {
+  const sum = {}, n = { normal: 0, excused: 0 };
+  for (const d of Object.values(S.days)) {
+    const kind = d.excused ? "excused" : "normal";
+    n[kind]++;
+    for (const [f, v] of Object.entries(d)) (sum[kind] ||= {})[f] = (sum[kind][f] || 0) + bytes(v) + f.length + 3;
+  }
+  const avg = kind => Object.fromEntries(Object.entries(sum[kind] || {}).map(([f, b]) => [f, Math.round(b / n[kind])]).sort((a, b) => b[1] - a[1]));
+  return { normal: avg("normal"), excused: avg("excused") };
+}
+
+let heavy, heavyPruned, extreme, extremePruned, light;
+beforeAll(() => {
+  heavy = heavyState({ years: 5, noteLen: 500 });
+  heavyPruned = heavyState({ years: 5, noteLen: 500, toolHistory: "pruned" });
+  extreme = heavyState({ years: 10, noteLen: 2000 });
+  extremePruned = heavyState({ years: 10, noteLen: 2000, toolHistory: "pruned" });
+  light = heavyState({ years: 5, noteLen: 120, toolHistory: "pruned" });
+});
+
+describe("Firestore document sizes for a heavy user", () => {
+  it("builds the heavy user through the store (every day logged)", () => {
+    expect(Object.keys(heavy.days)).toHaveLength(1826); // 2022–2026
+    const day = heavy.days["2026-03-10"];
+    expect(Object.keys(day.prayers)).toHaveLength(5);
+    expect(day.witr).toBe("done");
+    expect(Object.keys(day.sunnah).length).toBeGreaterThan(8);
+    expect(day.quran.manual.some(m => m.del)).toBe(true);
+    expect(heavy.days["2026-03-02"].excused).toBe(true);
+    expect(Object.keys(heavy.qada.dayLog)).toHaveLength(1826);
+  });
+
+  it("main document with tool history pruned as the readers intend: under 700 KB (5 years, 500-char notes)", () => {
+    const r = docSizes(heavyPruned);
+    report("heavy 5 y · 500-char notes · tools pruned (as intended)", r, 5);
+    expect(r.mainBytes).toBeLessThan(BUDGET);
+  });
+
+  it("main document, extreme 10 years with tools pruned: under 700 KB", () => {
+    const r = docSizes(extremePruned);
+    report("extreme 10 y · 2000-char notes · tools pruned (as intended)", r, 10);
+    expect(r.mainBytes).toBeLessThan(BUDGET);
+    // qada.dayLog / addedLog are the only per-day maps left in the main document once tools are pruned
+    const perYear = (r.qadaByKey.dayLog + r.qadaByKey.addedLog + r.qadaByKey.monthLog) / 10;
+    console.log(`  qada logs grow ${kb(perYear)}/yr → 700 KB after ~${Math.round(BUDGET / perYear)} years`);
+    expect(BUDGET / perYear).toBeGreaterThan(20);
+  });
+
+  it("year documents: per-field bytes of a day", () => {
+    const f = dayFields(heavy);
+    console.log(`\n[doc-size] bytes per day by field (heavy, 500-char notes)\n  normal day: ${JSON.stringify(f.normal)}\n  excused day: ${JSON.stringify(f.excused)}`);
+    const r = docSizes(light);
+    report("lighter 5 y · 120-char notes · tools pruned", r, 5);
+    expect(r.maxYearBytes).toBeLessThan(BUDGET);
+  });
+
+  it("year documents stay under Firestore's 1 MiB with a 500-char note every day", () => {
+    expect(docSizes(heavy).maxYearBytes).toBeLessThan(MiB);
+  });
+
+  // Found 24 Dec 2026: every day fully logged with a 500-char mixed English / Arabic note is ~826 KB a year as one
+  // document. cloud.js now splits such a year into halves (yearDocs), so each document written stays under budget.
+  it("year documents as written stay under 700 KB with a 500-char note every day (split into halves)", () => {
+    expect(docSizes(heavy).maxYearBytes).toBeGreaterThan(BUDGET); // one document per year would not
+    const ids = yearDocs(heavy.days).map(d => d.id);
+    expect(ids).toContain("2026-2");
+    console.log(`
+[doc-size] heavy 5 y written as: ${ids.join(", ")} · biggest ${kb(maxWritten(heavy))}`);
+    expect(maxWritten(heavy)).toBeLessThanOrEqual(DOC_WARN_BYTES);
+  });
+
+  // day.note has no length limit: 2000 characters a day is ~1.54 MB a year, which Firestore would refuse as one
+  // document. Split into halves (or months), every document written fits.
+  it("year documents as written stay under 700 KB with a 2000-char note every day (split)", () => {
+    const r = docSizes(extreme);
+    report("extreme 10 y · 2000-char notes · tool history as synced (never pruned)", r, 10);
+    expect(r.maxYearBytes).toBeGreaterThan(MiB);
+    console.log(`
+[doc-size] extreme written as ${yearDocs(extreme.days).length} documents · biggest ${kb(maxWritten(extreme))}`);
+    expect(maxWritten(extreme)).toBeLessThanOrEqual(DOC_WARN_BYTES);
+  });
+
+  // KNOWN: the readers prune S.tools.adhkar / afterSalah / durud / manzil / read and hizb.weeks, but store.mergeTools
+  // joins both copies' maps on every sync, so the keys pruned here come straight back from the cloud copy.
+  it.fails("pruned tool days stay pruned across cloud syncs (KNOWN: mergeTools brings them back)", () => {
+    let S = store.defaultState(new Date(2026, 0, 1)), remote = null;
+    S.profile.onboarded = true;
+    S.settings.location = { lat: 51.51, lng: -0.13, label: "London", source: "city" };
+    for (let i = 0; i < 100; i++) {
+      const now = new Date(2026, 0, 1 + i, 22, 0);
+      setReadDone(S, "mulk", true, now);
+      S.updatedAt = now.getTime();
+      if (remote) S = store.mergeStates(S, remote); // doSync: merge with the cloud copy
+      remote = JSON.parse(JSON.stringify(S)); // ...and push the result
+    }
+    console.log(`\n[doc-size] tools.read days after 100 synced days: ${Object.keys(S.tools.read).length} (prune keeps ${PRUNE_LIMITS.read})`);
+    expect(Object.keys(S.tools.read).length).toBeLessThanOrEqual(PRUNE_LIMITS.read);
+  });
+
+  // KNOWN: because of that, a user who opens every reader every day adds ~555 KB a year to the main document
+  // (afterSalah ~227, adhkar ~162, read ~63, durud ~57, manzil ~23, hizb ~9): over 1 MiB in under 2 years.
+  it.fails("main document under 700 KB with tool history as the merge alone leaves it (KNOWN: ~2.8 MB after 5 years)", () => {
+    const r = docSizes(heavy);
+    report("heavy 5 y · 500-char notes · tool history as synced (never pruned)", r, 5);
+    expect(r.mainBytes).toBeLessThan(BUDGET);
+  });
+
+  // cloud.js trims adhkar and afterSalah after the merge (trimTools; nothing else reads their old days): the two
+  // biggest maps stop growing. What still grows is the history Provisions count from for days before day.reads
+  // existed (read, durud, manzil, hizb weeks): ~150 KB a year for this every-reader-every-day user.
+  it("main document after cloud.js trimTools: adhkar and afterSalah no longer grow; 3 heavy years under 700 KB", () => {
+    const r5 = docSizes(trimTools(heavy));
+    report("heavy 5 y · tool history as synced, after trimTools", r5, 5);
+    expect(r5.toolsByKey.adhkar).toBeLessThan(40 * KB);
+    expect(r5.toolsByKey.afterSalah).toBeLessThan(20 * KB);
+    const r3 = docSizes(trimTools(heavyState({ years: 3, noteLen: 100 })));
+    console.log(`
+[doc-size] heavy 3 y after trimTools: main ${kb(r3.mainBytes)}`);
+    expect(r3.mainBytes).toBeLessThan(BUDGET);
+  });
+
+  // KNOWN (remaining): read / durud / manzil / hizb history keep growing until the readers record every counted
+  // reading in the day log (day.reads, also for durud) so trimTools can cut them too. ~896 KB after 5 such years.
+  it.fails("main document under 700 KB after 5 heavy years even after trimTools (KNOWN: ~896 KB)", () => {
+    expect(docSizes(trimTools(heavy)).mainBytes).toBeLessThan(BUDGET);
+  });
+});

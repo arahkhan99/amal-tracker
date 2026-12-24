@@ -32,6 +32,12 @@ struct ZadProvider: TimelineProvider {
     /// Per-minute entries cover this far ahead; then the timeline ends and WidgetKit asks for a new one.
     static let minuteHorizon: TimeInterval = 3 * 3600
     static let maxEntries = 400
+    /// The lock-screen widgets: an excused day shows as Show times only would (WidgetModel.buildLock).
+    var lock = false
+
+    private func model(_ snap: Snapshot?, _ pending: [PendingLog], _ now: Date) -> WidgetModel? {
+        lock ? WidgetModel.buildLock(snap, pending: pending, now: now) : WidgetModel.build(snap, pending: pending, now: now)
+    }
 
     func placeholder(in context: Context) -> ZadEntry {
         ZadEntry(date: Date(), model: .placeholder, staleLabel: WidgetModel.label("stale", [:]))
@@ -40,7 +46,7 @@ struct ZadProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (ZadEntry) -> Void) {
         let now = Date()
         let snap = SnapshotStore.load()
-        let model = WidgetModel.build(snap, pending: PendingStore.load(), now: now)
+        let model = self.model(snap, PendingStore.load(), now)
         completion(ZadEntry(date: now, model: context.isPreview ? (model ?? .placeholder) : model,
                             staleLabel: WidgetModel.label("stale", snap?.labels ?? [:])))
     }
@@ -54,7 +60,7 @@ struct ZadProvider: TimelineProvider {
         let pending = PendingStore.load()
         let stale = WidgetModel.label("stale", snap?.labels ?? [:])
         let now = Date()
-        guard var model = WidgetModel.build(snap, pending: pending, now: now) else {
+        guard var model = self.model(snap, pending, now) else {
             let entry = ZadEntry(date: now, model: nil, staleLabel: stale)
             completion(Timeline(entries: [entry], policy: .after(now.addingTimeInterval(3600))))
             return
@@ -67,7 +73,7 @@ struct ZadProvider: TimelineProvider {
             if let b = model.nextChange { candidates.append(b.addingTimeInterval(1)) } // just after the boundary
             if let tick = model.nextMinuteTick(after: t) { candidates.append(tick) }
             guard let d = candidates.min(), d > t, d <= horizon else { break }
-            guard let m = WidgetModel.build(snap, pending: pending, now: d) else {
+            guard let m = self.model(snap, pending, d) else {
                 entries.append(ZadEntry(date: d, model: nil, staleLabel: stale))
                 break
             }
@@ -744,7 +750,7 @@ struct PrayerRow: View {
 
 struct ZadLockWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "ZadLock", provider: ZadProvider()) { entry in
+        StaticConfiguration(kind: "ZadLock", provider: ZadProvider(lock: true)) { entry in
             ZadLockView(entry: entry)
         }
         .configurationDisplayName("Zad")
@@ -802,7 +808,9 @@ struct ZadLockView: View {
 
 /// Rectangular: the current prayer and when it ends, the next prayer, and (only when the lock-screen dots
 /// setting is on, and Show times only is off) the day's five dots. Times only by default. Once the open prayer is
-/// logged (a tap included) it shows the next prayer.
+/// logged (a tap included) it shows the next prayer. On an excused day the provider gives the Show times only model
+/// (WidgetModel.buildLock), so no dots. The dots are privacySensitive: iOS redacts them while the phone is locked and
+/// shows them once it is unlocked (Face ID on the lock screen).
 struct LockRect: View {
     let m: WidgetModel
     let now: Date
@@ -841,6 +849,7 @@ struct LockRect: View {
                 }
                 .padding(.top, 2)
                 .widgetAccentable()
+                .privacySensitive()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -854,9 +863,11 @@ struct ZadControlValue {
     let symbol: String
 
     /// What the Control shows now: "Log ʿAsr · on time" when a prayer is open; otherwise (also straight after it
-    /// is logged: no "logged ✓" step) when the next one begins, and pressing it then does nothing. Excused days show
-    /// nothing to log. With Show times only on, what is logged isn't shown: "Log ʿAsr · on time" whenever a prayer's
-    /// time is in, whatever is logged (as the Android tile); a press still logs only an open prayer.
+    /// is logged: no "logged ✓" step) when the next one begins, and pressing it then does nothing. An excused day shows
+    /// exactly what a logged prayer would (when the next one begins), since the Control is on a locked phone's Control
+    /// Centre too and must never tell that the day is excused (privacy audit 24 Dec 2026, C1). With Show times only on,
+    /// what is logged isn't shown: "Log ʿAsr · on time" whenever a prayer's time is in, whatever is logged (as the
+    /// Android tile); a press still logs only an open prayer.
     static func current(now: Date = Date()) -> ZadControlValue {
         let snap = SnapshotStore.load()
         let pending = PendingStore.load()
@@ -870,6 +881,8 @@ struct ZadControlValue {
         case .buttons:
             return ZadControlValue(title: m.fill("logOnTime", p: m.focusName), symbol: "checkmark")
         case .remembrance:
+            // As the idle "next" state below: the prayer that begins next
+            if let n = m.upNextName, let t = m.upNextTime { return ZadControlValue(title: m.fill("begins", p: n, t: t), symbol: "clock") }
             return ZadControlValue(title: m.label("nothingOpen"), symbol: "clock")
         case .idle:
             if !m.isNow { return ZadControlValue(title: m.fill("begins", p: m.focusName, t: m.focusTime), symbol: "clock") }

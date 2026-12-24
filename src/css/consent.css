@@ -16,6 +16,7 @@
 .cs .cs-what{font-size:var(--t-sub);line-height:1.5;color:var(--ink);margin:0}
 .cs .cs-what b{font-weight:700}
 .cs .cs-pol{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--t-foot);font-weight:700;color:var(--link);text-decoration:underline;text-underline-offset:2px}
+.cs .cs-pols{display:flex;flex-wrap:wrap;column-gap:18px}
 .cs .cs-pol svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .cs .chk{margin-top:12px;background:var(--surface2);align-items:flex-start}
 .cs .chk input{accent-color:var(--leaf)}

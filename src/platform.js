@@ -57,26 +57,73 @@ export async function quietPosition() {
     p => res({ lat: roundCoord(p.coords.latitude), lng: roundCoord(p.coords.longitude) }), rej, opts));
 }
 
-/** City name for coordinates (needs internet; falls back to a generic label). */
-export async function cityName(lat, lng) {
+/*
+ * Place names. Reverse geocoding (BigDataCloud's free client-side endpoint) is only ever sent the phone's own current
+ * position, as its fair-use policy requires (never a saved or searched point). Names are kept on the phone by
+ * ~5 km cell (GEO_CELL degrees), so going back and forth between home, work and the masjid asks once per place.
+ * Failures are quiet: the caller keeps its label ("Your location" comes back, never an error).
+ */
+const GEO_KEY = "zad-geo-names", GEO_CELL = 0.05, GEO_MAX = 60, GEO_TTL = 180 * 864e5, GEO_TIMEOUT = 8000;
+const geoCell = (lat, lng) => `${Math.round(lat / GEO_CELL)}:${Math.round(lng / GEO_CELL)}`;
+const geoAsking = new Map(); // cell -> the lookup under way, so two callers share one request
+function geoNames() { try { const c = JSON.parse(localStorage.getItem(GEO_KEY) || "{}"); return c && typeof c === "object" ? c : {}; } catch (e) { return {}; } }
+function geoKeep(cell, label) {
   try {
-    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
-    const j = await r.json();
+    const c = geoNames();
+    c[cell] = [label, Date.now()];
+    for (const k of Object.keys(c).sort((a, b) => c[b][1] - c[a][1]).slice(GEO_MAX)) delete c[k]; // newest GEO_MAX only
+    localStorage.setItem(GEO_KEY, JSON.stringify(c));
+  } catch (e) { /* storage full or blocked: just not kept */ }
+}
+/** fetch JSON with a timeout; throws on an HTTP error (rate limit, 402 fair-use ban) like on no network. */
+async function getJson(url) {
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const t = ctl && setTimeout(() => ctl.abort(), GEO_TIMEOUT);
+  try {
+    const r = await fetch(url, ctl ? { signal: ctl.signal } : undefined);
+    if (!r.ok) throw new Error(`http ${r.status}`);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+async function lookupCity(lat, lng) {
+  try {
+    const j = await getJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
     const city = j.city || j.locality;
     // "Chicago, IL" in the US and Canada, "London, United Kingdom" elsewhere
     let country = j.countryName;
     try { country = new Intl.DisplayNames(["en"], { type: "region" }).of(j.countryCode) || country; } catch (e) { /* keep API name */ }
     const region = ["US", "CA"].includes(j.countryCode) ? j.principalSubdivisionCode?.split("-")[1] : country;
     if (city) return region ? `${city}, ${region}` : city;
-  } catch (e) { /* offline */ }
-  return "Your location";
+  } catch (e) { /* offline, timed out or refused */ }
+  return "";
 }
 
-/** Look up a city by name. Returns [{lat, lng, label}]. */
+/** City name for the phone's current position (needs internet the first time in each place; falls back to a generic label). */
+export async function cityName(lat, lng) {
+  const cell = geoCell(lat, lng), kept = geoNames()[cell];
+  if (Array.isArray(kept) && kept[0] && Date.now() - kept[1] < GEO_TTL) return kept[0];
+  if (!geoAsking.has(cell)) geoAsking.set(cell, lookupCity(lat, lng).finally(() => geoAsking.delete(cell)));
+  const label = await geoAsking.get(cell);
+  if (label) { geoKeep(cell, label); return label; }
+  return (Array.isArray(kept) && kept[0]) || "Your location"; // an old name for this place beats none
+}
+
+const searched = new Map(); // query -> results, for this app session
+/** Look up a city by name. Returns [{lat, lng, label}]. Throws when the search can't be done (offline, refused). */
 export async function searchCity(q) {
-  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`);
-  const j = await r.json();
-  return (j.results || []).map(x => ({ lat: roundCoord(x.latitude), lng: roundCoord(x.longitude), label: [x.name, x.admin1, x.country_code].filter(Boolean).join(", ") }));
+  const key = q.trim().toLowerCase();
+  if (searched.has(key)) return searched.get(key);
+  const j = await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`);
+  const out = (j.results || []).map(x => ({ lat: roundCoord(x.latitude), lng: roundCoord(x.longitude), label: [x.name, x.admin1, x.country_code].filter(Boolean).join(", ") }));
+  if (searched.size >= 30) searched.delete(searched.keys().next().value);
+  searched.set(key, out);
+  return out;
+}
+
+/** Reset all data (src/reset.js): forget the place names kept by area and this session's city searches. */
+export function forgetPlaces() {
+  searched.clear();
+  try { localStorage.removeItem(GEO_KEY); } catch (e) { /* storage blocked: nothing kept */ }
 }
 
 /* ---------- files ---------- */

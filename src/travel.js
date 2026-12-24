@@ -76,7 +76,8 @@ export async function checkTravel(S, deps) {
       return false;
     }
     let label = await deps.cityName(pos.lat, pos.lng).catch(() => "");
-    if (!label || label === "Your location") label = TRAVEL.fallbackLabel;
+    // No name (offline, the lookup refused): a short move keeps the place name it had, a real trip gets the generic one
+    if (!label || label === "Your location") label = saved.source === "gps" && saved.label && distanceKm(saved, pos) <= TRAVEL_TOAST_KM ? saved.label : TRAVEL.fallbackLabel;
     // The user may have changed the location (or the switch) while we were waiting
     if (S.settings.location !== saved || !travelEnabled(S.settings)) return false;
     const next = { lat: pos.lat, lng: pos.lng, label, source: "gps" };

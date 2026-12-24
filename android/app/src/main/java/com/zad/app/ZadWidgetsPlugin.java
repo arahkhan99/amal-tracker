@@ -31,6 +31,8 @@ import org.json.JSONObject;
  * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed), then redraw.
  * - setShortcuts({ items: [{ id, short, long, url, icon }] }): the app-icon shortcuts (src/shortcuts.js), published as
  *   dynamic shortcuts by widget/ZadShortcuts, which keeps the first one ("Log ʿAsr") right at prayer boundaries.
+ * - clear(): Reset all data (src/reset.js): remove the snapshot, the one-tap queue, the reminder map and the app-icon
+ *   shortcuts, then redraw (the widgets show "Open Zad to update", the tile its default, the Now notification goes).
  * - requestAddTile() → { result, added } on Android 13+ (the system's "Add tile" prompt; result is the
  *   StatusBarManager code: 2 added, 1 already added, 0 not added, 1000+ an error), { unsupported: true } before.
  */
@@ -126,6 +128,14 @@ public class ZadWidgetsPlugin extends Plugin {
             if (id != null) set.add(id);
         }
         WidgetStore.clearPending(getContext(), set);
+        WidgetUpdater.updateAll(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void clear(PluginCall call) {
+        WidgetStore.clearAll(getContext());
+        ZadShortcuts.set(getContext(), "[]");
         WidgetUpdater.updateAll(getContext());
         call.resolve();
     }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zad Credits and Licences</title>
+<meta name="description" content="The sources, fonts and open-source software used in Zad, with their licences.">
+<meta name="theme-color" content="#0F3D2E">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Manrope:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="https://arahkhan99.github.io/amal-tracker/">Zad<span>.</span></a>
+  <a class="open-app" href="https://arahkhan99.github.io/amal-tracker/">Zad home</a>
+</div></header>
+
+<!--
+  Keep in step with public/quran/credits.json (in-app "Sources & credits"), docs/build/quran-data.md and package.json.
+  Must be added to the file list in .github/workflows/pages.yml or it is not deployed.
+  Before the public launch, generate the full list of native components (Android: e.g. the OSS licenses Gradle plugin;
+  iOS: Swift packages) and add it here or in an in-app licences screen. Apache-2.0 asks for a copy of the licence and
+  any NOTICE files to go with the app; the full texts are linked below.
+-->
+<main class="wrap">
+  <h1>Credits and licences</h1>
+  <p class="meta">Last updated 24 December 2026</p>
+
+  <p class="lead">Zad is built on the generous work of others. With gratitude, these are the sources, fonts and software included in the app, and the licences they are used under. The Qurʾān is the word of Allah and belongs to no one; the rights below are in particular digital texts, layouts, fonts and translations.</p>
+
+  <h2 id="quran">Qurʾān text, layouts and translation</h2>
+  <div class="table"><table>
+    <thead><tr><th>What</th><th>Source</th><th>Licence</th></tr></thead>
+    <tbody>
+      <tr><td>IndoPak 15-line and Madani 15-line page text (line by line)</td><td><a href="https://github.com/DigitalKhatt/digitalkhatt-js">DigitalKhatt</a> (© 2020–present DigitalKhatt contributors)</td><td>MIT (text below)</td></tr>
+      <tr><td>DigitalKhatt IndoPak font</td><td><a href="https://github.com/DigitalKhatt/indopakfont">DigitalKhatt</a>, © 2024 Amine Anane, Tarteel Inc.</td><td><a href="https://openfontlicense.org/open-font-license-official-text/">SIL Open Font License 1.1</a></td></tr>
+      <tr><td>DigitalKhatt New Madina font</td><td><a href="https://github.com/DigitalKhatt/madinafont">DigitalKhatt</a>, © 2020–2024 Amine Anane, Tarteel Inc.</td><td><a href="https://openfontlicense.org/open-font-license-official-text/">SIL Open Font License 1.1</a></td></tr>
+      <tr><td>Amiri Quran font (Uthmani fallback)</td><td><a href="https://github.com/aliftype/amiri">The Amiri Project Authors</a></td><td><a href="https://openfontlicense.org/open-font-license-official-text/">SIL Open Font License 1.1</a></td></tr>
+      <tr><td>Sūrah names, juzʾ, manzil, ḥizb, rukūʿ and sajdah positions</td><td><a href="https://tanzil.net">Tanzil Project, tanzil.net</a> (Qurʾān metadata). Adapted (reformatted) for Zad.</td><td><a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons Attribution 3.0</a></td></tr>
+      <tr><td>13-line IndoPak page and line layout (Taj Company, layout 313)</td><td><a href="https://qul.tarteel.ai">Quranic Universal Library (QUL), Tarteel</a>; words from DigitalKhatt</td><td>Used with credit to QUL</td></tr>
+      <tr><td>English translation: Marmaduke Pickthall, <i>The Meaning of the Glorious Koran</i> (1930)</td><td>Transcription on <a href="https://en.wikisource.org/wiki/The_Meaning_of_the_Glorious_Koran_(1930)">English Wikisource</a></td><td>Public domain (published 1930)</td></tr>
+      <tr><td>Pickthall text for sūrahs not yet on Wikisource (an edited version)</td><td><a href="https://tanzil.net/trans/">Tanzil.net translations</a> (en.pickthall)</td><td>Used under Tanzil's terms for non-commercial use</td></tr>
+      <tr><td>Reference layouts used to check page breaks (not included)</td><td><a href="https://qul.tarteel.ai">Tarteel / QUL</a></td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <!-- LAWYER / developer: confirm the QUL permission for the 13-line layout (no licence is stated on QUL; a permission
+       request was drafted in docs/permission-request-qul.md), and Tanzil's non-commercial condition for en.pickthall
+       before any paid tier. Tanzil's Qurʾān *text* is not used (DigitalKhatt text is). -->
+
+  <h2 id="fonts">App fonts</h2>
+  <div class="table"><table>
+    <thead><tr><th>Font</th><th>Copyright</th><th>Licence</th></tr></thead>
+    <tbody>
+      <tr><td>Amiri</td><td>© 2010–2022 The Amiri Project Authors (<a href="https://github.com/aliftype/amiri">github.com/aliftype/amiri</a>)</td><td><a href="https://openfontlicense.org/open-font-license-official-text/">SIL Open Font License 1.1</a></td></tr>
+      <tr><td>Manrope</td><td>© 2019 The Manrope Project Authors (<a href="https://github.com/sharanda/manrope">github.com/sharanda/manrope</a>)</td><td><a href="https://openfontlicense.org/open-font-license-official-text/">SIL Open Font License 1.1</a></td></tr>
+    </tbody>
+  </table></div>
+  <p>Fonts are included through the <a href="https://fontsource.org">Fontsource</a> packages. The full SIL Open Font License text is also included inside the app next to the Qurʾān fonts.</p>
+
+  <h2 id="software">Open-source software</h2>
+  <div class="table"><table>
+    <thead><tr><th>Component</th><th>Copyright</th><th>Licence</th></tr></thead>
+    <tbody>
+      <tr><td>Adhan (prayer-time calculation)</td><td>© 2016 Batoul Apps</td><td>MIT</td></tr>
+      <tr><td>Capacitor (app runtime and plugins)</td><td>© 2017–present Drifty Co. (Ionic)</td><td>MIT</td></tr>
+      <tr><td>Capacitor Biometric Auth</td><td>© 2020–present Aparajita Fishman</td><td>MIT</td></tr>
+      <tr><td>Capacitor Firebase Authentication and Crashlytics plugins</td><td>© 2022 Robin Genz</td><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></td></tr>
+      <tr><td>Firebase JavaScript, Android and Apple SDKs</td><td>© Google LLC</td><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></td></tr>
+      <tr><td>AndroidX and other Android support libraries</td><td>© The Android Open Source Project</td><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="mit">MIT License</h2>
+  <p>This licence applies to DigitalKhatt (© 2020–present DigitalKhatt contributors), Adhan (© 2016 Batoul Apps), Capacitor (© 2017–present Drifty Co.) and Capacitor Biometric Auth (© 2020–present Aparajita Fishman), each with its own copyright notice as listed above.</p>
+  <div class="card">
+    <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+    <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+    <p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+  </div>
+
+  <h2 id="other">Other content</h2>
+  <p>Adhkar, duʿāʾs and ḥadīth texts come from the classical sources named with each item in the app. The English wording, explanations and transliteration were written for Zad unless a source is named. If you think we have used something without the right permission or credit, please email <a href="mailto:zadapp.team@gmail.com?subject=Credits">zadapp.team@gmail.com</a> and we will put it right.</p>
+  <p>Zad's own name, logo, design and writing are © Abdul Khan. See the <a href="terms.html">Terms of Use</a>.</p>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <nav aria-label="Zad pages">
+    <a href="privacy.html">Privacy</a>
+    <a href="health-data.html">Health data</a>
+    <a href="terms.html">Terms</a>
+    <a href="support.html">Support</a>
+    <a href="delete-account.html">Delete account</a>
+    <a href="licenses.html" aria-current="page">Licences</a>
+    <a href="release-notes.html">Release notes</a>
+    <a href="https://arahkhan99.github.io/amal-tracker/">Zad home</a>
+  </nav>
+  <div>Zad: prayer, good-deeds and make-up tracker</div>
+</div></footer>
+</body>
+</html>

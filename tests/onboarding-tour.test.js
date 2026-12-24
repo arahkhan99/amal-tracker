@@ -50,7 +50,7 @@ vi.mock("../src/platform.js", () => ({
   notificationsGranted: async () => false, requestNotifications: async () => true, authenticate: async () => {},
 }));
 vi.mock("../src/cloud.js", () => ({ cloud: { available: false, user: null }, signIn: async () => {}, signOut: async () => {}, agreeConsent: async () => {} }));
-vi.mock("../src/crash.js", () => ({ setCrashReporting() {} }));
+vi.mock("../src/crash.js", () => ({ setCrashReporting() {}, crashSupported: () => false }));
 const plat = { id: "web" };
 vi.mock("@capacitor/core", () => ({ Capacitor: { getPlatform: () => plat.id, isNativePlatform: () => plat.id !== "web" } }));
 globalThis.addEventListener ||= () => {};

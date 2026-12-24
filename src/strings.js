@@ -264,7 +264,7 @@ export const TODAY = {
   // excused days on Today
   excusedDays: "Excused days", excusedToday: "Excused today", dayN: n => `day ${n}`,
   rememberNote: p => `A few minutes of dhikr and duʿāʾ at ${p} time. Nothing is owed.`,
-  onlyYou: "Only you can see this.", endExcused: "End excused days", notExcused: "Not excused",
+  onlyYou: "Kept on your phone unless you turn on backup.", endExcused: "End excused days", notExcused: "Not excused",
   // nothing open (between sunrise and Zuhr)
   begins: t => `Begins at ${t}`,
   // deeds sheet
@@ -374,7 +374,7 @@ export const EXCUSED = {
   markDays: "Mark excused days…",
   markDaysSub: "Choose a day or a date range",
   modeOn: "Excused mode is on",
-  modeOnSub: "Only you can see this. Dhikr and duʿāʾ still count.",
+  modeOnSub: "Kept on your phone unless you turn on backup. Dhikr and duʿāʾ still count.",
   end: "End",
   since: d => `Excused since ${d}`,
   today: "Excused today",
@@ -990,7 +990,8 @@ export const SETTINGS_X = {
   deedsLead: "Rename, reorder or remove. Past logs are kept.", deedAdd: "Add", deedPlaceholder: "A new good deed", deedsEmpty: "Your list is empty.",
   deedsSaved: "Good Deeds list saved", move: "Move", remove: "Remove",
   asrFollows: "Follows your madhhab. Change it only if you need a different ʿAsr time.",
-  releaseNotes: "Release notes", deleteAcct: "Delete account and data", privacySub: "What is stored and where", supportSub: "Help, questions and feedback",
+  releaseNotes: "Release notes", deleteAcct: "Delete account and data", privacySub: "What is stored and where",
+  healthData: "Consumer health data", healthDataSub: "How excused days are handled", licences: "Credits and licences", supportSub: "Help, questions and feedback",
   excusedStart: "Start excused mode from today", excusedEnd: "End excused mode", excusedNone: "No days chosen",
   featuresPrayersOnly: "Just prayers", toolsHead: "Tools", toolsLead: "Hide a tool you don't use. It leaves the Read tab.",
   yourBar: "Your bottom bar", newTag: "NEW", sunnahOn: "On", sunnahOff: "Off",
@@ -1034,7 +1035,7 @@ export const SETTINGS_X = {
 export const PLUS = {
   title: "Zad Plus", lead: "Ways to keep going, together.",
   items: [
-    ["bars", "Leaderboards", "Anonymous, local and worldwide. Weekly totals only, never which deeds."],
+    ["bars", "Leaderboards", "Under a private handle, local and worldwide. Weekly totals only, never which deeds."],
     ["people", "Circles", "A private leaderboard for friends or a class. Every member needs their own Zad Plus."],
     ["family", "Family plan", "Child profiles you manage. One payment covers all your children."],
     ["mentor", "Mentoring", "A teacher sees the weekly summaries members choose to share. Members need Zad Plus; the mentor is free."],
@@ -1212,7 +1213,7 @@ export const GENDER = {
   rememberAt: p => `At ${p} time`,
   remember: "Remembrance at prayer time",
   rememberSub: "Make wuḍūʾ and sit in your prayer place for dhikr, for about the length of the prayer.",
-  rememberNote: "Not a prayer and never counted as one. Only you see it.",
+  rememberNote: "Not a prayer and never counted as one.",
 };
 
 /* ---------- PROVISIONS: provisions & levels (views/provisions.js, points.js) ----------
@@ -1296,8 +1297,8 @@ export const PROVISIONS = {
 export const CONSENT = {
   // the block shown before every sign-in (HTML: <b> only, no user text). apple: Sign in with Apple is offered
   // (consent.js APPLE_READY); while it is hidden the text names Google only.
-  what: apple => `To back up and sync, Zad stores your <b>prayer log, good deeds and notes, make-ups, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days</b> on Google Firebase in the US, linked to your ${apple ? "Google or Apple" : "Google"} account. Only your account can open them in the app. You can export or delete everything at any time.`,
-  policy: "Privacy policy",
+  what: apple => `To back up and sync, Zad stores your <b>prayer log, good deeds and notes, make-ups, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days</b> on Google Firebase in the US, linked to your ${apple ? "Google or Apple" : "Google"} account. Only your account can open them in the app. You can export them at any time, or withdraw this consent and delete them with Settings → Privacy &amp; data → Delete account and data.`,
+  policy: "Privacy policy", healthPolicy: "Health data policy", // healthPolicy: public/health-data.html (WA MHMDA)
   agree: "I agree that Zad may store this, including religious and health information",
   terms: "Signing in also means you accept the {terms}.", // {terms} becomes a link
   termsLink: "Terms of use",
@@ -1318,7 +1319,7 @@ export const CONSENT = {
     "It says where your backup is kept (Google Firebase, US), that we as the developer could technically open it but don't look unless you ask, and how long copies last after you delete it.",
     "It explains crash reports, and what your phone's own backups may hold.",
   ],
-  reWhat: acct => `Your backup holds your <b>prayer log, good deeds and notes, make-ups, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days</b>, linked to ${acct}. Only your account can open it in the app. You can export or delete everything at any time.`, // acct is escaped by the caller
+  reWhat: acct => `Your backup holds your <b>prayer log, good deeds and notes, make-ups, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days</b>, linked to ${acct}. Only your account can open it in the app. You can export it at any time, or withdraw this consent and delete it with Settings → Privacy &amp; data → Delete account and data.`, // acct is escaped by the caller
   reContinue: "Continue",
   reSignOut: "Sign out, keep data on this phone",
   reNote: "Signing out stops syncing. Your cloud copy stays until you delete it.",
@@ -1656,8 +1657,9 @@ export const VOICE = {
   already: p => `${p} is already logged.`,
   notYet: (p, t) => `${p} hasn’t begun yet. It begins at ${t}.`,
   ended: p => `${p}’s time has ended. Open Zad to log it.`,
-  excused: "Today is marked as an excused day, so there’s nothing to log.",
-  none: (p, t) => `No prayer time is open right now. ${p} begins at ${t}.`,
+  // none: nothing open. An excused day gets the same words (src/voice.js): Siri works on a locked phone, so its
+  // reply must never tell anyone holding it that the day is excused (privacy audit 24 Dec 2026, C1)
+  none: (p, t) => `There’s nothing to log right now. ${p} begins at ${t}.`,
   stale: "Open Zad once so it can bring its prayer times up to date.",
   notSetUp: "Open Zad to finish setting it up first.",
 };

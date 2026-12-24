@@ -31,7 +31,8 @@ import { helpIsNew } from "../guide.js";
 import { setHijriSource, currentHijri, normalizeHijri, hijriLabel, hijriParts, calendarAvailable, calcParts, CALENDARS, HIJRI_MONTHS } from "../hijri.js";
 import { COMMITTEES, committeeById, committeeData, regionCache, editorMonths, plausibleStart, monthId } from "../hijri-committees.js";
 import { hijriEditors, refreshHijriCommittee, saveCommitteeMonth } from "../cloud.js";
-import { setCrashReporting } from "../crash.js";
+import { setCrashReporting, crashSupported } from "../crash.js";
+import { clearPhone } from "../reset.js";
 import { TEXT_SIZES, AR_SIZES, textSizeIndex, arSizeIndex, setSize, applyScales, matchesPhone, setMatchPhone } from "../appearance.js";
 import { TEXT_MATCH } from "../strings.js";
 import { plusPage } from "./plus.js";
@@ -139,12 +140,13 @@ A.toggle = async k => {
   S.settings[k] = on;
   commit();
 };
-/* Crash reports are opt-in: only S.settings.crashReports === true is on (undefined = not asked = off); see src/crash.js */
+/* Crash reports are opt-in and per phone: only store.crashChoice() === true is on (undefined = not asked = off). The
+ * answer is kept on this phone, never in S, so it is never synced or restored to another phone; see src/crash.js */
 A.crashToggle = () => {
-  const on = S.settings.crashReports !== true;
-  S.settings.crashReports = on;
+  const on = store.crashChoice() !== true;
+  store.setCrashChoice(on);
   setCrashReporting(on);
-  commit();
+  renderSettings();
   toast(on ? T.crashReportsOnToast : T.crashReportsOffToast);
 };
 /* Settings → Widgets: plain booleans (off by default). The Now notification needs notification permission first. */
@@ -466,9 +468,16 @@ A.resetSheet = () => openSheet(`<h3>${esc(T.resetTitle)}</h3><p>${esc(T.resetBod
 A.reset = async () => {
   closeSheet();
   if (cloud.user) await signOut().catch(() => {});
-  replaceState(store.defaultState());
-  A.startOnboarding();
+  await wipePhone();
 };
+/** A fresh start on this phone: the state, then everything kept beside it (src/reset.js), then set-up. The state goes
+ *  first: with set-up not finished nothing is written to the widgets again; set-up runs last, so it asks again about
+ *  crash reports. */
+async function wipePhone() {
+  replaceState(store.defaultState());
+  await clearPhone().catch(e => console.warn("reset", e));
+  A.startOnboarding();
+}
 
 /* ---------- cloud backup ---------- */
 function ago(t) {
@@ -502,7 +511,7 @@ A.cloudSignIn = async (provider = "google") => {
   try { await signIn({ provider, consent: true }); closeSheet(); toast(cloud.error || T.signedInToast); }
   catch (e) { console.warn("sign-in", e); toast(signInError(e)); }
 };
-A.cloudSync = async () => { await sync(); closeSheet(); toast(cloud.error || T.syncedToast); };
+A.cloudSync = async () => { await sync({ full: true }); closeSheet(); toast(cloud.error || T.syncedToast); };
 A.cloudSignOut = async () => { await signOut(); closeSheet(); toast(T.signedOutToast); };
 // Without a current consent keepAccount opens the re-consent sheet instead, and sync isn't back on yet
 A.keepAccount = async () => { closeSheet(); if (await keepAccount()) toast(cloud.error || T.syncBackOn); };
@@ -535,7 +544,7 @@ A.deleteAccount = async () => {
     return;
   }
   closeSheet();
-  if (clearLocal) { replaceState(store.defaultState()); A.startOnboarding(); }
+  if (clearLocal) await wipePhone();
   toast(T.deletedToast);
 };
 
@@ -735,11 +744,12 @@ function dataPage() {
   const st = S.settings, signedIn = cloud.available && cloud.user;
   return `${head(X.pages.data)}${group("", [
     ...(isNative() ? [switchRow({ icon: "lock", tone: "green", title: T.lock, sub: T.lockSub, key: "lock", on: !!st.lock })] : []),
-    ...(isNative() ? [switchRow({ icon: "shield", tone: "green", title: T.crashReports, sub: T.crashReportsSub, key: "crashReports", on: st.crashReports === true, fn: "A.crashToggle()" })] : []),
+    // Android only until Crashlytics is in the iOS build (crash.js crashSupported); the answer is this phone's
+    ...(crashSupported() ? [switchRow({ icon: "shield", tone: "green", title: T.crashReports, sub: T.crashReportsSub, key: "crashReports", on: store.crashChoice() === true, fn: "A.crashToggle()" })] : []),
     navRow({ icon: "download", tone: "green", title: T.exportCsv, value: "CSV", onclick: "A.exportCsv()" }),
     navRow({ icon: "upload", tone: "green", title: T.backup, onclick: "A.backup()" }),
     navRow({ icon: "history", tone: "green", title: T.restore, onclick: "A.restore()" }),
-  ])}<section class="sgroup"><div class="card scard">${arow("privacy.html", T.privacy, "shield", X.privacySub)}${arow("terms.html", T.terms, "file")}</div></section>
+  ])}<section class="sgroup"><div class="card scard">${arow("privacy.html", T.privacy, "shield", X.privacySub)}${arow("health-data.html", X.healthData, "heart", X.healthDataSub)}${arow("terms.html", T.terms, "file")}${arow("licenses.html", X.licences, "book")}</div></section>
   ${group("", [
     navRow({ icon: "trash", title: T.reset, danger: true, onclick: "A.resetSheet()" }),
     // signed in: delete here; otherwise the page that explains how (an account from another phone, or none)
@@ -751,7 +761,7 @@ function dataPage() {
 function aboutPage() {
   return `${head(X.pages.about)}<section class="sgroup"><div class="card scard"><div class="why"><small>${esc(T.whyZad.toUpperCase())}</small><p>${esc(APP.mission)}</p></div>
     <div class="srow"><div class="srow-main static">${tile("info", "grey")}<span class="t"><b>${esc(APP.name)}</b></span><span class="val">${esc(APP.version(APP_VERSION))}</span></div></div>
-    ${arow("release-notes.html", X.releaseNotes, "history")}</div>
+    ${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}</div>
     <p class="sfoot center">${esc(APP.madeWithCare)}</p></section><div class="space"></div>`;
 }
 const HELP_PAGES = ["help", "hStatus", "hMakeups"];

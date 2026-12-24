@@ -45,11 +45,25 @@ vi.mock("firebase/firestore", () => {
   const ref = (...parts) => ({ path: parts.slice(1).join("/") });
   return {
     initializeFirestore: () => ({}), doc: ref, collection: ref, query: c => c, where: () => ({}),
-    async getDocs(c) { const docs = [...h.docs.keys()].filter(p => p.startsWith(c.path + "/") && !p.slice(c.path.length + 1).includes("/")).map(p => ({ ref: { path: p }, data: () => h.docs.get(p) })); return { docs, forEach: f => docs.forEach(f) }; },
+    async getDocs(c) { const docs = [...h.docs.keys()].filter(p => p.startsWith(c.path + "/") && !p.slice(c.path.length + 1).includes("/")).map(p => ({ id: p.split("/").pop(), ref: { path: p }, data: () => h.docs.get(p) })); return { docs, forEach: f => docs.forEach(f) }; },
     async getDoc(r) { return { exists: () => h.docs.has(r.path), data: () => h.docs.get(r.path) }; },
     async setDoc(r, v) { h.log.push("set " + r.path); h.docs.set(r.path, v); },
     async deleteDoc(r) { h.log.push("delete " + r.path); h.docs.delete(r.path); },
     serverTimestamp: () => 0,
+    increment: by => ({ __inc: by }),
+    // cloud.js writes in one batch; merge sets keep the other fields, and increment adds to the stored number
+    writeBatch: () => {
+      const ops = [];
+      return { set(r, v, o) { ops.push([r, v, o]); }, async commit() {
+        for (const [r, v, o] of ops) {
+          h.log.push("set " + r.path);
+          const prev = o?.merge ? h.docs.get(r.path) || {} : {};
+          const out = { ...prev, ...v };
+          for (const [k, x] of Object.entries(v)) if (x?.__inc) out[k] = (typeof prev[k] === "number" ? prev[k] : 0) + x.__inc;
+          h.docs.set(r.path, out);
+        }
+      } };
+    },
   };
 });
 

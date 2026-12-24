@@ -27,7 +27,10 @@ export const appleAvailable = () => APPLE_READY;
 export const consentWhat = () => C.what(appleAvailable());
 const appleFirst = () => Capacitor.getPlatform() === "ios";
 
-const policyLink = cls => `<a class="${cls}" href="${page("privacy.html#sensitive")}" target="_blank" rel="noopener">${ext}${esc(C.policy)}</a>`;
+// The privacy policy (its sensitive-data section) and the Consumer Health Data Privacy Policy (WA MHMDA wants the
+// consent request to link it; privacy audit 24 Dec 2026, C3), side by side
+const extLink = (cls, href, label) => `<a class="${cls}" href="${page(href)}" target="_blank" rel="noopener">${ext}${esc(label)}</a>`;
+const policyLink = cls => `<span class="${cls}s">${extLink(cls, "privacy.html#sensitive", C.policy)}${extLink(cls, "health-data.html", C.healthPolicy)}</span>`;
 export const termsLine = () => esc(C.terms).replace("{terms}", `<a href="${page("terms.html")}" target="_blank" rel="noopener">${esc(C.termsLink)}</a>`);
 
 /** The unticked consent box. Ticking it enables every [data-consent] button (A.consentTick). */

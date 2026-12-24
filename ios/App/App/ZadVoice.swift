@@ -28,8 +28,7 @@ enum VoiceLog {
         "voiceLogged": "{p} logged, {t}.", "voiceOnTime": "on time", "voiceCongregation": "in congregation",
         "voiceAlready": "{p} is already logged.", "voiceNotYet": "{p} hasn’t begun yet. It begins at {t}.",
         "voiceEnded": "{p}’s time has ended. Open Zad to log it.",
-        "voiceExcused": "Today is marked as an excused day, so there’s nothing to log.",
-        "voiceNone": "No prayer time is open right now. {p} begins at {t}.",
+        "voiceNone": "There’s nothing to log right now. {p} begins at {t}.",
         "voiceStale": "Open Zad once so it can bring its prayer times up to date.",
     ]
 
@@ -37,7 +36,9 @@ enum VoiceLog {
     /// from the snapshot with the unmerged queue laid over. Nothing is written here.
     /// - Only the prayer whose time is in now, as the widget; ʿIshāʾ before today's Fajr is last night's. A named prayer
     ///   whose time has ended: "Fajr’s time has ended. Open Zad to log it."; one not begun: "… hasn’t begun yet …".
-    /// - Never on an excused day; never over a log (in the app or still queued).
+    /// - Never on an excused day; never over a log (in the app or still queued). Siri answers on a locked phone, so an
+    ///   excused day is never named: where another day would log, the reply is the "nothing open" one ("There’s
+    ///   nothing to log right now. Maghrib begins at …"); otherwise what any other day would say (privacy audit, C1).
     /// - Sisters (snapshot gender "f") log On time only.
     static func decide(_ snap: Snapshot?, pending: [PendingLog], prayer: String?, congregation: Bool, now: Date) -> Decision {
         let labels = defaults.merging(snap?.labels ?? [:]) { _, new in new }
@@ -78,6 +79,17 @@ enum VoiceLog {
             }
         }
 
+        // "There’s nothing to log right now. Zuhr begins at …": nothing open, and (word for word) an excused day
+        func nothingOpen() -> Decision {
+            if let np = prayers.first(where: { t(today, $0) > nowMs }) {
+                return refuse(fill("voiceNone", name(today, np), WidgetModel.fmtTime(date(t(today, np)))))
+            }
+            if let tm = tomorrow {
+                return refuse(fill("voiceNone", name(tm, "Fajr"), WidgetModel.fmtTime(date(t(tm, "Fajr")))))
+            }
+            return refuse(lab("voiceStale"))
+        }
+
         let day: Snapshot.Day
         let p: String
         if let named = prayer, prayers.contains(named) {
@@ -89,15 +101,7 @@ enum VoiceLog {
                 day = today
             }
         } else {
-            guard let c = cur else {
-                if let np = prayers.first(where: { t(today, $0) > nowMs }) {
-                    return refuse(fill("voiceNone", name(today, np), WidgetModel.fmtTime(date(t(today, np)))))
-                }
-                if let tm = tomorrow {
-                    return refuse(fill("voiceNone", name(tm, "Fajr"), WidgetModel.fmtTime(date(t(tm, "Fajr")))))
-                }
-                return refuse(lab("voiceStale"))
-            }
+            guard let c = cur else { return nothingOpen() }
             day = c.day
             p = c.p
         }
@@ -107,16 +111,19 @@ enum VoiceLog {
         guard start > 0 else { return refuse(lab("voiceStale")) }
         if nowMs < start { return refuse(fill("voiceNotYet", n, WidgetModel.fmtTime(date(start))), day.date, p) }
         let recorded: String? = day.status?[p] ?? nil
-        if day.excused == true || recorded == "excused" { return refuse(lab("voiceExcused"), day.date, p) }
-        // Logged in the app, or queued from a widget / Siri and not undone (a sunnah tick is not a log of the fard)
+        let excused = day.excused == true
+        // Logged in the app, or queued from a widget / Siri and not undone (a sunnah tick is not a log of the fard).
+        // An excused day's own "excused" (the app reports it for every prayer) isn't a log; a remembrance tap neither.
         let latest = pending.filter { $0.date == day.date && $0.prayer == p && $0.status != "sunnah" }
             .max(by: { $0.at < $1.at })
-        let queued = latest.map { $0.status != "undo" } ?? false
-        let logged = recorded != nil || queued
+        let queued = latest.map { $0.status != "undo" && $0.status != "remember" } ?? false
+        let logged = (recorded != nil && !(excused && recorded == "excused")) || queued
         // Only the prayer whose time is in now, as the widget: one whose time has ended is left to the app
         let open = cur.map { $0.p == p && $0.day.date == day.date } ?? false
         if !open && !logged { return refuse(fill("voiceEnded", n, ""), day.date, p) }
         if logged { return refuse(fill("voiceAlready", n, ""), day.date, p) }
+        // Never logged on an excused day, and never named: the same words as when nothing is open
+        if excused { return nothingOpen() }
 
         let status = congregation && snap.gender != "f" ? "congregation" : "ontime"
         let how = lab(status == "congregation" ? "voiceCongregation" : "voiceOnTime")

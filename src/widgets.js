@@ -98,7 +98,6 @@ export const WIDGET_LABELS = {
   voiceAlready: VOICE.already("{p}"),
   voiceNotYet: VOICE.notYet("{p}", "{t}"),
   voiceEnded: VOICE.ended("{p}"),
-  voiceExcused: VOICE.excused,
   voiceNone: VOICE.none("{p}", "{t}"),
   voiceStale: VOICE.stale,
 };

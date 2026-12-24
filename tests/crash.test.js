@@ -112,12 +112,18 @@ describe("the Send crash reports switch", () => {
     }
   });
 
-  it("main.js, the Settings switch and the set-up step treat only crashReports === true as on", async () => {
+  it("main.js, the Settings switch and the set-up step treat only this phone's crashChoice() === true as on", async () => {
     const fs = await import("node:fs");
     const main = fs.readFileSync("src/main.js", "utf8"), settings = fs.readFileSync("src/views/settings.js", "utf8");
-    expect(main).toContain("initCrash({ enabled: S.settings.crashReports === true");
-    expect(settings).toContain("on: st.crashReports === true");
+    const onb = fs.readFileSync("src/views/onboarding.js", "utf8");
+    expect(main).toContain("initCrash({ enabled: crashSupported() && crashChoice() === true");
+    expect(settings).toContain("on: store.crashChoice() === true");
     expect(settings).not.toContain("crashReports !== false");
+    // nothing reads or writes the old synced setting any more
+    for (const src of [main, settings, onb]) expect(src).not.toMatch(/S\.settings\.crashReports|st\.crashReports/);
+    // Android only until Crashlytics is in the iOS build: set-up asks and Settings shows the switch only there
+    expect(onb).toMatch(/askCrash = store\.crashChoice\(\) === undefined && \(crashSupported\(\)/);
+    expect(settings).toMatch(/\.\.\.\(crashSupported\(\) \? \[switchRow\(\{ icon: "shield"/);
     const store = await import("../src/store.js");
     expect(store.defaultState().settings.crashReports).toBeUndefined();
     // native auto-collection stays off until the user says yes

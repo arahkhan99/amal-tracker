@@ -262,6 +262,8 @@ struct WidgetModel {
     var chipsDate: String? = nil
     var chipsName: String? = nil
     var sunnahOn: Bool = false
+    /// Today, or the day of the prayer whose time is in (last night's ʿIshāʾ before Fajr), is excused (buildLock).
+    var excusedNow: Bool = false
 
     static let defaultLabels: [String: String] = [
         "next": "Next", "now": "Now", "left": "left", "until": "until", "toMiddle": "to middle of night",
@@ -401,8 +403,10 @@ struct WidgetModel {
     /// Nil when there is no snapshot or it doesn't cover today.
     /// `pending` is the queue of widget taps the app hasn't merged yet; it is laid over the snapshot.
     /// `respectTimesOnly: false` works out the actions even when Show times only is on (the Control and the
-    /// intents' own checks use it).
-    static func build(_ snap: Snapshot?, pending: [PendingLog] = [], now: Date, respectTimesOnly: Bool = true) -> WidgetModel? {
+    /// intents' own checks use it). `forceTimesOnly: true` builds the Show times only picture whatever the setting
+    /// (the lock screen on an excused day: buildLock).
+    static func build(_ snap: Snapshot?, pending: [PendingLog] = [], now: Date, respectTimesOnly: Bool = true,
+                      forceTimesOnly: Bool = false) -> WidgetModel? {
         guard let snap = snap, snap.v >= 1 else { return nil }
         let todayKey = dayKey(now)
         guard let i = snap.days.firstIndex(where: { $0.date == todayKey }) else { return nil }
@@ -410,7 +414,7 @@ struct WidgetModel {
         let yesterday = i > 0 ? snap.days[i - 1] : nil
         let tomorrow = i + 1 < snap.days.count ? snap.days[i + 1] : nil
         let labels = defaultLabels.merging(snap.labels ?? [:]) { _, new in new }
-        let timesOnly = respectTimesOnly && snap.showTimesOnly == true
+        let timesOnly = forceTimesOnly || (respectTimesOnly && snap.showTimesOnly == true)
         let nowMs = now.timeIntervalSince1970 * 1000
         func t(_ d: Snapshot.Day, _ p: String) -> Double { d.times[p] ?? 0 }
         func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
@@ -588,7 +592,18 @@ struct WidgetModel {
             lockDots: snap.lockDots == true, excusedToday: isExcused(today),
             upNextName: next.map { $0.day.names[$0.p] ?? $0.p }, upNextTime: next.map { date(t($0.day, $0.p)) },
             chips: chips, chipsP: chipsAt?.p, chipsDate: chipsAt?.day.date,
-            chipsName: chipsAt.map { $0.day.names[$0.p] ?? $0.p }, sunnahOn: snap.sunnahOn == true)
+            chipsName: chipsAt.map { $0.day.names[$0.p] ?? $0.p }, sunnahOn: snap.sunnahOn == true,
+            excusedNow: isExcused(today) || (cur.map { isExcused($0.day) } ?? false))
+    }
+
+    /// The lock screen (accessory widgets): what build gives, except on an excused day (today, or last night's ʿIshāʾ
+    /// before Fajr), which shows as Show times only would: the prayer whose time is in and the times, no dots, nothing
+    /// about remembrance. A locked phone can be seen and picked up by anyone, so it never tells that the day is
+    /// excused (privacy audit 24 Dec 2026, C1). The home screen keeps the full picture (Show times only hides it there).
+    static func buildLock(_ snap: Snapshot?, pending: [PendingLog] = [], now: Date) -> WidgetModel? {
+        guard let m = build(snap, pending: pending, now: now) else { return nil }
+        if m.showTimesOnly || !m.excusedNow { return m }
+        return build(snap, pending: pending, now: now, forceTimesOnly: true)
     }
 
     /// Whether prayer `p` of the snapshot's day `date` has begun at `now` (the rule for ticking a chip).

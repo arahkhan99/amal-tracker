@@ -11,6 +11,13 @@ export const CRASH_KEYS = ["app_version", "view", "platform", "theme"];
 const MAX_MSG = 200, MAX_FRAMES = 20, MAX_PER_RUN = 10;
 
 const native = () => Capacitor.isNativePlatform();
+/**
+ * Whether this build can send crash reports, so set-up asks and Settings shows the switch: the Android app only.
+ * Crashlytics isn't linked into the iOS build yet (ios/App/CapApp-SPM/Package.swift; docs/build/crashlytics.md), so
+ * on iPhone a "yes" would do nothing. When it is linked there, return native() here: set-up then asks on iPhone too
+ * (the answer is per phone, store.crashChoice), and update the privacy policy and App Store labels.
+ */
+export const crashSupported = () => native() && Capacitor.getPlatform() === "android";
 let plugin = null, enabled = false, sent = 0, lastView = "", base = {};
 const seen = new Set();
 

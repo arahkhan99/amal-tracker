@@ -24,7 +24,7 @@ import { initNav, asBack } from "./nav.js";
 import { initRowSwipe } from "./row-swipe.js";
 import { initPhoneText } from "./appearance.js";
 import { resolveView } from "./routes.js";
-import { syncExcusedMode } from "./store.js";
+import { syncExcusedMode, crashChoice } from "./store.js";
 import { reschedule } from "./notify.js";
 import { isNative, authenticate, onBackButton, locationGranted, quietPosition, cityName } from "./platform.js";
 import { checkTravel, heldToast } from "./travel.js";
@@ -54,7 +54,7 @@ import { initCloud } from "./cloud.js";
 import { initWidgets } from "./widget-bridge.js";
 // One-tap logs from widgets, notifications and the Quick Settings tile (native queue, same canLog rules; src/pending.js)
 import { mergePendingLogs } from "./pending.js";
-import { initCrash, crashView, crashTheme } from "./crash.js";
+import { initCrash, crashView, crashTheme, crashSupported } from "./crash.js";
 import { onRender } from "./app.js";
 import { APP_VERSION } from "./views/settings.js";
 // Tablet and iPad layout (768px+); imported last so it comes after every view's CSS, tools.css included
@@ -124,8 +124,8 @@ function travelCheck() {
 }
 
 /* ---------- start ---------- */
-// Crash reports (native only, opt-in: set-up step or Settings → Send crash reports; undefined = off). Keys: app version, view, platform, theme. Nothing personal.
-initCrash({ enabled: S.settings.crashReports === true, app_version: APP_VERSION, view: UI.view, theme: S.settings.appearance || "system" });
+// Crash reports (Android app only for now, opt-in per phone: set-up step or Settings → Send crash reports; not asked = off). Keys: app version, view, platform, theme. Nothing personal.
+initCrash({ enabled: crashSupported() && crashChoice() === true, app_version: APP_VERSION, view: UI.view, theme: S.settings.appearance || "system" });
 onRender(() => { crashView(UI.view); crashTheme(S.settings.appearance || "system"); });
 // If excused mode is on, flag every day from its start to today
 if (syncExcusedMode(S, todayKey())) commit();

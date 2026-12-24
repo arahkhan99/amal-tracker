@@ -112,13 +112,15 @@ function migrateMadhhab(raw, out) {
 
 const LOC_SOURCES = ["gps", "city", "unknown"];
 
-/** Fill in anything missing from older or partial saves, and migrate older versions. Never drops fields. */
+/** Fill in anything missing from older or partial saves, and migrate older versions. Never drops fields, except
+ *  settings.crashReports: that choice is per phone (crashChoice), so a backup, a restore or a merge never carries it. */
 export function normalize(s, now = new Date()) {
   const d = defaultState(now);
   const out = { ...d, ...s };
   out.profile = { ...d.profile, ...(s.profile || {}) };
   if (!GENDERS.includes(out.profile.gender)) out.profile.gender = null; // older saves: not set (no prompt)
   out.settings = { ...d.settings, ...(s.settings || {}) };
+  delete out.settings.crashReports; // this phone's own answer was moved to its own key by load() (crashChoice)
   // A set-up user whose save has no method was on the old default: keep it (only new installs get Karachi)
   if (s.settings && !s.settings.method && s.profile?.onboarded) out.settings.method = "NorthAmerica";
   migrateMadhhab(s, out);
@@ -198,9 +200,38 @@ function newerConsent(a, b, scope = "") {
 export function load(storage = globalThis.localStorage) {
   try {
     const raw = storage?.getItem(KEY);
-    if (raw) return normalize(JSON.parse(raw));
+    if (raw) { const s = JSON.parse(raw); moveCrashChoice(s, storage); return normalize(s); }
   } catch (e) { /* fall through to a fresh state */ }
   return defaultState();
+}
+
+/*
+ * Crash reports (src/crash.js) are asked and switched per phone: a "yes" on one phone must not turn them on for
+ * another after a restore or a sync. So the choice lives in this phone's own key, never in S (never backed up, synced,
+ * merged or restored). "1" yes, "0" no, missing: not asked yet (off). Saves from before 24 Dec 2026 kept it in
+ * S.settings.crashReports: load() moves this phone's own saved answer over once, before any merge this session can
+ * bring in another phone's, and normalize() leaves it out of S from then on.
+ */
+export const CRASH_KEY = "zad-crash-reports";
+/** This phone's answer: true, false, or undefined (never asked: off). */
+export function crashChoice(storage = globalThis.localStorage) {
+  try { const v = storage?.getItem(CRASH_KEY); return v === "1" ? true : v === "0" ? false : undefined; } catch (e) { return undefined; }
+}
+/** Record this phone's answer (true / false; null or undefined forgets it, so set-up asks again). */
+export function setCrashChoice(on, storage = globalThis.localStorage) {
+  try { if (on == null) storage?.removeItem(CRASH_KEY); else storage?.setItem(CRASH_KEY, on ? "1" : "0"); } catch (e) { /* storage blocked: stays off */ }
+}
+function moveCrashChoice(raw, storage) {
+  const v = raw?.settings?.crashReports;
+  if (typeof v === "boolean" && crashChoice(storage) === undefined) setCrashChoice(v, storage);
+}
+
+/** Set (by app.replaceState: restore, reset) when the whole state was swapped out on this phone; the next cloud sync
+ *  then reads the whole cloud copy instead of trusting its cheap "nothing changed" check (cloud.js). */
+export const FULL_SYNC_KEY = "zad-sync-full";
+export function markFullSync(storage = globalThis.localStorage) {
+  // A new value each time, so a sync can tell a restore made while it ran from the one it started with
+  try { storage?.setItem(FULL_SYNC_KEY, `${Date.now()}.${Math.random().toString(36).slice(2, 8)}`); } catch (e) { /* storage blocked: the daily full read still catches up */ }
 }
 
 export function save(S, storage = globalThis.localStorage) {

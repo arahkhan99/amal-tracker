@@ -135,7 +135,7 @@ describe("voiceDecision (the rule Siri's App Intents port)", () => {
     expect(voiceDecision(S, {}, after(t.Dhuhr, 5))).toMatchObject({ ok: true, p: "Dhuhr", message: "Zuhr logged, on time." });
     const r = voiceDecision(S, {}, after(t.Sunrise, 30));
     expect(r).toMatchObject({ ok: false, reason: "none" });
-    expect(r.message).toBe(`No prayer time is open right now. Zuhr begins at ${fmt12(t.Dhuhr)}.`);
+    expect(r.message).toBe(`There’s nothing to log right now. Zuhr begins at ${fmt12(t.Dhuhr)}.`);
   });
   it("refuses a prayer that hasn't begun, saying when it begins", () => {
     const S = fresh(), t = T(S), now = after(t.Dhuhr, 5);
@@ -161,8 +161,30 @@ describe("voiceDecision (the rule Siri's App Intents port)", () => {
     const S = fresh(), now = after(T(S).Asr, 10);
     store.ensureDay(S, KEY).excused = true;
     expect(voiceDecision(S, { prayer: "Asr" }, now)).toMatchObject({ ok: false, reason: "excused" });
+    expect(store.prayerStatus(S, KEY, "Asr")).toBe("excused"); // nothing written
     const N = fresh(); N.profile.onboarded = false;
     expect(voiceDecision(N, { prayer: "Asr" }, now)).toMatchObject({ ok: false, reason: "notSetUp" });
+  });
+  // Siri answers on a locked phone: an excused day's reply must read like another day's (privacy audit 24 Dec, C1)
+  it("never says the day is excused: the same words as on a day with nothing open or already logged", () => {
+    const S = fresh(), t = T(S), now = after(t.Asr, 10), nothing = `There’s nothing to log right now. Maghrib begins at ${fmt12(t.Maghrib)}.`;
+    store.setPrayer(S, KEY, "Fajr", "ontime", after(t.Fajr, 5)); // logged before the day was marked excused
+    store.ensureDay(S, KEY).excused = true;
+    const replies = [
+      voiceDecision(S, { prayer: "Asr" }, now), voiceDecision(S, { prayer: "Asr", congregation: true }, now),
+      voiceDecision(S, {}, now), voiceDecision(S, { congregation: true }, now),
+    ];
+    for (const r of replies) expect(r).toMatchObject({ ok: false, message: nothing });
+    for (const r of [...replies, voiceDecision(S, { prayer: "Dhuhr" }, now), voiceDecision(S, { prayer: "Maghrib" }, now), voiceDecision(S, { prayer: "Fajr" }, now)])
+      expect(r.message).not.toMatch(/excused|hay|nif/i);
+    // a prayer whose time ended, one not begun, and one logged before: word for word what any other day says
+    const O = fresh(); store.setPrayer(O, KEY, "Fajr", "ontime", after(t.Fajr, 5));
+    for (const q of ["Dhuhr", "Maghrib", "Fajr"]) expect(voiceDecision(S, { prayer: q }, now).message).toBe(voiceDecision(O, { prayer: q }, now).message);
+    // and the "nothing open" reply between sunrise and Zuhr is the same sentence
+    expect(voiceDecision(O, {}, after(t.Sunrise, 30)).message).toMatch(/^There’s nothing to log right now\. /);
+    // excused mode (no flag on the day yet) is treated the same
+    const M = fresh(); M.excusedMode = { since: KEY };
+    expect(voiceDecision(M, {}, now)).toMatchObject({ ok: false, reason: "excused", message: nothing });
   });
   it("names Friday's Zuhr Jumuʿah", () => {
     const S = fresh(), fri = addDays(DAY, 1), now = after(T(S, fri).Dhuhr, 5);
@@ -200,7 +222,10 @@ describe("snapshot labels for the native side", () => {
     expect(WIDGET_LABELS.voiceAlready).toBe("{p} is already logged.");
     expect(WIDGET_LABELS.voiceNotYet).toBe("{p} hasn’t begun yet. It begins at {t}.");
     expect(WIDGET_LABELS.voiceEnded).toBe("{p}’s time has ended. Open Zad to log it.");
-    expect(WIDGET_LABELS.voiceNone).toBe("No prayer time is open right now. {p} begins at {t}.");
+    expect(WIDGET_LABELS.voiceNone).toBe("There’s nothing to log right now. {p} begins at {t}.");
+    // no reply that names an excused day is sent to the phone at all
+    expect(WIDGET_LABELS.voiceExcused).toBeUndefined();
+    expect(JSON.stringify(WIDGET_LABELS)).not.toMatch(/excused day/i);
     expect(WIDGET_LABELS.logAny).toBe("Log a prayer");
     expect(WIDGET_LABELS.logTile).toBe("Log {p}");
     expect(buildSnapshot(fresh(), DAY).labels.voiceOnTime).toBe("on time");

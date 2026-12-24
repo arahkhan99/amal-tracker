@@ -11,6 +11,9 @@
  * - A named prayer whose time has ended is not logged ("Fajr’s time has ended. Open Zad to log it."); one whose time
  *   hasn't begun gets "… hasn’t begun yet. It begins at …".
  * - Never on an excused day, never over a log already there.
+ * - Siri answers on a locked phone (anyone holding it can ask), so an excused day is never named: where another day
+ *   would log, the reply is the "nothing open" one ("There’s nothing to log right now. Maghrib begins at …"); otherwise
+ *   it is what any other day would say (not begun, ended, already logged). Privacy audit 24 Dec 2026, C1.
  * - Sisters log On time only (store.genderOf "f"), so "in congregation" is logged as On time for them.
  * No DOM here (tests import it).
  */
@@ -48,17 +51,17 @@ export function voiceDecision(S, { prayer = null, congregation = false } = {}, n
   const settings = S.settings || {}, jumuah = settings.jumuah !== false;
   const named = prayer != null && PRAYERS.includes(prayer) ? prayer : null;
   const t = voiceTarget(S, named, now);
-  if (!t) {
-    const nx = nextPrayer(now, settings), nd = nx.tomorrow ? addDays(now, 1) : now;
-    return { ok: false, reason: "none", message: VOICE.none(prayerName(nx.p, { date: nd, jumuah }), fmt12(nx.time)) };
-  }
+  // "There’s nothing to log right now. Zuhr begins at …" (also an excused day's reply, word for word)
+  const nothing = () => { const nx = nextPrayer(now, settings), nd = nx.tomorrow ? addDays(now, 1) : now; return VOICE.none(prayerName(nx.p, { date: nd, jumuah }), fmt12(nx.time)); };
+  if (!t) return { ok: false, reason: "none", message: nothing() };
   const { p, date: day } = t, key = dkey(day), name = prayerName(p, { date: day, jumuah });
   if (!canLog(S, key, p, now)) return { ok: false, reason: "notStarted", p, date: key, message: VOICE.notYet(name, fmt12(timesFor(day, settings)[p])) };
-  if (excusedOn(S, key)) return { ok: false, reason: "excused", p, date: key, message: VOICE.excused };
+  const excused = excusedOn(S, key), rec = store.statusOf(S.days?.[key], p);
   const cur = currentWindow(now, settings), open = !!cur && cur.p === p && dkey(cur.date) === key;
-  const logged = !!store.statusOf(S.days?.[key], p);
+  const logged = !!rec && !(excused && rec === "excused"); // an excused day's own "excused" isn't a log
   if (!open && !logged) return { ok: false, reason: "ended", p, date: key, message: VOICE.ended(name) };
   if (logged) return { ok: false, reason: "already", p, date: key, message: VOICE.already(name) };
+  if (excused) return { ok: false, reason: "excused", p, date: key, message: nothing() }; // the "nothing open" words
   const status = congregation && store.genderOf(S) !== "f" ? "congregation" : "ontime";
   return { ok: true, date: key, p, status, name, message: VOICE.logged(name, status === "congregation" ? VOICE.congregation : VOICE.onTime) };
 }
