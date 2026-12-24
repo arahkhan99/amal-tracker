@@ -645,13 +645,13 @@ export const WEEK_LETTERS_MON = ["M", "T", "W", "T", "F", "S", "S"];
 /* ---------- reminders / notifications (notify.js) ---------- */
 export const NOTIFY = {
   prayerTitle: p => `${p} time`,
-  prayerBody: p => `It's time for ${p}. Tap to log it once you've prayed.`,
+  prayerBody: p => `It’s time for ${p}. Tap to log it once you’ve prayed.`,
   begunTitle: p => `${p} has begun`,
   bestBeforeBody: t => `Best before ${t}.`,
   preTitle: (p, min) => `${p} window ends in ${min} min`,
-  preBody: p => `${p} isn't logged yet. Pray before it becomes a make-up.`,
+  preBody: p => `${p} isn’t logged yet. Pray before it becomes a make-up.`,
   nudgeTitle: p => `Still time to make up ${p} today`,
-  nudgeBody: (p, fajr) => `Pray it before Fajr (${fajr}) and it won't be added to your make-ups.`,
+  nudgeBody: (p, fajr) => `Pray it before Fajr (${fajr}) and it won’t be added to your make-ups.`,
   nudgeAction: "I made it up", nudgeLater: "Remind me at 9 PM",
   eveningTitle: "Evening check-in",
   eveningBody: "A few things are still unlogged today. Take a minute to fill them in.",
@@ -1080,9 +1080,6 @@ export const GUIDE = {
   // tour
   tourLabel: (n, of) => `Tour, step ${n} of ${of}`, stepOf: (n, of) => `Step ${n} of ${of}`,
   skip: "Skip tour", next: "Next", start: "Start",
-  prayerT: "Log a prayer",
-  prayerP: "Tap a prayer once you have prayed it: once for <b>on time</b>, again for <b>congregation</b>. Undo is right there.", // HTML
-  prayerAltP: "Tap a prayer once you have prayed it: once for <b>on time</b>, again for <b>congregation</b>. Prayers that haven't begun show when they begin.", // HTML
   statusT: "Every choice",
   statusP: ({ excused, sunnah }) => `<b>⋯</b> on the current prayer (or a long press on any prayer) has the rest: missed${excused ? ", excused" : ""}, and made up once its time has ended.${sunnah ? " The current prayer shows its sunnah prayers." : ""}`, // HTML
   deedsT: "Your good deeds", deedsP: "Tick off the good deeds you choose each day, under Good deeds in Today.",
@@ -1109,7 +1106,10 @@ export const GUIDE = {
   contact: "Contact us", email: "zadapp.team@gmail.com", contactFoot: "We read every message and reply as soon as we can.",
 
   // How statuses work
-  stLead: "Each prayer gets one status. On Today, tap a prayer once for on time and again for congregation (a third tap clears it). Press and hold it, or tap ⋯, for every choice.",
+  // swiping first, as in the tour (src/row-swipe.js); cong: swiping further logs congregation (not for sisters: today.logButtons)
+  stLead: cong => (cong
+    ? "Each prayer gets one status. On Today, swipe a prayer right for on time, and keep going for congregation. Swipe left for every other choice. Tapping also works: once for on time, again for congregation, a third time to clear it. Press and hold, or ⋯, also has every choice."
+    : "Each prayer gets one status. On Today, swipe a prayer right for on time, and left for every other choice. Tapping also works, and tapping again changes or clears it. Press and hold, or ⋯, also has every choice."),
   stItems: {
     congregation: "You prayed it with the congregation. It also counts as on time.",
     ontime: "You prayed it within its time.",
@@ -1213,8 +1213,6 @@ export const GENDER = {
   remember: "Remembrance at prayer time",
   rememberSub: "Make wuḍūʾ and sit in your prayer place for dhikr, for about the length of the prayer.",
   rememberNote: "Not a prayer and never counted as one. Only you see it.",
-  // tour: brothers (the same tap cycle as everyone: once on time, again congregation)
-  prayerPBrother: "Tap a prayer once you have prayed it: once for <b>on time</b> if you prayed alone, again for <b>congregation</b>. Undo is right there.", // HTML
 };
 
 /* ---------- PROVISIONS: provisions & levels (views/provisions.js, points.js) ----------
@@ -1582,16 +1580,16 @@ export const TOUR = {
   nextTools: qibla => `${qibla} finds the Qibla.`, // HTML (icon)
   remP: "Nothing is owed on an excused day. If you sit for dhikr at its time, tick <b>Remembrance at prayer time</b>.", // HTML
   remTools: (qibla, more) => `${qibla} finds the Qibla, and ${more} has every other choice.`, // HTML (icons)
-  // 2 · the current prayer's row
-  rowT: "One tap to log",
-  notYet: "Not yet", onTime: "On time", inCong: "In congregation", taps: n => (n === 1 ? "1 tap" : `${n} taps`),
+  // 2 · the current prayer's row: the swipes (src/row-swipe.js) as a short demo, its labels from ROW_SWIPE
+  rowT: "Swipe to log",
   rowP: {
-    brother: "Tap a prayer once you’ve prayed it, and again if you prayed with the congregation. A third tap clears it.",
-    sister: "Tap a prayer once you’ve prayed it. Prayed with others? Tap again. A third tap clears it.",
+    brother: "Swipe a prayer right once you’ve prayed it. Keep going if you prayed with the congregation.",
+    sister: "Swipe a prayer right once you’ve prayed it.",
   },
-  holdP: excused => (excused
-    ? "For <b>missed</b>, <b>made up</b> or <b>excused</b>, press and hold the prayer. Nothing is owed on excused days."
-    : "For <b>missed</b> or <b>made up</b>, press and hold the prayer."), // HTML
+  leftP: excused => (excused
+    ? "Swipe left for <b>missed</b>, <b>made up</b> or <b>excused</b>."
+    : "Swipe left for <b>missed</b> or <b>made up</b>."), // HTML
+  tapP: "A tap works too.",
   // 3 · the calendar
   calT: "Your days, past and ahead",
   calAhead: day => `${day} · prayer times`,
@@ -1604,8 +1602,8 @@ export const TOUR = {
   mkT: "Make-ups", mkP: "Zad counts the prayers you owe. Tap here each time you pray one back, and watch the number come down.",
   // 5 · Read and Progress
   tabsT: "Read and Progress",
-  readT: "Read", readP: "Your daily adhkār and Qurʾān, with a reading goal, and a new āyah, hadīth and duʿāʾ each week.",
-  readLine: icon => `${icon} <b>Read</b> has your daily adhkār and Qurʾān, with a reading goal, and a new āyah, hadīth and duʿāʾ each week.`, // HTML
+  readT: "Read", readP: "Your daily adhkār and Qurʾān, with a reading goal, and a new āyah, hadīth, duʿāʾ and sīrah story each week.",
+  readLine: icon => `${icon} <b>Read</b> has your daily adhkār and Qurʾān, with a reading goal, and a new āyah, hadīth, duʿāʾ and sīrah story each week.`, // HTML
   progT: "Progress", progP: "What’s going well, one thing to work on, your week and charts.",
   progLine: icon => `${icon} <b>Progress</b> shows what’s going well, one thing to work on, your week and charts.`, // HTML
   progMkP: "Your make-ups: what you owe, and how it’s coming down.",
@@ -1616,7 +1614,9 @@ export const TOUR = {
   meAgain: "You can take this tour again from <b>Help &amp; feedback</b>.", // HTML
   // 7 · log from anywhere (the phone app; the web build ends on GUIDE.finishT)
   finT: "Log from anywhere",
-  finP: "Each reminder has buttons, and a Zad widget logs a prayer in one tap. Add one from <b>Settings → Reminders &amp; widgets</b>.", // HTML
+  finP: "Log a prayer from its reminder, or snooze it for 10 minutes. A Zad widget logs in one tap, then moves on to the next prayer.",
+  // under the widget: the app-icon shortcuts, and Siri on iPhone only (iOS 17+; src/voice.js, ZadVoice.swift)
+  finMore: (ios, p) => `Press and hold the Zad icon for shortcuts.${ios ? ` Or say “Hey Siri, log ${p} in Zad”.` : ""}`,
   finRem: "Reminder", finWid: "Home-screen widget",
   finFoot: "Small, consistent deeds are most beloved to Allah.",
   // first-open tips (HTML)

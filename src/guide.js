@@ -70,15 +70,15 @@ export function markHelpOpened(S) { helpState(S).opened = true; }
  * The tour's steps for this user, in order. It is offered on You're all set ("Show me around") and replayed from
  * Settings → Help & feedback. Steps whose tab or feature is off are left out.
  *   now    the arch: the prayer that's in now (Prayed, Qibla, ⋯, its sunnah)
- *   row    the current prayer's row: one tap to log (the tap cycle), press and hold for the rest
+ *   row    the current prayer's row: swipe right to log (further for congregation), left for the rest; a tap works too
  *   cal    the calendar icon: past days and days ahead
  *   pills  Good deeds and / or Make-ups, below the list
  *   tabs   Read and / or Progress (one highlight around both)
  *   me     your initial: Settings (and the provisions ring beside it)
- *   finish Log from anywhere (reminders and the widget) on the phone app; You're all set on the web
+ *   finish Log from anywhere (reminders, the widget, app-icon shortcuts, Siri on iPhone) on the phone app; You're all set on the web
  * env (read off Today by views/tour.js):
  *   hero   what the arch shows: "pray" (a prayer is in), "remember" (an excused day), "next" (nothing open yet)
- *   chips  the arch shows sunnah chips · mkPill the Make-ups pill shows · native the phone app
+ *   chips  the arch shows sunnah chips · mkPill the Make-ups pill shows · native the phone app · ios an iPhone
  * Each step: { id, target, variant, ... }.
  */
 export function tourSteps(S, env = {}) {
@@ -98,6 +98,6 @@ export function tourSteps(S, env = {}) {
     out.push({ id: "tabs", target: "tabs", tabs: ids, variant: [read ? "read" : "", prog ? (isOn(S, "progress") ? "progress" : "makeups") : ""].filter(Boolean).join("+") });
   }
   out.push({ id: "me", target: "me", pv: !!S?.settings?.provisions?.on });
-  out.push({ id: "finish", target: null, variant: env.native ? "native" : "web" });
+  out.push({ id: "finish", target: null, variant: env.native ? "native" : "web", ios: !!(env.native && env.ios) });
   return out;
 }

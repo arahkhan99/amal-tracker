@@ -51,7 +51,8 @@ vi.mock("../src/platform.js", () => ({
 }));
 vi.mock("../src/cloud.js", () => ({ cloud: { available: false, user: null }, signIn: async () => {}, signOut: async () => {}, agreeConsent: async () => {} }));
 vi.mock("../src/crash.js", () => ({ setCrashReporting() {} }));
-vi.mock("@capacitor/core", () => ({ Capacitor: { getPlatform: () => "web", isNativePlatform: () => false } }));
+const plat = { id: "web" };
+vi.mock("@capacitor/core", () => ({ Capacitor: { getPlatform: () => plat.id, isNativePlatform: () => plat.id !== "web" } }));
 globalThis.addEventListener ||= () => {};
 globalThis.document = {
   activeElement: null, addEventListener() {}, getElementById: () => null, documentElement: { dataset: {} },
@@ -66,7 +67,7 @@ const tour = await import("../src/views/tour.js");
 const cal = await import("../src/views/calendar.js");
 const prog = await import("../src/views/progress.js");
 await import("../src/views/onboarding.js");
-const { TOUR, TODAY, GUIDE, CALENDAR } = await import("../src/strings.js");
+const { TOUR, TODAY, GUIDE, CALENDAR, ROW_SWIPE, NOTIFY } = await import("../src/strings.js");
 A.go = () => {};
 
 function reset({ gender = "m" } = {}) {
@@ -78,7 +79,7 @@ function reset({ gender = "m" } = {}) {
   S.settings.location = { lat: 41.88, lng: -87.63, label: "Chicago", source: "city" };
   store.applyGender(S, gender, { todayKey: dkey(DAY) }, DAY);
   S.settings.help = { tour: "done", tips: {} };
-  clock.now = DAY; UI.view = "home"; absent.clear(); made.length = 0; native.on = false;
+  clock.now = DAY; UI.view = "home"; absent.clear(); made.length = 0; native.on = false; plat.id = "web";
   A.tourEnd?.();
 }
 const overlay = () => made.at(-1);
@@ -136,18 +137,46 @@ describe("the tour on Today", () => {
     expect(A.tourActive()).toBe(false);
     expect(S.settings.help.tour).toBe("done");
   });
-  it("the row step: the tap cycle, the brother's copy, and press and hold", () => {
+  it("the row step: swipe to log, with a demo of on time, congregation and options (brother)", () => {
     const el = startTour(); A.tourNext();
-    expect(el.innerHTML).toContain('class="tour-cycle"');
-    for (const t of [TOUR.notYet, TOUR.onTime, TOUR.inCong, "1 tap", "2 taps"]) expect(el.innerHTML).toContain(t);
-    expect(el.innerHTML).toContain(TOUR.rowP.brother);
-    expect(el.innerHTML).toContain(TOUR.holdP(false));
+    const h = el.innerHTML;
+    expect(TOUR.rowT).toBe("Swipe to log");
+    expect(h).toContain(`<h3 id="tourT">${TOUR.rowT}</h3>`);
+    expect(h).toContain('class="tour-swd" aria-hidden="true"');
+    expect(h).toContain('class="tour-sw anim"');
+    for (const t of [ROW_SWIPE.ontime, ROW_SWIPE.congregation, ROW_SWIPE.more]) expect(h).toContain(`<b>${t}</b>`);
+    // still frames for reduced motion: on time, congregation, options
+    for (const c of ["at-ontime", "at-cong", "at-more"]) expect(h).toContain(`class="tour-sw ${c}"`);
+    expect(h).toContain('<span class="nm">ʿAsr</span>'); // the prayer that's in now
+    expect(h).toContain(TOUR.rowP.brother);
+    expect(TOUR.rowP.brother).toMatch(/Keep going if you prayed with the congregation/);
+    expect(h).toContain(TOUR.leftP(false)); // excused days are off for brothers
+    expect(h).not.toContain("excused</b>");
+    expect(h).toContain(TOUR.tapP);
+    for (const old of ["tour-cycle", "1 tap", "2 taps", "press and hold", "third tap"]) expect(h).not.toContain(old);
   });
-  it("the row step for a sister: on time first, and excused days explained", () => {
+  it("the row step for a sister: no congregation, and excused in the left swipe", () => {
     reset({ gender: "f" });
     const el = startTour(); A.tourNext();
-    expect(el.innerHTML).toContain(TOUR.rowP.sister);
-    expect(el.innerHTML).toContain("Nothing is owed on excused days.");
+    const h = el.innerHTML;
+    expect(h).toContain('class="tour-swd sis"');
+    expect(h).not.toContain(ROW_SWIPE.congregation);
+    expect(h).not.toContain("at-cong");
+    expect(h).toContain(`<b>${ROW_SWIPE.ontime}</b>`);
+    expect(h).toContain(`<b>${ROW_SWIPE.more}</b>`);
+    expect(h).toContain(TOUR.rowP.sister);
+    expect(TOUR.rowP.sister).not.toMatch(/congregation|others/i);
+    expect(h).toContain("Swipe left for <b>missed</b>, <b>made up</b> or <b>excused</b>.");
+  });
+  it("the swipe demo respects reduced motion (still frames) in the CSS", () => {
+    const css = readFileSync("src/css/tour.css", "utf8");
+    const rm = css.slice(css.lastIndexOf("@media (prefers-reduced-motion:reduce)"));
+    expect(rm).toMatch(/.tour-sw.anim{display:none}/);
+    expect(rm).toMatch(/.tour-sw-frames{display:grid}/);
+  });
+  it("Read mentions the sīrah story with the weekly āyah, hadīth and duʿāʾ", () => {
+    expect(TOUR.readP).toContain("āyah, hadīth, duʿāʾ and sīrah story each week");
+    expect(TOUR.readLine("")).toContain("āyah, hadīth, duʿāʾ and sīrah story each week");
   });
   it("the calendar step shows a week and a day ahead with its real prayer times", () => {
     const el = startTour(); A.tourNext(); A.tourNext();
@@ -172,14 +201,32 @@ describe("the tour on Today", () => {
     while (A.tourActive() && seen.length < 10) { A.tourNext(); if (A.tourActive()) seen.push(tour._tour.step().id); }
     expect(seen).toEqual(["now", "row", "cal", "me", "finish"]);
   });
+  it("the sister's reminder shows On time and Snooze only", () => {
+    reset({ gender: "f" }); native.on = true;
+    const el = startTour();
+    while (tour._tour.step().id !== "finish") A.tourNext();
+    expect(el.innerHTML).toContain('<div class="acts"><span>On time</span><span>Snooze 10 min</span></div>');
+  });
   it("ends with Log from anywhere on the phone app, and You're all set on the web", () => {
     native.on = true;
     let el = startTour();
     while (tour._tour.step().id !== "finish") A.tourNext();
     expect(el.innerHTML).toContain(TOUR.finT);
     expect(el.innerHTML).toContain(TOUR.finFoot);
-    expect(el.innerHTML).toContain("In congregation");
+    expect(el.innerHTML).toContain(TOUR.finP);
+    // the reminder's own words and real buttons (notify.js), Snooze included
+    expect(el.innerHTML).toContain(`<b class="ti">${NOTIFY.prayerTitle("ʿAsr")}</b><p class="bd">${NOTIFY.prayerBody("ʿAsr").replaceAll("'", "&#39;")}</p>`);
+    expect(el.innerHTML).toContain("<span>In congregation</span><span>On time</span><span>Snooze 10 min</span>");
+    expect(el.innerHTML).toContain("Press and hold the Zad icon for shortcuts.");
+    expect(el.innerHTML).not.toContain("Siri"); // not an iPhone
     A.tourEnd();
+    plat.id = "ios";
+    el = startTour();
+    while (tour._tour.step().id !== "finish") A.tourNext();
+    expect(el.innerHTML).toContain(TOUR.finMore(true, "ʿAsr"));
+    expect(TOUR.finMore(true, "ʿAsr")).toBe("Press and hold the Zad icon for shortcuts. Or say “Hey Siri, log ʿAsr in Zad”.");
+    A.tourEnd();
+    plat.id = "web";
     native.on = false;
     el = startTour();
     while (tour._tour.step().id !== "finish") A.tourNext();
@@ -231,6 +278,14 @@ describe("two small fixes on Today", () => {
     const em = css.match(/\.zt-pill em\{[^}]*\}/)[0];
     expect(em).not.toMatch(/nowrap|ellipsis/);
     expect(css).toMatch(/\.zt-pill em \.nw\{white-space:nowrap\}/);
+  });
+  it("How statuses work puts swiping first, with tapping and press and hold as also working", () => {
+    expect(GUIDE.stLead(true)).toMatch(/^Each prayer gets one status. On Today, swipe a prayer right for on time, and keep going for congregation. Swipe left for every other choice./);
+    expect(GUIDE.stLead(true)).toContain("Tapping also works: once for on time, again for congregation, a third time to clear it.");
+    expect(GUIDE.stLead(false)).toMatch(/^Each prayer gets one status. On Today, swipe a prayer right for on time, and left for every other choice./);
+    expect(GUIDE.stLead(false)).not.toContain("congregation");
+    for (const c of [true, false]) expect(GUIDE.stLead(c)).toContain("Press and hold, or ⋯, also has every choice.");
+    expect(GUIDE.prayerP).toBeUndefined(); expect(GUIDE.prayerAltP).toBeUndefined();
   });
   it("Help's Replay row says what the tour covers", () => {
     expect(GUIDE.replaySub).toBe("A one-minute look at Today, the calendar, Read and Progress");

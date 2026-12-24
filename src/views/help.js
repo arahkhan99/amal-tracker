@@ -6,6 +6,7 @@ import { esc } from "../util.js";
 import { isOn } from "../features.js";
 import { GUIDE as G, STATUS, COMMON, SETTINGS, SETTINGS_X } from "../strings.js";
 import { READING, applyReading, readingOf, replayTour, markHelpOpened } from "../guide.js";
+import { logButtons } from "../today.js";
 
 const infoSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>';
 
@@ -75,7 +76,7 @@ function statusPage(h) {
     ...(ex ? [item("excused", STATUS.excused, G.stItems.excused)] : []),
     item("", G.stNotLogged, G.stNotLoggedP),
   ].join("");
-  return `${h.head(G.howStatus, "A.settingsBack()")}<p class="spage-lead">${esc(G.stLead)}</p>
+  return `${h.head(G.howStatus, "A.settingsBack()")}<p class="spage-lead">${esc(G.stLead(logButtons(S).includes("congregation")))}</p>
   <section class="sgroup"><div class="card scard hp-list">${items}</div></section>
   ${textCard(G.stStreaks, [G.stStreakAll, G.stStreakOnTime, G.stStreakSame, ex ? G.stStreakExcused : "", G.stStreakToday])}
   ${textCard("", [isOn(S, "sunnah") ? G.stSunnah : "", G.stChange])}<div class="space"></div>`;

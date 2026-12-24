@@ -1,15 +1,17 @@
 /* The onboarding tour: a calm spotlight tour of Today, offered on You're all set ("Show me around") and replayed from
    Settings → Help & feedback. Steps come from guide.tourSteps (steps for features that are off are left out):
-   the arch · the current prayer's row (the tap cycle) · the calendar (a mini week and a day ahead's real times) ·
+   the arch · the current prayer's row (a short swipe demo) · the calendar (a mini week and a day ahead's real times) ·
    Good deeds and Make-ups · Read and Progress · your initial (Settings) · Log from anywhere (You're all set on the web).
    The overlay sits in #phone, outside the views, so Today's redraws never remove it; the page behind is inert while
    it shows. Skip, Start, Escape and the phone's back button all end it (main.js). Approved design:
    design-review/mockups2/redesign/onboarding (proto.js, proto.css). */
 import { S, UI, A, $, NOW, todayKey, onRender, commit } from "../app.js";
 import * as store from "../store.js";
-import { GUIDE as G, TOUR as T, SETUP_X, APP } from "../strings.js";
+import { Capacitor } from "@capacitor/core";
+import { GUIDE as G, TOUR as T, SETUP_X, APP, ROW_SWIPE as RS, NOTIFY, prayerName } from "../strings.js";
+import { NOTIFY_ACTION } from "../notify.js";
 import { PRAYERS, esc, fmt12, dkey, addDays } from "../util.js";
-import { timesFor, currentWindow, nextPrayer } from "../times.js";
+import { timesFor, currentWindow, nextPrayer, ishaBestBefore } from "../times.js";
 import { isNative } from "../platform.js";
 import { tourSteps, tourDue, endTour, tipDue, dismissTip } from "../guide.js";
 import { ic, pName, statusMark } from "./home.js";
@@ -20,7 +22,6 @@ let steps = null, idx = 0, el = null, returnFocus = null, starting = false;
 const P = {
   book: '<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/>',
   bars: '<path d="M6 20V11M12 20V4M18 20v-6"/>',
-  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
@@ -29,11 +30,29 @@ const chip = (inner, label = "") => `<span class="tour-ic"${label ? ` role="img"
 const para = h => (h ? `<p>${h}</p>` : "");
 const dots = (n, of) => `<span class="tour-dots" role="img" aria-label="${esc(G.stepOf(n, of))}">${Array.from({ length: of }, (_, i) => `<i class="${i + 1 === n ? "on" : i + 1 < n ? "past" : ""}"></i>`).join("")}</span>`;
 
-/** Not yet → On time (1 tap) → In congregation (2 taps): the tap cycle, drawn with Today's own marks. */
-function cycle() {
-  const st = (mark, label, sub) => `<span class="st">${mark}<b>${esc(label)}</b><small>${sub ? esc(sub) : "&nbsp;"}</small></span>`;
-  const ar = `<span class="ar">${svg("arrow")}</span>`;
-  return `<div class="tour-cycle" aria-hidden="true">${st(statusMark(null, "z-u"), T.notYet, "")}${ar}${st(statusMark("ontime"), T.onTime, T.taps(1))}${ar}${st(statusMark("congregation"), T.inCong, T.taps(2))}</div>`;
+/** The prayer that's in now (or the next one): { p, at, key, date }, for the swipe demo and the finish card. */
+function nowPrayer() {
+  const now = NOW(), cw = currentWindow(now, S.settings), nx = nextPrayer(now, S.settings);
+  const p = cw?.p || nx.p;
+  return { p, at: cw ? timesFor(cw.date, S.settings)[p] : nx.time, key: cw ? dkey(cw.date) : todayKey(), date: cw ? cw.date : nx.time };
+}
+
+/* The swipes on a prayer row (src/row-swipe.js), as a short loop in Today's own colours: the row slides right over a
+   soft green ✓ On time, further over a deep green ✓✓ In congregation (not for sisters: logButtons has none), then
+   left over a grey ⋯ Options. With reduced motion the same moments are still frames, one under the other. */
+const SW_ICON = {
+  one: svg("check"),
+  two: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5l4.2 4.2L15 8.4"/><path d="M11 16.2l.5.5L21.5 7"/></svg>',
+  more: '<svg viewBox="0 0 24 24" aria-hidden="true" class="fill"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>',
+};
+export function swipeDemo(cong = true) {
+  const { p, at, key } = nowPrayer();
+  const bg = (cls, icon, label) => `<span class="sw-bg ${cls}"><span class="sw-i">${icon}</span><b>${esc(label)}</b></span>`;
+  const layers = bg("l1", SW_ICON.one, RS.ontime) + (cong ? bg("l2", SW_ICON.two, RS.congregation) : "") + bg("r", SW_ICON.more, RS.more);
+  const row = f => `<span class="sw-row">${f ? '<i class="sw-f"></i>' : ""}<span class="nm">${esc(pName(p, key))}</span><span class="tm">${esc(fmt12(at))}</span>${statusMark(null, "z-now")}</span>`;
+  const box = cls => `<div class="tour-sw ${cls}">${layers}${row(cls === "anim")}</div>`;
+  const frames = ["at-ontime", ...(cong ? ["at-cong"] : []), "at-more"].map(box).join("");
+  return `<div class="tour-swd${cong ? "" : " sis"}" aria-hidden="true">${box("anim")}<div class="tour-sw-frames">${frames}</div></div>`;
 }
 
 /* A week in the calendar: three days back (what was logged), today, three days ahead; the last one chosen, its real
@@ -68,7 +87,7 @@ const TEXT = {
     if (s.variant === "remember") return [T.nowT, para(T.remP) + para(T.remTools(q, m))];
     return [T.nowT, para(T.nowP) + para(T.nowTools(q, m, s.sunnah))];
   },
-  row: s => [T.rowT, cycle() + para(esc(T.rowP[s.variant] || T.rowP.brother)) + para(T.holdP(s.excused))],
+  row: s => [T.rowT, swipeDemo(s.variant !== "sister") + para(esc(T.rowP[s.variant] || T.rowP.brother)) + para(T.leftP(s.excused)) + `<p class="tour-note">${esc(T.tapP)}</p>`],
   cal: () => [T.calT, calWeek() + para(esc(T.calP))],
   pills: s => (s.variant === "both" ? [T.pillsT, para(T.pillsDeeds) + para(T.pillsMk)]
     : s.variant === "deeds" ? [T.deedsT, para(esc(T.deedsP))] : [T.mkT, para(esc(T.mkP))]),
@@ -81,20 +100,24 @@ const TEXT = {
   me: s => [T.meT, para(esc(T.meP(s.pv))) + para(T.meAgain)],
 };
 
-/** The finish card on the phone app: a reminder and the widget, with the prayer that's in now (or next). */
-function finishNative(n, of) {
-  const now = NOW(), cw = currentWindow(now, S.settings), nx = nextPrayer(now, S.settings);
-  const p = cw?.p || nx.p, at = cw ? timesFor(cw.date, S.settings)[p] : nx.time, key = cw ? dkey(cw.date) : todayKey();
+/** The finish card on the phone app: a reminder (its real buttons, notify.js) and the widget, with the prayer that's
+    in now (or next); then the app-icon shortcuts, and on iPhone Siri. */
+function finishNative(n, of, ios) {
+  const { p, key, date } = nowPrayer();
   const nm = pName(p, key), sister = store.genderOf(S) === "f";
-  const acts = sister ? [SETUP_X.remOnTime] : [SETUP_X.remCong, SETUP_X.remOnTime];
+  // the reminder's own words (notify.js planNotifications): ʿIshāʾ's says when it is best prayed by
+  const ti = p === "Isha" ? NOTIFY.begunTitle(nm) : NOTIFY.prayerTitle(nm);
+  const bd = p === "Isha" ? NOTIFY.bestBeforeBody(fmt12(ishaBestBefore(date, S.settings))) : NOTIFY.prayerBody(nm);
+  const A_ = NOTIFY_ACTION, acts = sister ? [A_.ontime, A_.snooze] : [A_.congregation, A_.ontime, A_.snooze];
   const left = $("#v-home .zt-hero .zt-cd")?.textContent || "";
   const i = PRAYERS.indexOf(p);
   const rings = PRAYERS.map((_, j) => (j < i ? `<i class="d">${svg("check")}</i>` : j === i ? `<i class="n"></i>` : "<i></i>")).join("");
   return `<div class="tour-card tour-fin" tabindex="-1"><h3 id="tourT">${esc(T.finT)}</h3><div id="tourP"><p class="tour-fin-p">${T.finP}</p></div>
     <p class="tour-lbl" aria-hidden="true">${esc(T.finRem)}</p>
-    <div class="tour-notif" aria-hidden="true"><div class="h"><img src="logo/zad-symbol.png" alt="">${esc(APP.name)}<span>${esc(SETUP_X.now)}</span></div><b class="ti">${esc(nm)} · ${esc(fmt12(at))}</b><p class="bd">${esc(SETUP_X.notifBody(nm))}</p><div class="acts">${acts.map(a => `<span>${esc(a)}</span>`).join("")}</div></div>
+    <div class="tour-notif" aria-hidden="true"><div class="h"><img src="logo/zad-symbol.png" alt="">${esc(APP.name)}<span>${esc(SETUP_X.now)}</span></div><b class="ti">${esc(ti)}</b><p class="bd">${esc(bd)}</p><div class="acts">${acts.map(a => `<span>${esc(a)}</span>`).join("")}</div></div>
     <p class="tour-lbl" aria-hidden="true">${esc(T.finWid)}</p>
     <div class="tour-wid" aria-hidden="true"><span class="t"><b>${esc(nm)}</b>${left ? `<small>${esc(left)}</small>` : ""}</span><span class="ps">${rings}</span></div>
+    <p class="tour-fin-p tour-fin-more" id="tourP2">${esc(T.finMore(ios, prayerName(p)))}</p>
     <p class="tour-foot">${esc(T.finFoot)}</p>${dots(n, of)}<button type="button" class="tour-start" onclick="A.tourEnd()">${esc(G.start)}</button></div>`;
 }
 const finishWeb = (n, of) => `<div class="tour-card" tabindex="-1"><img class="tour-logo" src="logo/zad-symbol@2x.png" alt="" width="46" height="58"><h3 id="tourT">${esc(G.finishT)}</h3><p id="tourP">${esc(G.finishP)}</p>${dots(n, of)}<button type="button" class="tour-start" onclick="A.tourEnd()">${esc(G.start)}</button></div>`;
@@ -152,7 +175,8 @@ function draw() {
   el.setAttribute("aria-labelledby", "tourT"); el.setAttribute("aria-describedby", "tourP");
   if (step.id === "finish") {
     el.className = "tour fin";
-    el.innerHTML = step.variant === "native" ? finishNative(n, of) : finishWeb(n, of);
+    if (step.variant === "native") el.setAttribute("aria-describedby", "tourP tourP2");
+    el.innerHTML = step.variant === "native" ? finishNative(n, of, step.ios) : finishWeb(n, of);
     el.querySelector(".tour-card").focus({ preventScroll: true }); // the dialog itself: read as title + text, Tab reaches Start
     return;
   }
@@ -230,8 +254,10 @@ A.firstTipGot = kind => {
 function env() {
   const hero = q('#v-home .zt-hero [data-f="pray"]') ? "pray" : q('#v-home .zt-hero [data-f="hmore"]') ? "remember" : "next";
   return { hero, chips: !!q("#v-home .zt-hero .zt-chips"), mkPill: !!q('#v-home [data-f="mkline"]'),
-    // the phone app ends on Log from anywhere (a dev-only flag lets the screenshot script show it on the web)
-    native: isNative() || !!(import.meta.env?.DEV && globalThis.__zadNativeTour) };
+    // the phone app ends on Log from anywhere (a dev-only flag lets the screenshot script show it on the web;
+    // __zadNativeTour = "ios" shows the iPhone card)
+    native: isNative() || !!(import.meta.env?.DEV && globalThis.__zadNativeTour),
+    ios: Capacitor.getPlatform() === "ios" || !!(import.meta.env?.DEV && globalThis.__zadNativeTour === "ios") };
 }
 function start() {
   starting = false;
