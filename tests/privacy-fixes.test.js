@@ -46,7 +46,7 @@ vi.mock("../src/cloud.js", () => ({
   hijriEditors: {}, refreshHijriCommittee: async () => false, saveCommitteeMonth() {}, agreeConsent() {},
 }));
 vi.mock("../src/notify.js", () => ({
-  reschedule() {}, askForExactAlarms: async () => true, exactAlarmStatus: async () => true,
+  reschedule() {}, askForExactAlarms: async () => true, exactAlarmStatus: async () => true, SNOOZE_MINS: [5, 10, 15, 20, 30], snoozeMinOf: st => st?.snoozeMin || 10,
   cancelAllReminders: async () => { calls.push("cancelAllReminders"); },
 }));
 vi.mock("../src/widget-bridge.js", () => ({

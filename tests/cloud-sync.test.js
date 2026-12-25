@@ -368,11 +368,13 @@ describe("document size guard", () => {
     expect(a.mod.yearDocs(a.S.days).map(d => d.id).filter(id => id.startsWith("2026"))).toHaveLength(12);
   });
 
-  it("trimTools: reader progress the merge brought back is cut to what the readers keep (adhkar 40, afterSalah 14)", async () => {
+  it("trimTools: reader progress the merge brought back is cut to what the readers keep (adhkar 40, afterSalah 14, read 40, ...)", async () => {
     const a = await phone();
     const { trimTools, TOOL_DAYS } = a.mod;
     const days = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [`2026-${String(1 + Math.floor(i / 28)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`, { morning: { c: { 1: [3] }, done: 1 } }]));
     a.S.tools = { adhkar: days(100), afterSalah: days(50), read: days(100) };
+    // a counted reading on the oldest day of the read history: copied into the day log before the trim cuts it
+    a.S.tools.read["2026-01-01"].mulk = 1.76e12;
     // the cloud copy has the old days the reader dropped here; the merge joins them back
     const remote = JSON.parse(JSON.stringify(a.S));
     a.S.tools.adhkar = Object.fromEntries(Object.entries(a.S.tools.adhkar).slice(-40));
@@ -381,13 +383,20 @@ describe("document size guard", () => {
     const t = trimTools(merged);
     expect(Object.keys(t.tools.adhkar)).toEqual(Object.keys(merged.tools.adhkar).sort().slice(-TOOL_DAYS.adhkar));
     expect(Object.keys(t.tools.afterSalah)).toHaveLength(14);
-    expect(Object.keys(t.tools.read)).toHaveLength(100); // Provisions count from it: untouched
+    // the read history is cut too (store.backfillReads copied its counted readings into day.reads first)
+    expect(Object.keys(t.tools.read)).toEqual(Object.keys(merged.tools.read).sort().slice(-TOOL_DAYS.read));
+    expect(t.tools.read["2026-01-01"]).toBeUndefined();
+    expect(t.days["2026-01-01"].reads).toEqual({ mulk: true });
+    expect(merged.days["2026-01-01"]).toBeUndefined(); // the merged state itself is never modified
     expect(trimTools(t)).toBe(t);
     // and through a real sync, the uploaded main document carries the trimmed maps
     await a.sync();
     const up = JSON.parse(h.docs.get("users/u1").state);
     expect(Object.keys(up.tools.adhkar)).toHaveLength(40);
     expect(Object.keys(up.tools.afterSalah)).toHaveLength(14);
+    expect(Object.keys(up.tools.read)).toHaveLength(40);
+    expect(cloudDays("u1")["2026-01-01"].reads).toEqual({ mulk: true }); // the reading went up in the day log
+    expect(a.S.days["2026-01-01"].reads).toEqual({ mulk: true });
   });
 });
 

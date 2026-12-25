@@ -2,7 +2,7 @@
 
 Reusable answers for Google Play's **Data safety** form and Apple's **App Privacy** labels (and `ios/App/App/PrivacyInfo.xcprivacy`). App: Zad for Android and iPhone, app ID `com.zad.app` on both. The web app is discontinued; GitHub Pages hosts only the landing page and the policy pages.
 
-**Re-audited from the code on 24 Dec 2026** (see `docs/legal/policy-update-2026-12.md`): `src/store.js`, `src/cloud.js`, `src/platform.js`, `src/travel.js`, `src/crash.js`, `src/feedback.js`, `src/widget-bridge.js`, `src/widgets.js`, `src/pending.js`, `src/voice.js`, `src/shortcuts.js`, `src/notify.js`, `src/hijri-committees.js`, `src/views/consent.js`, `src/views/onboarding.js`, `src/views/tools/quran.js`, `firestore.rules`, the Android manifest and widget/tile/notification code, and the iOS widget, App Intents, entitlements and privacy manifest. Re-check this file whenever any of those change.
+**Re-audited from the code on 24 Dec 2026** (see `docs/legal/policy-update-2026-12.md`): `src/store.js`, `src/cloud.js`, `src/platform.js`, `src/geo-cities.js`, `src/travel.js`, `src/crash.js`, `src/feedback.js`, `src/widget-bridge.js`, `src/widgets.js`, `src/pending.js`, `src/voice.js`, `src/shortcuts.js`, `src/notify.js`, `src/hijri-committees.js`, `src/views/consent.js`, `src/views/onboarding.js`, `src/views/tools/quran.js`, `firestore.rules`, the Android manifest and widget/tile/notification code, and the iOS widget, App Intents, entitlements and privacy manifest. Re-check this file whenever any of those change.
 
 Public pages: privacy `https://arahkhan99.github.io/amal-tracker/privacy.html`, consumer health data `.../health-data.html`, terms `.../terms.html`, account deletion `.../delete-account.html`, licences `.../licenses.html`. (`health-data.html` and `licenses.html` must be added to `.github/workflows/pages.yml` before they are deployed.)
 
@@ -13,17 +13,17 @@ Public pages: privacy `https://arahkhan99.github.io/amal-tracker/privacy.html`, 
   - Widget snapshot and one-tap queue: Android SharedPreferences `zad_widgets` (`snapshot`, `pendingLogs`, `reminders`, `shortcuts`); iOS App Group `group.com.zad.app` UserDefaults (`snapshot`, `pendingLogs`, `reminders`) and `zadQuickActions`. The snapshot holds a few days' prayer times, statuses, **excused flags**, today's deeds, make-up count and gender. No native code makes a network request.
   - Quick Settings tile, ongoing "Now" notification (off by default), reminder Snooze (re-posted locally), app-icon shortcuts.
   - Siri / App Intents (iOS 17+): run on the device (`openAppWhenRun = false`, `authenticationPolicy = .alwaysAllowed`), read the App Group snapshot and queue a log (`src: "siri"`). No `INInteraction`/donations. Apple processes the voice request and the reply dialog under its own policy; that is not collection by the developer.
+  - **City search** (Settings → Location → Choose a city, and set-up): done on the phone over the bundled GeoNames city list `public/geo/cities.json` (`src/geo-cities.js`, loaded from the app's own files on the first search). The search text is **never sent anywhere** and not stored. When a BigDataCloud lookup fails, `cityName()` names the place from the same list (nearest town within 30 km), also on the phone.
   - Place-name cache `zad-geo-names` (up to 60 ~5 km cells, 180-day TTL), committee cache `zad-hijri-committees`, the Qurʾān reader's random per-phone label `zad-dev`.
 - **Data leaves the device only in these cases:**
   1. **Cloud backup** (optional; Google sign-in, Sign in with Apple built but hidden until `APPLE_READY` in `src/views/consent.js` is true). Explicit consent checkbox first. The whole tracker state goes to Cloud Firestore `users/{uid}` and `users/{uid}/years/{yyyy}`; Firebase Auth keeps the account.
   2. **Feedback** while signed in: Firestore `feedback/{id}` with uid. Signed out: the user's own mail app.
   3. **Moon-sighting committee** (signed in, if the user follows one): reads `hijriCommittees/*`; invited editors write months with `updatedBy` = uid.
   4. **Place name** (BigDataCloud): the phone's own current position, rounded to 2 dp, only when no cached name for that ~5 km cell exists (or it is older than 180 days). Triggered by "Use my current location" and by the travel check (`src/travel.js`: on start/foreground, at most every 10 min, only if permission is already granted, updates past **3 km**; on by default for GPS-chosen locations; never in the background).
-  5. **City search** (Open-Meteo): the search text.
-  6. **Crash reports** (Firebase Crashlytics): **opt-in** (this phone's answer, localStorage `zad-crash-reports` via `store.crashChoice()`, must be true; asked in set-up "Help us fix bugs?"; native auto-collection disabled in the manifest/Info.plist until enabled). Currently linked into the **Android** build only (`CapApp-SPM/Package.swift` has no Crashlytics), so iOS neither asks nor shows the switch (`crash.js crashSupported`). Since 24 Dec 2026 the answer is per phone: never backed up, synced, merged or restored.
+  5. **Crash reports** (Firebase Crashlytics): **opt-in** (this phone's answer, localStorage `zad-crash-reports` via `store.crashChoice()`, must be true; asked in set-up "Help us fix bugs?"; native auto-collection disabled in the manifest/Info.plist until enabled). Currently linked into the **Android** build only (`CapApp-SPM/Package.swift` has no Crashlytics), so iOS neither asks nor shows the switch (`crash.js crashSupported`). Since 24 Dec 2026 the answer is per phone: never backed up, synced, merged or restored.
 - **Location is rounded to about 1 km** (`roundCoord()` in `src/util.js`, 2 decimals, at most ~785 m off). Google Play counts this as **Precise location** (Play's "approximate" is ≥ 3 km²); Apple counts it as **Coarse Location** (fewer than 3 decimals). See open question 3.
 - No ads, no analytics, no advertising ID, no tracking. Nothing is sold. No Firebase Analytics (`IS_ANALYTICS_ENABLED false`, no analytics dependency).
-- All network traffic is HTTPS (Firebase, BigDataCloud, Open-Meteo, GitHub Pages).
+- All network traffic is HTTPS (Firebase, BigDataCloud, GitHub Pages).
 - Firestore rules: only the signed-in owner can read or write `users/{uid}/**`; feedback is create-only plus read/delete of one's own; committees are readable by signed-in users and writable by listed editors only. Tests: `npm run test:rules`.
 - Firestore location: `nam5` (United States multi-region).
 - Account deletion (`deleteAccount()` in `src/cloud.js`): deletes the user's `feedback` docs, all `years/*`, `users/{uid}`, revokes the Apple token (Apple users), then deletes the Auth user. Committee `updatedBy` entries are **not** deleted.
@@ -39,7 +39,7 @@ Public pages: privacy `https://arahkhan99.github.io/amal-tracker/privacy.html`, 
 | **Email address** (Google email, Apple email or private relay) | Firebase Auth; optional reply email on feedback (pre-filled with the sign-in email unless it is a relay address) | Only with cloud backup / signed-in feedback | Yes | No | No | Yes | Yes | Yes | Account management; developer communications |
 | **User ID** (Firebase uid) | Firebase Auth | Only with cloud backup | Yes | No | No | Yes | Yes | Yes | Account management; keys the user's documents |
 | **Location**: rounded coordinates and place label | Device location (rounded at once) or a searched city | Yes: (a) to BigDataCloud for the place name, not stored by us; (b) in Firestore settings with cloud backup | (a) No (b) Yes | No | No (service provider / user-initiated) | Yes | (b) Yes | Yes (city search instead; skip in onboarding) | App functionality |
-| **City search text** | Typed by the user | Yes, to Open-Meteo, not stored | No | No | No | Yes | Nothing stored | Yes | App functionality |
+| **City search text** | Typed by the user | **No.** Searched on the phone (bundled GeoNames list); nothing is sent or stored | n/a | n/a | n/a | n/a | n/a | n/a | App functionality |
 | **Religious practice**: prayer, sunnah, Witr, remembrance, good-deeds, Qurʾān reading (pages, active seconds per phone label, goal), make-ups, madhhab, provisions/levels | User | Only with cloud backup | Yes | No | No | Yes | Yes | Yes | App functionality; backup and sync |
 | **Excused days** (ḥayḍ/nifās): `day.excused`, `excusedMode.since`, prayers logged "excused", remembrance on excused days | User | Only with cloud backup | Yes | No | No | Yes | Yes | Yes (Settings → Excused days) | App functionality. **Health data** (GDPR Art. 9; WA/NV/CT consumer health data) |
 | **User content**: deed notes, day notes, custom deed names, tool progress | User | Only with cloud backup | Yes | No | No | Yes | Yes | Yes | App functionality |
@@ -52,7 +52,7 @@ Public pages: privacy `https://arahkhan99.github.io/amal-tracker/privacy.html`, 
 | Widgets, tile, notifications, shortcuts, Siri | On device | **No** | n/a | n/a | n/a | n/a | n/a | n/a | Logging and display |
 | Backup/CSV files | Settings → Back up to a file / Export my data | No (system share sheet; the user picks the destination) | n/a | n/a | n/a | n/a | n/a | n/a | User export |
 
-Note 1. Play's "sharing" excludes transfers to service providers that process data on your behalf and transfers the user starts for a specific result. BigDataCloud and Open-Meteo calls fit both: **not shared**. They are still **collected**, processed ephemerally on our side.
+Note 1. Play's "sharing" excludes transfers to service providers that process data on your behalf and transfers the user starts for a specific result. BigDataCloud calls fit both: **not shared**. They are still **collected**, processed ephemerally on our side.
 
 ## Third-party services
 
@@ -63,13 +63,12 @@ Note 1. Play's "sharing" excludes transfers to service providers that process da
 | Firebase Crashlytics (Google) | Android app (iOS once linked) | See the crash-data row | Only after opt-in |
 | Sign in with Google / Sign in with Apple | App | Sign-in request; Apple token revoked on account deletion | Sign-in, re-confirmation, deletion |
 | BigDataCloud (`api.bigdatacloud.net/data/reverse-geocode-client`) | `src/platform.js` `cityName()` | Coordinates rounded to 2 dp, IP, user agent | Place name needed for an uncached ~5 km cell |
-| Open-Meteo geocoding (`geocoding-api.open-meteo.com/v1/search`) | `src/platform.js` `searchCity()` | Search text, IP | City search |
 | Apple Siri | iOS App Intents | Voice phrase and Zad's reply dialog (Apple's processing) | User invokes Siri / Shortcuts |
 | Firebase App Distribution / App Tester, TestFlight | Test builds only | Tester email and device info collected by Google/Apple | Testers. Not a Data safety item |
 | GitHub Pages | Landing and policy pages only | IP, user agent | Opening the pages |
 | Google Fonts | **Only the policy pages** (`public/*.html`, `site/index.html`) | IP, user agent, referrer | Opening a policy page. The app bundles its fonts (`@fontsource`, `public/quran/fonts`) |
 
-The app downloads **no remote content**: Qurʾān text, layouts, translation and fonts are bundled (`src/tools/quran-data.js` loads relative `quran/` paths).
+The app downloads **no remote content**: Qurʾān text, layouts, translation and fonts are bundled (`src/tools/quran-data.js` loads relative `quran/` paths), and so is the city list (`src/geo-cities.js` loads the relative `geo/cities.json`).
 
 ## Google Play Data safety form
 
@@ -95,7 +94,7 @@ The app downloads **no remote content**: Qurʾān text, layouts, translation and
 | App info and performance → **Other app performance data** (app version, platform, device model on feedback when ticked) | Yes | No | No | Optional | Developer communications |
 | Device or other IDs → **Device or other IDs** (Crashlytics installation IDs) | Yes | No | No | Optional (opt-in) | Analytics |
 
-Do not declare: Approximate location (the app has one rounded location, Precise under Play's rule), Financial info, Fitness info, Messages, Photos and videos, Audio, Files and docs, Calendar, Contacts, Web browsing, App interactions, In-app search history (city search is ephemeral and not stored; if Play review disagrees, add App activity → In-app search history, ephemeral).
+Do not declare: Approximate location (the app has one rounded location, Precise under Play's rule), Financial info, Fitness info, Messages, Photos and videos, Audio, Files and docs, Calendar, Contacts, Web browsing, App interactions, In-app search history (city search runs on the phone; the text never leaves it and is not stored).
 
 For every declared type: **not** used for Advertising or marketing, Fraud prevention or Personalization; **not** sold; **not** used for tracking.
 

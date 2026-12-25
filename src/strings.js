@@ -657,6 +657,8 @@ export const NOTIFY = {
   eveningBody: "A few things are still unlogged today. Take a minute to fill them in.",
   seerahTitle: "Weekly sīrah moment",
   durudTitle: "Friday durūd",
+  // the reminders' Snooze button; its length is chosen in Settings → Reminders (settings.snoozeMin, notify.js)
+  snoozeAction: m => `Snooze ${m} min`,
 };
 
 /* ---------- Settings ---------- */
@@ -670,6 +672,8 @@ export const SETTINGS = {
   preQadaSub: "Nudge when the window is nearly over and nothing is logged",
   preQadaMin: n => `${n} min before the window ends`,
   leadToast: m => `Reminder ${plural(m, "minute")} before a make-up`,
+  snoozeLen: "Snooze length", snoozeLenSub: "How long Snooze puts a prayer reminder off",
+  snoozeToast: m => `Snooze puts a reminder off for ${plural(m, "minute")}`,
   makeupNudge: "Make-up nudge", makeupNudgeSub: "“Still time to make up ʿAsr today” · before ʿIshāʾ ends",
   prayerAlerts: "Prayer time alerts", prayerAlertsSub: "At the start of each prayer",
   evening: "Evening check-in", eveningSub: "9:30 PM, only if something is unlogged",
@@ -699,11 +703,11 @@ export const SETTINGS = {
   locUses: label => `${label} · uses your location`,
   useMyLocation: "Use my current location",
   orSearch: "Or search for a city", cityPlaceholder: "e.g. London, Karachi, Toronto",
-  locNote: "Prayer times are calculated on your phone from these coordinates, so they work offline. Looking up a city name needs internet once.",
+  locNote: "Prayer times are calculated on your phone from these coordinates, so they work offline. City search works offline too; naming your current location needs internet once.",
   finding: "Finding your location…",
   locSetToast: label => `Location set: ${label}`,
   locFailed: "Couldn't get your location. Try searching instead.",
-  searching: "Searching…", searchFailed: "Couldn't search. Check your internet connection.", noMatches: "No matches.",
+  searching: "Searching…", searchFailed: "Couldn't search. Please try again.", noMatches: "No matches.",
   // method
   method: "Calculation method", methodLead: "Use the one your local masjid follows.",
   // name
@@ -759,6 +763,7 @@ export const SETTINGS = {
   delAuthToast: "Sign-in not deleted yet", delToast: "Account not deleted",
   deletedToast: "Your account and cloud backup were deleted",
   // exact alarms
+  exactTitle: "Alarms & reminders",
   exactOff: "Off · reminders can be a few minutes late. Tap to allow",
   exactOn: "Reminders will arrive on time",
   exactStillOff: "Still off · you can allow it under Alarms & reminders",
@@ -1615,7 +1620,7 @@ export const TOUR = {
   meAgain: "You can take this tour again from <b>Help &amp; feedback</b>.", // HTML
   // 7 · log from anywhere (the phone app; the web build ends on GUIDE.finishT)
   finT: "Log from anywhere",
-  finP: "Log a prayer from its reminder, or snooze it for 10 minutes. A Zad widget logs in one tap, then moves on to the next prayer.",
+  finP: m => `Log a prayer from its reminder, or snooze it for ${m} minutes. A Zad widget logs in one tap, then moves on to the next prayer.`,
   // under the widget: the app-icon shortcuts, and Siri on iPhone only (iOS 17+; src/voice.js, ZadVoice.swift)
   finMore: (ios, p) => `Press and hold the Zad icon for shortcuts.${ios ? ` Or say “Hey Siri, log ${p} in Zad”.` : ""}`,
   finRem: "Reminder", finWid: "Home-screen widget",

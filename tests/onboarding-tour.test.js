@@ -207,13 +207,21 @@ describe("the tour on Today", () => {
     while (tour._tour.step().id !== "finish") A.tourNext();
     expect(el.innerHTML).toContain('<div class="acts"><span>On time</span><span>Snooze 10 min</span></div>');
   });
+  it("the reminder's Snooze shows the length chosen in Settings", () => {
+    reset({ gender: "f" }); native.on = true;
+    S.settings.snoozeMin = 20;
+    const el = startTour();
+    while (tour._tour.step().id !== "finish") A.tourNext();
+    expect(el.innerHTML).toContain('<div class="acts"><span>On time</span><span>Snooze 20 min</span></div>');
+    expect(el.innerHTML).toContain(TOUR.finP(20));
+  });
   it("ends with Log from anywhere on the phone app, and You're all set on the web", () => {
     native.on = true;
     let el = startTour();
     while (tour._tour.step().id !== "finish") A.tourNext();
     expect(el.innerHTML).toContain(TOUR.finT);
     expect(el.innerHTML).toContain(TOUR.finFoot);
-    expect(el.innerHTML).toContain(TOUR.finP);
+    expect(el.innerHTML).toContain(TOUR.finP(10));
     // the reminder's own words and real buttons (notify.js), Snooze included
     expect(el.innerHTML).toContain(`<b class="ti">${NOTIFY.prayerTitle("ʿAsr")}</b><p class="bd">${NOTIFY.prayerBody("ʿAsr").replaceAll("'", "&#39;")}</p>`);
     expect(el.innerHTML).toContain("<span>In congregation</span><span>On time</span><span>Snooze 10 min</span>");

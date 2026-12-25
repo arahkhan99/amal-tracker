@@ -42,6 +42,11 @@ export default defineConfig({
           urlPattern: ({ url }) => url.pathname.includes("/quran/"),
           handler: "CacheFirst",
           options: { cacheName: "zad-quran", expiration: { maxEntries: 400 }, cacheableResponse: { statuses: [0, 200] } },
+        }, {
+          // The offline city list (public/geo, about 2 MB): fetched on the first city search, then kept the same way
+          urlPattern: ({ url }) => url.pathname.includes("/geo/"),
+          handler: "CacheFirst",
+          options: { cacheName: "zad-geo", expiration: { maxEntries: 4 }, cacheableResponse: { statuses: [0, 200] } },
         }],
       },
     }),

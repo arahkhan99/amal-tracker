@@ -175,6 +175,6 @@ for (const key of pick) {
 
 await browser.close();
 server.close();
-const real = errors.filter(e => !/bigdatacloud|open-meteo|Failed to load resource/.test(e));
+const real = errors.filter(e => !/bigdatacloud|Failed to load resource/.test(e));
 console.log(real.length ? "CONSOLE ERRORS:\n" + real.join("\n") : "no console errors");
 process.exit(real.length ? 1 : 0);

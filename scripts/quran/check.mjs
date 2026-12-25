@@ -55,6 +55,12 @@ assert.match(await Q.getTranslation("pickthall", 2, 255), /^Allah! There is no G
 assert.match(await Q.getTranslation("pickthall", 1, 7), /^The path of those whom Thou hast favoured;.*go astray\.$/);
 assert.match(await Q.getTranslation("pickthall", 4, 173), /^Then, as for those who believed.*helper\.$/);
 assert.match(await Q.getTranslation("pickthall", 106, 4), /hunger.*fear/);
+// surahs 6–38 (scan transcription): 1930 wording and the print's numbering differences mapped to Kufi
+assert.match(await Q.getTranslation("pickthall", 9, 31), /There is no god save Him\./); // Tanzil: "no Allah"
+assert.match(await Q.getTranslation("pickthall", 6, 73), /^He it is Who created the heavens.*the Wise, the Aware\.$/); // printed 73 + 74
+assert.match(await Q.getTranslation("pickthall", 10, 1), /^Alif\. Lâm\. Râ\. These are verses of the wise Scripture\.$/); // printed 1 + 2
+assert.match(await Q.getTranslation("pickthall", 36, 35), /^that they may eat of the fruit thereof/); // printed within 34
+assert.match(await Q.getTranslation("pickthall", 38, 1), /^Ṣad\. By the renowned Qur'ân,$/); // printed 1 + 2
 assert.match(await Q.getTranslation("pickthall", 114, 6), /^Of the jinn and of mankind\.?$/);
 const info = await Q.getTranslationInfo("pickthall");
 console.log(`pickthall: edited (Tanzil) surahs = ${info.editedSurahs.length ? info.editedSurahs[0] + "–" + info.editedSurahs.at(-1) + " (" + info.editedSurahs.length + ")" : "none"}`);

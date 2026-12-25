@@ -143,7 +143,10 @@ export function normalize(s, now = new Date()) {
   out.days = s.days || {};
   out.excusedMode = s.excusedMode?.since ? s.excusedMode : null;
   out.version = VERSION;
-  return out;
+  // Every counted reading the readers' own history holds goes into the day log too (backfillReads; on load, a restored
+  // backup and a cloud copy taken in a merge), so a sync can trim that history without changing a count. Idempotent;
+  // if it fails it is only skipped (the next sync's trim fills before it cuts), never the load.
+  try { return backfillReads(out, { today: dkey(now) }); } catch (e) { return out; }
 }
 
 /**
@@ -197,10 +200,10 @@ function newerConsent(a, b, scope = "") {
   return a;
 }
 
-export function load(storage = globalThis.localStorage) {
+export function load(storage = globalThis.localStorage, now = new Date()) {
   try {
     const raw = storage?.getItem(KEY);
-    if (raw) { const s = JSON.parse(raw); moveCrashChoice(s, storage); return normalize(s); }
+    if (raw) { const s = JSON.parse(raw); moveCrashChoice(s, storage); return normalize(s, now); } // normalize fills day.reads (backfillReads)
   } catch (e) { /* fall through to a fresh state */ }
   return defaultState();
 }
@@ -306,7 +309,7 @@ export function applyGender(S, g, { todayKey: key, excusedPrayers = [], undoHome
  *   witrAuto?: true                    // Witr was marked missed automatically because ʿIshāʾ was missed
  *   excused?: true                     // excused day (hayd / nifas): unlogged prayers count as excused
  *   remember?: { Fajr: true, ... }     // remembrance at prayer time, only on excused prayers (setRemember)
- *   reads?: { hizb: true, mulk: true, kahf: true, manzil: true, yasinAm: true, yasinPm: true } // readings done in Read (setRead; points.readsByDay)
+ *   reads?: { hizb: true, mulk: true, kahf: true, manzil: true, yasinAm: true, yasinPm: true, durud: true } // readings done in Read and the readers (setRead, backfillReads; points.readsByDay)
  *   quran?: { pages: ["indopak15:12"], sec: { [phone]: s }, manual: [{ id, unit, n, at, e } | { id, del }] } // Qurʾān goal reading (src/quran-goal.js, mergeQuranDay)
  *   first?: ms                        // when the user first logged anything for this day; set once (markLogged)
  *   u: ms                              // last edit, for cloud merges
@@ -543,12 +546,18 @@ export function setRemember(S, key, p, on, now = new Date(), { allowed } = {}) {
   return true;
 }
 /**
- * Mark (or unmark) a reading with no good deed of its own (Hizb, al-Mulk, al-Kahf, the Manzil) as done on day
- * `key`. Read's ticks and the readers call it next to their own state, so Provisions keep counting it after
- * the readers prune their history (points.readsByDay). Not a user log of the day: day.first isn't stamped.
+ * The readings kept in the day log (day.reads): the ones that count as one good deed each in Provisions
+ * (points.READ_IDS) and durūd (a durūd tick or the forty durūd finished, which counts as the salawāt deed when that
+ * deed isn't ticked too: points.countedReads).
+ */
+export const DAY_READS = ["hizb", "mulk", "kahf", "manzil", "yasinAm", "yasinPm", "waqiah", "dukhan", "durud"];
+/**
+ * Mark (or unmark) a reading with no good deed of its own (Hizb, al-Mulk, al-Kahf, the Manzil, Yā-Sīn, ...) or durūd
+ * as done on day `key`. Read's ticks and the readers call it next to their own state, so Provisions keep counting it
+ * after that state is pruned or trimmed (points.readsByDay). Not a user log of the day: day.first isn't stamped.
  */
 export function setRead(S, key, id, on) {
-  if (!["hizb", "mulk", "kahf", "manzil", "yasinAm", "yasinPm", "waqiah", "dukhan"].includes(id)) return false;
+  if (!DAY_READS.includes(id)) return false;
   if (on) {
     const day = ensureDay(S, key);
     if (day.reads?.[id]) return true;
@@ -563,6 +572,148 @@ export function setRead(S, key, id, on) {
     day.u = Date.now();
   }
   return true;
+}
+
+const isDayKey = k => /^\d{4}-\d{2}-\d{2}$/.test(k);
+/**
+ * The counted readings the readers' own dated state holds: { "YYYY-MM-DD": ["mulk", "hizb", ...] } (each id once a
+ * day), from S.tools.read[day] (al-Mulk, al-Kahf and ad-Dukhān under their Friday, Yā-Sīn, al-Wāqiʿah, a durūd tick),
+ * S.tools.manzil[day] (morning or evening), S.tools.durud[day].done (the forty durūd finished) and the Hizb weeks
+ * (S.tools.hizb.weeks[saturday].read[m]: manzil m is the one due on the week's m-th day). The order of the ids is the
+ * order points.readsByDay has always listed them in.
+ */
+export function toolReads(t) {
+  const out = {};
+  if (!isObj(t)) return out;
+  const add = (k, id) => { if (!isDayKey(k)) return; const l = (out[k] ||= []); if (!l.includes(id)) l.push(id); };
+  const read = isObj(t.read) ? t.read : {};
+  for (const [k, r] of Object.entries(read)) for (const id of ["mulk", "kahf", "yasinAm", "yasinPm", "waqiah", "dukhan"]) if (r?.[id]) add(k, id);
+  for (const [k, m] of Object.entries(isObj(t.manzil) ? t.manzil : {})) if (m?.morning || m?.evening) add(k, "manzil");
+  for (const [k, r] of Object.entries(read)) if (r?.durud) add(k, "durud");
+  for (const [k, d] of Object.entries(isObj(t.durud) ? t.durud : {})) if (d?.done) add(k, "durud");
+  for (const [wk, w] of Object.entries(isObj(t.hizb?.weeks) ? t.hizb.weeks : {})) {
+    if (!isDayKey(wk)) continue;
+    for (const [m, at] of Object.entries(isObj(w?.read) ? w.read : {})) {
+      const n = Number(m);
+      if (at && n >= 1 && n <= 7) add(dkey(addDays(parseKey(wk), n - 1)), "hizb");
+    }
+  }
+  return out;
+}
+
+/**
+ * How many keys of its dated progress in S.tools each reader keeps: its own prune (views/tools, reading.js; the same in
+ * every app version), and what a sync keeps (cloud-docs.trimTools). hizbWeeks counts weeks. clearedReads relies on no
+ * copy ever keeping fewer.
+ */
+export const READER_KEEP = { adhkar: 40, afterSalah: 14, read: 40, manzil: 40, durud: 14, hizbWeeks: 30 };
+
+/** The reading a done stamp's path counts for: { k: day, id, wk? } (toolReads' mapping), or null. */
+const READ_STAMP_IDS = new Set(["mulk", "kahf", "yasinAm", "yasinPm", "waqiah", "dukhan", "durud"]);
+function readOfPath(p) {
+  const s = String(p).split("/");
+  if (s.length === 3 && s[0] === "read" && READ_STAMP_IDS.has(s[2])) return { k: s[1], id: s[2] };
+  if (s.length === 3 && s[0] === "manzil" && (s[2] === "morning" || s[2] === "evening")) return { k: s[1], id: "manzil" };
+  if (s.length === 3 && s[0] === "durud" && s[2] === "done") return { k: s[1], id: "durud" };
+  if (s.length === 5 && s[0] === "hizb" && s[1] === "weeks" && s[3] === "read" && isDayKey(s[2])) {
+    const n = Number(s[4]);
+    if (n >= 1 && n <= 7) return { k: dkey(addDays(parseKey(s[2]), n - 1)), id: "hizb", wk: s[2] };
+  }
+  return null;
+}
+/** How many of `sorted` (ascending) are greater than k. */
+function newerThan(sorted, k) {
+  let lo = 0, hi = sorted.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] <= k) lo = mid + 1; else hi = mid; }
+  return sorted.length - lo;
+}
+/**
+ * The readings unticked since they were done: { day: Set(ids) } for each positive note in S.tools.cleared (an untick,
+ * an Undo, a Restart: clearToolStamp / restoreTools) on a stamp path of that reading, when no stamp of it is left
+ * (toolReads) AND the history still covers that day. "Covers": a reader's map can only have lost a key to a newest-N
+ * prune or trim (READER_KEEP) if N newer keys were there, and from then on every copy of it holds at least N newer keys
+ * (keys only get added at today, and a merge joins both copies' maps). So with fewer than N newer keys, nothing of
+ * that day was ever cut and a missing stamp means it was cleared. With N or more, the note may be older than a stamp
+ * that was cut (read again on another phone or the other path), so the day log is kept as it is: never a lost count.
+ * Pure: the same tools give the same answer on every phone, whatever its clock.
+ */
+export function clearedReads(t, found = toolReads(t)) {
+  const out = {};
+  if (!isObj(t) || !isObj(t.cleared)) return out;
+  const sorted = {};
+  const keys = name => (sorted[name] ||= Object.keys(name === "hizb" ? (isObj(t.hizb?.weeks) ? t.hizb.weeks : {}) : (isObj(t[name]) ? t[name] : {})).sort());
+  const covers = (name, k, n) => newerThan(keys(name), k) < n;
+  for (const [p, v] of Object.entries(t.cleared)) {
+    if (!(typeof v === "number" && v > 0)) continue;
+    const r = readOfPath(p);
+    if (!r || !isDayKey(r.k) || found[r.k]?.includes(r.id)) continue;
+    const ok = r.id === "hizb" ? covers("hizb", r.wk, READER_KEEP.hizbWeeks)
+      : r.id === "manzil" ? covers("manzil", r.k, READER_KEEP.manzil)
+      : r.id === "durud" ? covers("read", r.k, READER_KEEP.read) && covers("durud", r.k, READER_KEEP.durud)
+      : covers("read", r.k, READER_KEEP.read);
+    if (ok) (out[r.k] ||= new Set()).add(r.id);
+  }
+  return out;
+}
+/** A day with these readings instead (day.reads dropped when empty) and its `u` one step on. */
+function withReads(d, reads) {
+  const x = { ...d, u: (Number(d.u) || 0) + 1 };
+  if (Object.keys(reads).length) x.reads = reads; else delete x.reads;
+  return x;
+}
+const readKeys = r => (isObj(r) ? Object.keys(r).filter(id => r[id]).sort().join() : "");
+
+/**
+ * Keep the day log's readings (day.reads) in step with the readers' own history, so that history can be cut to the
+ * few days the readers use (cloud-docs.trimTools) without changing a count:
+ * - every counted reading the history holds (toolReads) is copied in. Days after `today` are left until they come (a
+ *   Hizb manzil read ahead counts from its own day, as hizb.js does); the trim never cuts the newest keys.
+ * - a reading unticked since (clearedReads: a note, no stamp, a day the history still covers) is taken out. Read's
+ *   ticks and the readers already do that themselves (markRead); this is for an app version that doesn't know
+ *   day.reads.durud (its durūd untick leaves it).
+ * Runs in normalize (load, a restored backup, a cloud copy taken in a merge) and in trimTools before it cuts anything
+ * (after each cloud merge, where another phone's history comes in).
+ *
+ * Returns S itself when nothing changes (so a second run changes nothing). Otherwise a copy: S.days copied and each
+ * changed day a new object (S's own day objects are never modified).
+ *
+ * Sync: a changed day's `u` goes up by exactly 1, not to now. Two phones changing the same day from the same copy get
+ * the same day (same reads, same u), so they agree and nothing bounces. The +1 makes the changed copy win over the
+ * same version of that day (from an older app version, which merges whole days by u, or a phone that hasn't run this
+ * yet); a real edit on another phone has a far later `u` and still wins (mergeStates joins both copies' readings).
+ * S.updatedAt isn't touched: this is not a user change, and a newer updatedAt would let this phone's settings override
+ * a newer change made on another phone.
+ */
+export function backfillReads(S, { today } = {}) {
+  if (!isObj(S)) return S;
+  const found = toolReads(S.tools), gone = clearedReads(S.tools, found), src = isObj(S.days) ? S.days : {};
+  let days = null;
+  for (const k of new Set([...Object.keys(found), ...Object.keys(gone)])) {
+    const d = src[k];
+    if (d && !isObj(d)) continue;
+    const have = isObj(d?.reads) ? d.reads : {};
+    const add = today && k > today ? [] : (found[k] || []).filter(id => !have[id]);
+    const del = [...(gone[k] || [])].filter(id => have[id]);
+    if (!add.length && !del.length) continue;
+    const reads = { ...have };
+    for (const id of add) reads[id] = true;
+    for (const id of del) delete reads[id];
+    (days ||= { ...src })[k] = d ? withReads(d, reads) : { prayers: {}, amal: {}, note: "", reads, u: 1 };
+  }
+  return days ? { ...S, days } : S;
+}
+
+/**
+ * Both copies' readings of a day (day.reads), without the ones unticked since (`gone`, clearedReads of the merged
+ * tools). Like day.quran: a phone's reading is never lost because the other phone's later edit of that day wins.
+ * Ids in DAY_READS order, then any others (a newer app version's) sorted, so every phone builds the same object.
+ */
+function joinReads(a, b, gone) {
+  const ra = isObj(a) ? a : {}, rb = isObj(b) ? b : {};
+  const extra = [...new Set([...Object.keys(ra), ...Object.keys(rb)])].filter(id => !DAY_READS.includes(id)).sort();
+  const out = {};
+  for (const id of [...DAY_READS, ...extra]) if (!gone?.has(id) && (ra[id] || rb[id])) out[id] = ra[id] || rb[id];
+  return out;
 }
 
 /** Whether remembrance at prayer time counts for a prayer (ticked and the prayer is still excused). */
@@ -643,7 +794,8 @@ export function lastDetail(S, id, beforeKey, strict = true) {
 /* ---------- cloud merge ---------- */
 /**
  * Combine this phone's state with the cloud copy. Each day keeps whichever side edited it last
- * (day.u), except that day.first keeps the earlier stamp of the two and settings.provisions.best the higher; tool progress (S.tools) is combined by mergeTools; everything else (profile, settings incl.
+ * (day.u), except that day.first keeps the earlier stamp of the two, day.quran and day.reads join both copies (reads:
+ * minus the ones unticked since, clearedReads) and settings.provisions.best the higher; tool progress (S.tools) is combined by mergeTools; everything else (profile, settings incl.
  * features, amal list, qada, excusedMode) comes from the side saved last. A side that hasn't finished
  * onboarding never overrides one that has.
  */
@@ -682,6 +834,8 @@ function mergeCore(local, remote) {
   if (local.profile.onboarded && !remote.profile?.onboarded) return local;
   const newer = (remote.updatedAt || 0) > (local.updatedAt || 0) ? normalize(remote) : local;
   const out = JSON.parse(JSON.stringify(newer));
+  const tools = mergeTools(newer === local ? local.tools : remote.tools, newer === local ? remote.tools : local.tools);
+  const gone = clearedReads(tools); // readings unticked since, from the merged tools' notes
   out.days = {};
   for (const k of new Set([...Object.keys(local.days), ...Object.keys(remote.days || {})])) {
     const a = local.days[k], b = remote.days?.[k];
@@ -692,6 +846,13 @@ function mergeCore(local, remote) {
     // day.quran (the Qurʾān goal's reading): both copies' pages, each phone's minutes and the "I read…" entries stay,
     // also when only one copy has it (the other side's newer edit of the day, e.g. a prayer log, must not drop it)
     if ((a?.quran || b?.quran) && a !== b) d = { ...d, quran: a?.quran && b?.quran ? mergeQuranDay(a.quran, b.quran) : JSON.parse(JSON.stringify(a?.quran || b?.quran)) };
+    // day.reads (the readings Provisions count; the readers' own history behind them is trimmed): both copies' readings,
+    // minus the ones unticked since (clearedReads). When that changes the day kept, its u goes one step on, so an older
+    // app version (whole days by u) takes it too; the same inputs give the same day on every phone.
+    if (isObj(d) && (a?.reads || b?.reads || gone[k])) {
+      const r = joinReads(a?.reads, b?.reads, gone[k]);
+      if (readKeys(r) !== readKeys(d.reads)) d = withReads(d, r);
+    }
     out.days[k] = d;
   }
   // Levels never go down: keep the higher best level shown on either phone
@@ -699,7 +860,6 @@ function mergeCore(local, remote) {
   if (out.settings?.provisions) out.settings.provisions.best = Math.max(bestOf(local), bestOf(remote), out.settings.provisions.best || 1);
   out.createdKey = [local.createdKey, remote.createdKey].filter(Boolean).sort()[0];
   out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
-  const tools = mergeTools(newer === local ? local.tools : remote.tools, newer === local ? remote.tools : local.tools);
   if (tools) out.tools = tools;
   return out;
 }

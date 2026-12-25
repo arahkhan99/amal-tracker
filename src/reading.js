@@ -17,8 +17,9 @@
  *   the stats and Provisions count it as before. No new deed ids are written to day.amal (the scoring stays the same).
  * - Readings with no good deed (Hizb, Manzil, al-Mulk, al-Kahf, Yā-Sīn morning and evening) are kept with the tool's own progress in S.tools:
  *   the Hizb week (S.tools.hizb), the Manzil day (S.tools.manzil), else S.tools.read[day][id]. They also
- *   mark the day log (day.reads, store.setRead), and each counts as one good deed in Provisions (scholar,
- *   18 Nov 2026; points.readsByDay), never on the editable deeds list.
+ *   mark the day log (day.reads, store.setRead; durūd too, markRead), and each counts as one good deed in Provisions
+ *   (scholar, 18 Nov 2026; points.readsByDay), never on the editable deeds list. The day log is what keeps the count:
+ *   the cloud sync cuts the readers' history to the days they use (cloud-docs.trimTools, after store.backfillReads).
  * - A reader that finishes (all adhkār counted, the forty durūd, a manzil) also counts as done.
  */
 import * as store from "./store.js";
@@ -146,16 +147,16 @@ function setNative(S, id, on, now) {
         // all seven manzils this week: a khatm (as the reader counts it, once a week)
         if (Object.keys(ws.read).length >= 7 && !ws.khatm) { ws.khatm = stamp; h.khatms = (h.khatms || 0) + 1; }
       }
-      prune(h.weeks, 30);
+      prune(h.weeks, store.READER_KEEP.hizbWeeks);
       return;
     }
-    case "manzil": { const m = ensure(t, "manzil"), slot = slotOf(now, set); put(ensure(m, key), slot, `manzil/${key}/${slot}`); prune(m, 40); return; }
+    case "manzil": { const m = ensure(t, "manzil"), slot = slotOf(now, set); put(ensure(m, key), slot, `manzil/${key}/${slot}`); prune(m, store.READER_KEEP.manzil); return; }
     case "durud": {
       if (!on) store.clearToolStamp(S, `durud/${jumuahKey(now, set)}/done`);
-      put(ensure(ensure(t, "read"), key), "durud", `read/${key}/durud`); prune(t.read, 40); return;
+      put(ensure(ensure(t, "read"), key), "durud", `read/${key}/durud`); prune(t.read, store.READER_KEEP.read); return;
     }
-    case "kahf": case "dukhan": { const jk = jumuahKey(now, set); put(ensure(ensure(t, "read"), jk), id, `read/${jk}/${id}`); prune(t.read, 40); return; }
-    default: put(ensure(ensure(t, "read"), key), id, `read/${key}/${id}`); prune(t.read, 40);
+    case "kahf": case "dukhan": { const jk = jumuahKey(now, set); put(ensure(ensure(t, "read"), jk), id, `read/${jk}/${id}`); prune(t.read, store.READER_KEEP.read); return; }
+    default: put(ensure(ensure(t, "read"), key), id, `read/${key}/${id}`); prune(t.read, store.READER_KEEP.read);
   }
 }
 
@@ -191,12 +192,19 @@ export function setReadDone(S, id, on, now = new Date()) {
 }
 
 /**
- * Copy a reading's done state (Hizb, al-Mulk, al-Kahf, the Manzil) from the reader's own state into the day
+ * Copy a reading's done state (Hizb, al-Mulk, al-Kahf, the Manzil, durūd) from the reader's own state into the day
  * log (store.setRead), under the day it belongs to: al-Kahf under its Friday, the Manzil done if either half
- * is. Call after any change to that state (Read's ticks, the Hizb and Manzil readers).
+ * is, durūd on the day of a durūd tick (S.tools.read) and on the Jumuʿah day of a finished forty durūd (S.tools.durud;
+ * Thursday night is already Friday). Call after any change to that state (Read's ticks, the Hizb, Manzil and durūd
+ * readers). The day log then holds every counted reading, so the readers' history can be trimmed (store.backfillReads).
  */
 export function markRead(S, id, now = new Date()) {
   const set = S.settings;
+  if (id === "durud") {
+    const durudOn = k => !!(readDay(S, k).durud || tools(S).durud?.[k]?.done);
+    for (const k of new Set([itemDayKey(S, "durud", now), jumuahKey(now, set)])) store.setRead(S, k, "durud", durudOn(k));
+    return true;
+  }
   if (id === "kahf" || id === "dukhan") return store.setRead(S, jumuahKey(now, set), id, !!readDay(S, jumuahKey(now, set))[id]);
   if (id === "manzil") { const k = itemDayKey(S, "manzil", now), m = tools(S).manzil?.[k]; return store.setRead(S, k, "manzil", !!(m?.morning || m?.evening)); }
   if (id === "hizb" || id === "mulk" || id === "waqiah" || YASIN.includes(id)) return store.setRead(S, itemDayKey(S, id, now), id, nativeDone(S, id, now) > 0);

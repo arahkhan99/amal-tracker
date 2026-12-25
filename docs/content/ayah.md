@@ -5,7 +5,7 @@
 Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Steadfastness and consistency 7 · Dhikr 6 · Repentance and return 6 · Patience 6 · Gratitude 5 · Tawakkul (trust in Allah) 5 · Good opinion of Allah (husn al-zann) 5. Neighbouring weeks always differ in theme.
 
 - **Arabic:** copied by script from the app's default 15-line IndoPak muṣḥaf (`public/quran/indopak15/p/*.json`, DigitalKhatt text), available per āyah for every item. It is verbatim, including the āyah-end markers («۝n»), waqf signs and the ruku sign (ࣖ), and uses the DigitalKhatt encoding (e.g. U+089C, U+034F), so it must be shown in the DigitalKhatt IndoPak font. Consecutive āyāt are joined with a space.
-- **Text:** Pickthall, copied exactly from `public/quran/translations/pickthall/*.json`; consecutive āyāt are joined with a space. Surahs 6–38 use Tanzil's edited Pickthall, not the 1930 print (see docs/build/quran-data.md); every such item says so in its Note.
+- **Text:** Pickthall (the 1930 wording), copied exactly from `public/quran/translations/pickthall/*.json`; consecutive āyāt are joined with a space.
 - **Avoided:** āyāt already in the Manzil, the after-salah adhkār (incl. Āyat al-Kursī), the 20 adhkār (e.g. 9:129, 30:17–19, 40:1–3, 59:22–24) and al-Hizb al-Aʿzam (e.g. 3:8, 3:191, 21:83, 21:87, 27:19, 66:8, 7:156).
 - No transliteration.
 
@@ -28,9 +28,9 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Until the very end
 - **Theme:** Steadfastness and consistency
 - **Arabic:** وَاعْبُدْ رَبَّكَ حَتّٰي يَاْتِيَكَ الْيَقِيْنُ ۝٩٩ࣖ
-- **Text:** And serve thy Lord till the Inevitable cometh unto thee.
+- **Text:** And serve thy Lord till the inevitable cometh unto thee.
 - **Source:** Qurʾān 15:99 (Al-Hijr, "The Rock")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. "The Inevitable" renders al-yaqīn, usually understood as death; the reviewer may want to confirm the wording suits a card.
+- **Note:** "the inevitable" renders al-yaqīn, usually understood as death; the reviewer may want to confirm the wording suits a card.
 
 ### A04
 - **Title:** Remember Me
@@ -57,9 +57,9 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Thanks brings more
 - **Theme:** Gratitude
 - **Arabic:** وَاِذْ تَاَذَّنَ رَبُّكُمْ لَىِٕنْ شَكَرْتُمْ لَاَزِيْدَنَّكُمْ وَلَىِٕنْ كَفَرْتُمْ اِنَّ عَذَابِيْ لَشَدِيْدٌ ۝٧
-- **Text:** And when your Lord proclaimed: If ye give thanks, I will give you more; but if ye are thankless, lo! My punishment is dire.
+- **Text:** And when your Lord proclaimed: If ye give thanks, I will give you more; but if ye are thankless, lo! my punishment is dire.
 - **Source:** Qurʾān 14:7 (Ibrāhīm, "Abraham")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Ends with a warning to the thankless; kept because the āyah is mainly about gratitude.
+- **Note:** Ends with a warning to the thankless; kept because the āyah is mainly about gratitude.
 
 ### A08
 - **Title:** He is enough
@@ -103,7 +103,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** اَلَّذِيْنَ اٰمَنُوْا وَتَطْمَىِٕنُّ قُلُوْبُهُمْ بِذِكْرِ اللّٰهِؕ اَلَا بِذِكْرِ اللّٰهِ تَطْمَىِٕنُّ الْقُلُوْبُ ۝٢٨ؕ
 - **Text:** Who have believed and whose hearts have rest in the remembrance of Allah. Verily in the remembrance of Allah do hearts find rest!
 - **Source:** Qurʾān 13:28 (Ar-Raʿd, "The Thunder")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Begins with "Who…" (continues from 13:27); it reads well alone.
+- **Note:** Begins with "Who…" (continues from 13:27); it reads well alone.
 
 ### A14
 - **Title:** Always ready to forgive
@@ -111,7 +111,6 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** وَاِنِّيْ لَغَفَّارٌ لِّمَنْ تَابَ وَاٰمَنَ وَعَمِلَ صَالِحًا ثُمَّ اهْتَدٰي ۝٨٢
 - **Text:** And lo! verily I am Forgiving toward him who repenteth and believeth and doeth good, and afterward walketh aright.
 - **Source:** Qurʾān 20:82 (Tā Hā, "Taa-Haa")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A15
 - **Title:** Reward without measure
@@ -126,7 +125,6 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** وَاِنْ تَعُدُّوْا نِعْمَةَ اللّٰهِ لَا تُحْصُوْهَاؕ اِنَّ اللّٰهَ لَغَفُوْرٌ رَّحِيْمٌ ۝١٨
 - **Text:** And if ye would count the favour of Allah ye cannot reckon it. Lo! Allah is indeed Forgiving, Merciful.
 - **Source:** Qurʾān 16:18 (An-Nahl, "The Bee")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A17
 - **Title:** Let the believers trust
@@ -139,9 +137,9 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Tenfold for every good
 - **Theme:** Good opinion of Allah (husn al-zann)
 - **Arabic:** مَنْ جَا࢜ءَ بِالْحَسَنَةِ فَلَهٗ عَشْرُ اَمْثَالِهَاۚ وَمَنْ جَا࢜ءَ بِالسَّيِّي͏ٔ͏َةِ فَلَا يُجْزٰٓي اِلَّا مِثْلَهَا وَهُمْ لَا يُظْلَمُوْنَ ۝١٦٠
-- **Text:** Whoso bringeth a good deed will receive tenfold the like thereof, while whoso bringeth an ill-deed will be awarded but the like thereof; and they will not be wronged.
+- **Text:** Whoso bringeth a good deed will receive tenfold the like thereof, while whoso bringeth an ill deed will be awarded but the like thereof; and they will not be wronged.
 - **Source:** Qurʾān 6:160 (Al-Anʿām, "The Cattle")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Mentions the ill-deed too, to show its recompense is only its like.
+- **Note:** Mentions the ill-deed too, to show its recompense is only its like.
 
 ### A19
 - **Title:** Better and more lasting
@@ -154,9 +152,8 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Mercy He has written
 - **Theme:** Hope in Allah’s mercy
 - **Arabic:** وَاِذَا جَا࢜ءَكَ الَّذِيْنَ يُو͏ٔ͏ْمِنُوْنَ بِاٰيٰتِنَا فَقُلْ سَلٰمٌ عَلَيْكُمْ كَتَبَ رَبُّكُمْ عَلٰي نَفْسِهِ الرَّحْمَةَۙ اَنَّهٗ مَنْ عَمِلَ مِنْكُمْ سُوْ࢜ءًاۢ بِجَهَالَةٍ ثُمَّ تَابَ مِنْۢ بَعْدِهٖ وَاَصْلَحَ فَاَنَّهٗ غَفُوْرٌ رَّحِيْمٌ ۝٥٤
-- **Text:** And when those who believe in Our revelations come unto thee, say: Peace be unto you! Your Lord hath prescribed for Himself mercy, that whoso of you doeth evil through ignorance and repenteth afterward thereof and doeth right, (for him) lo! He is Forgiving, Merciful.
+- **Text:** And when those who believe in Our revelations come unto thee, say: Peace be unto you! Your Lord hath prescribed for Himself mercy, that whoso of you doeth evil and repenteth afterward thereof and doeth right, (for him) lo! Allah is Forgiving, Merciful.
 - **Source:** Qurʾān 6:54 (Al-Anʿām, "The Cattle")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A21
 - **Title:** As best you can
@@ -169,9 +166,8 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Remember Him much
 - **Theme:** Dhikr
 - **Arabic:** يٰٓاَيُّهَا الَّذِيْنَ اٰمَنُوا اذْكُرُوا اللّٰهَ ذِكْرًا كَثِيْرًا ۝٤١ۙ وَّسَبِّحُوْهُ بُكْرَةً وَّاَصِيْلًا ۝٤٢ هُوَ الَّذِيْ يُصَلِّيْ عَلَيْكُمْ وَمَلٰ࢜ىِٕكَتُهٗ لِيُخْرِجَكُمْ مِّنَ الظُّلُمٰتِ اِلَي النُّوْرِؕ وَكَانَ بِالْمُو͏ٔ͏ْمِنِيْنَ رَحِيْمًا ۝٤٣
-- **Text:** O ye who believe! Remember Allah with much remembrance. And glorify Him early and late. He it is Who blesseth you, and His angels (bless you), that He may bring you forth from darkness unto light; and He is ever Merciful to the believers.
+- **Text:** O ye who believe! Remember Allah with much remembrance. And glorify Him early and late. He it is who blesseth you, and His angels (bless you), that He may bring you forth from darkness unto light; and He is Merciful to the believers.
 - **Source:** Qurʾān 33:41–43 (Al-Ahzāb, "The Clans")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A23
 - **Title:** Sins turned to good
@@ -179,7 +175,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** اِلَّا مَنْ تَابَ وَاٰمَنَ وَعَمِلَ عَمَلًا صَالِحًا فَاُولٰ࢜ىِٕكَ يُبَدِّلُ اللّٰهُ سَيِّاٰتِهِمْ حَسَنٰتٍؕ وَكَانَ اللّٰهُ غَفُوْرًا رَّحِيْمًا ۝٧٠
 - **Text:** Save him who repenteth and believeth and doth righteous work; as for such, Allah will change their evil deeds to good deeds. Allah is ever Forgiving, Merciful.
 - **Source:** Qurʾān 25:70 (Al-Furqān, "The Criterion")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Begins "Save him who…", an exception to 25:68–69 (about grave sins and their punishment); it is commonly quoted alone.
+- **Note:** Begins "Save him who…", an exception to 25:68–69 (about grave sins and their punishment); it is commonly quoted alone.
 
 ### A24
 - **Title:** Endure and hold firm
@@ -192,17 +188,15 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Thanks is for your own good
 - **Theme:** Gratitude
 - **Arabic:** وَلَقَدْ اٰتَيْنَا لُقْمٰنَ الْحِكْمَةَ اَنِ اشْكُرْ لِلّٰهِؕ وَمَنْ يَّشْكُرْ فَاِنَّمَا يَشْكُرُ لِنَفْسِهٖۚ وَمَنْ كَفَرَ فَاِنَّ اللّٰهَ غَنِيٌّ حَمِيْدٌ ۝١٢
-- **Text:** And verily We gave Luqman wisdom, saying: Give thanks unto Allah; and whosoever giveth thanks, he giveth thanks for (the good of) his soul. And whosoever refuseth - Lo! Allah is Absolute, Owner of Praise.
+- **Text:** And verily We gave Luqmân wisdom, saying: Give thanks unto Allah; and whosoever giveth thanks, he giveth thanks for (the good of) his soul. And whosoever refuseth—Lo! Allah is Absolute, Owner of Praise.
 - **Source:** Qurʾān 31:12 (Luqmān, "Luqman")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A26
 - **Title:** Every provision is with Allah
 - **Theme:** Tawakkul (trust in Allah)
 - **Arabic:** وَمَا مِنْ دَا࢜بَّةٍ فِي الْاَرْضِ اِلَّا عَلَي اللّٰهِ رِزْقُهَا وَيَعْلَمُ مُسْتَقَرَّهَا وَمُسْتَوْدَعَهَاؕ كُلٌّ فِيْ كِتٰبٍ مُّبِيْنٍ ۝٦
-- **Text:** And there is not a beast in the earth but the sustenance thereof dependeth on Allah. He knoweth its habitation and its repository. All is in a clear Record.
+- **Text:** And there is not a beast in the earth but the sustenance thereof dependeth on Allah. He knoweth its habitation and its repository. All is in a clear record.
 - **Source:** Qurʾān 11:6 (Hūd, "Hud")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A27
 - **Title:** A lighter load
@@ -217,7 +211,6 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** اَلْمَالُ وَالْبَنُوْنَ زِيْنَةُ الْحَيٰوةِ الدُّنْيَاۚ وَالْبٰقِيٰتُ الصّٰلِحٰتُ خَيْرٌ عِنْدَ رَبِّكَ ثَوَابًا وَّخَيْرٌ اَمَلًا ۝٤٦
 - **Text:** Wealth and children are an ornament of the life of the world. But the good deeds which endure are better in thy Lord's sight for reward, and better in respect of hope.
 - **Source:** Qurʾān 18:46 (Al-Kahf, "The Cave")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A29
 - **Title:** Do not despair
@@ -225,7 +218,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** يٰبَنِيَّ اذْهَبُوْا فَتَحَسَّسُوْا مِنْ يُّوْسُفَ وَاَخِيْهِ وَلَا تَايْـٔ͏َسُوْا مِنْ رَّوْحِ اللّٰهِؕ اِنَّهٗ لَا يَايْـٔ͏َسُ مِنْ رَّوْحِ اللّٰهِ اِلَّا الْقَوْمُ الْكٰفِرُوْنَ ۝٨٧
 - **Text:** Go, O my sons, and ascertain concerning Joseph and his brother, and despair not of the Spirit of Allah. Lo! none despaireth of the Spirit of Allah save disbelieving folk.
 - **Source:** Qurʾān 12:87 (Yūsuf, "Joseph")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Yaʿqūb (peace be upon him) speaking to his sons. Pickthall renders «رَّوْحِ اللّٰهِ» as "the Spirit of Allah"; the reviewer may want to check this wording (rawh is often taken as Allah’s mercy and relief).
+- **Note:** Yaʿqūb (peace be upon him) speaking to his sons. Pickthall renders «رَّوْحِ اللّٰهِ» as "the Spirit of Allah"; the reviewer may want to check this wording (rawh is often taken as Allah’s mercy and relief).
 
 ### A30
 - **Title:** Hidden joy
@@ -233,7 +226,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** تَتَجَافٰي جُنُوْبُهُمْ عَنِ الْمَضَاجِعِ يَدْعُوْنَ رَبَّهُمْ خَوْفًا وَّطَمَعًاؗ وَّمِمَّا رَزَقْنٰهُمْ يُنْفِقُوْنَ ۝١٦ فَلَا تَعْلَمُ نَفْسٌ مَّا͏ٓ اُخْفِيَ لَهُمْ مِّنْ قُرَّةِ اَعْيُنٍۚ جَزَا࢜ءًۢ بِمَا كَانُوْا يَعْمَلُوْنَ ۝١٧
 - **Text:** Who forsake their beds to cry unto their Lord in fear and hope, and spend of that We have bestowed on them. No soul knoweth what is kept hid for them of joy, as a reward for what they used to do.
 - **Source:** Qurʾān 32:16–17 (As-Sajdah, "The Prostration")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Begins with "Who…" (describing the believers of 32:15).
+- **Note:** Begins with "Who…" (describing the believers of 32:15).
 
 ### A31
 - **Title:** Morning and evening
@@ -241,7 +234,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** وَاذْكُرْ رَّبَّكَ فِيْ نَفْسِكَ تَضَرُّعًا وَّخِيْفَةً وَّدُوْنَ الْجَهْرِ مِنَ الْقَوْلِ بِالْغُدُوِّ وَالْاٰصَالِ وَلَا تَكُنْ مِّنَ الْغٰفِلِيْنَ ۝٢٠٥
 - **Text:** And do thou (O Muhammad) remember thy Lord within thyself humbly and with awe, below thy breath, at morn and evening. And be not thou of the neglectful.
 - **Source:** Qurʾān 7:205 (Al-Aʿrāf, "The Heights")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Addressed to the Prophet ﷺ; Pickthall adds "(O Muhammad)" without ﷺ.
+- **Note:** Addressed to the Prophet ﷺ; Pickthall adds "(O Muhammad)" without ﷺ.
 
 ### A32
 - **Title:** You will find Him Forgiving
@@ -271,7 +264,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** وَتَوَكَّلْ عَلَي الْعَزِيْزِ الرَّحِيْمِ ۝٢١٧ۙ الَّذِيْ يَرٰىكَ حِيْنَ تَقُوْمُ ۝٢١٨ۙ وَتَقَلُّبَكَ فِي السّٰجِدِيْنَ ۝٢١٩
 - **Text:** And put thy trust in the Mighty, the Merciful. Who seeth thee when thou standest up (to pray) And (seeth) thine abasement among those who fall prostrate (in worship).
 - **Source:** Qurʾān 26:217–219 (Ash-Shuʿarāʾ, "The Poets")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Addressed to the Prophet ﷺ; Pickthall adds "(O Muhammad)" without ﷺ.
+- **Note:** Addressed to the Prophet ﷺ; Pickthall adds "(O Muhammad)" without ﷺ.
 
 ### A36
 - **Title:** Gentle with His servants
@@ -291,17 +284,15 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Signs of mercy
 - **Theme:** Hope in Allah’s mercy
 - **Arabic:** فَانْظُرْ اِلٰٓي اٰثٰرِ رَحْمَتِ اللّٰهِ كَيْفَ يُحْيِ الْاَرْضَ بَعْدَ مَوْتِهَاؕ اِنَّ ذٰلِكَ لَمُحْيِ الْمَوْتٰىۚ وَهُوَ عَلٰى كُلِّ شَيْءٍ قَدِيْرٌ ۝٥٠
-- **Text:** Look, therefore, at the prints of Allah's mercy (in creation): how He quickeneth the earth after her death. Lo! He verily is the Quickener of the Dead, and He is Able to do all things.
+- **Text:** Look, therefor, at the prints of Allah's mercy (in creation): how He quickeneth the earth after her death. Lo! He verily is the Quickener of the Dead, and He is Able to do all things.
 - **Source:** Qurʾān 30:50 (Ar-Rūm, "The Romans")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A39
 - **Title:** Steadfast in worship
 - **Theme:** Steadfastness and consistency
 - **Arabic:** رَبُّ السَّمٰوٰتِ وَالْاَرْضِ وَمَا بَيْنَهُمَا فَاعْبُدْهُ وَاصْطَبِرْ لِعِبَادَتِهٖؕ هَلْ تَعْلَمُ لَهٗ سَمِيًّا ۝٦٥ࣖ
-- **Text:** Lord of the heavens and the earth and all that is between them! Therefor, worship thou Him and be thou steadfast in His service. Knowest thou one that can be named along with Him?
+- **Text:** Lord of the heavens and the earth and all that is between them! Therefor, worship thou Him and be thou stedfast in His service. Knowest thou one that can be named along with Him?
 - **Source:** Qurʾān 19:65 (Maryam, "Mary")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A40
 - **Title:** The greatest remembrance
@@ -309,7 +300,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** اُتْلُ مَا͏ٓ اُوْحِيَ اِلَيْكَ مِنَ الْكِتٰبِ وَاَقِمِ الصَّلٰوةَؕ اِنَّ الصَّلٰوةَ تَنْهٰي عَنِ الْفَحْشَا࢜ءِ وَالْمُنْكَرِؕ وَلَذِكْرُ اللّٰهِ اَكْبَرُؕ وَاللّٰهُ يَعْلَمُ مَا تَصْنَعُوْنَ ۝٤٥
 - **Text:** Recite that which hath been inspired in thee of the Scripture, and establish worship. Lo! worship preserveth from lewdness and iniquity, but verily remembrance of Allah is more important. And Allah knoweth what ye do.
 - **Source:** Qurʾān 29:45 (Al-ʿAnkabūt, "The Spider")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. In the IndoPak print this āyah opens para 21.
+- **Note:** In the IndoPak print this āyah opens para 21.
 
 ### A41
 - **Title:** Seek forgiveness
@@ -323,9 +314,8 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** What remains
 - **Theme:** Patience
 - **Arabic:** مَا عِنْدَكُمْ يَنْفَدُ وَمَا عِنْدَ اللّٰهِ بَاقٍؕ وَلَنَجْزِيَنَّ الَّذِيْنَ صَبَرُوْٓا اَجْرَهُمْ بِاَحْسَنِ مَا كَانُوْا يَعْمَلُوْنَ ۝٩٦
-- **Text:** That which ye have wasteth away, and that which Allah hath remaineth. And verily We shall pay those who are steadfast a recompense in proportion to the best of what they used to do.
+- **Text:** That which ye have wasteth away, and that which Allah hath remaineth. And verily We shall pay those who are stedfast a recompense in proportion to the best of what they used to do.
 - **Source:** Qurʾān 16:96 (An-Nahl, "The Bee")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A43
 - **Title:** Thankful and believing
@@ -341,7 +331,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** وَّتَوَكَّلْ عَلَي اللّٰهِؕ وَكَفٰي بِاللّٰهِ وَكِيْلًا ۝٣
 - **Text:** And put thy trust in Allah, for Allah is sufficient as Trustee.
 - **Source:** Qurʾān 33:3 (Al-Ahzāb, "The Clans")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. Addressed to the Prophet ﷺ; Pickthall adds "(O Muhammad)" without ﷺ.
+- **Note:** Addressed to the Prophet ﷺ; Pickthall adds "(O Muhammad)" without ﷺ.
 
 ### A45
 - **Title:** Never forsaken
@@ -365,7 +355,6 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** يٰٓاَيُّهَا النَّاسُ قَدْ جَا࢜ءَتْكُمْ مَّوْعِظَةٌ مِّنْ رَّبِّكُمْ وَشِفَا࢜ءٌ لِّمَا فِي الصُّدُوْرِ࣢ۙ وَهُدًي وَّرَحْمَةٌ لِّلْمُو͏ٔ͏ْمِنِيْنَ ۝٥٧ قُلْ بِفَضْلِ اللّٰهِ وَبِرَحْمَتِهٖ فَبِذٰلِكَ فَلْيَفْرَحُوْاؕ هُوَ خَيْرٌ مِّمَّا يَجْمَعُوْنَ ۝٥٨
 - **Text:** O mankind! There hath come unto you an exhortation from your Lord, a balm for that which is in the breasts, a guidance and a mercy for believers. Say: In the bounty of Allah and in His mercy: therein let them rejoice. It is better than what they hoard.
 - **Source:** Qurʾān 10:57–58 (Yūnus, "Jonas")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A48
 - **Title:** Strive and be guided
@@ -373,7 +362,6 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Arabic:** وَالَّذِيْنَ جَاهَدُوْا فِيْنَا لَنَهْدِيَنَّهُمْ سُبُلَنَاؕ وَاِنَّ اللّٰهَ لَمَعَ الْمُحْسِنِيْنَ ۝٦٩ࣖ
 - **Text:** As for those who strive in Us, We surely guide them to Our paths, and lo! Allah is with the good.
 - **Source:** Qurʾān 29:69 (Al-ʿAnkabūt, "The Spider")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print.
 
 ### A49
 - **Title:** Devote yourself
@@ -402,6 +390,6 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Good deeds erase bad
 - **Theme:** Steadfastness and consistency
 - **Arabic:** وَاَقِمِ الصَّلٰوةَ طَرَفَيِ النَّهَارِ وَزُلَفًا مِّنَ الَّيْلِؕ اِنَّ الْحَسَنٰتِ يُذْهِبْنَ السَّيِّاٰتِؕ ذٰلِكَ ذِكْرٰي لِلذّٰكِرِيْنَ ۝١١٤ۚ وَاصْبِرْ فَاِنَّ اللّٰهَ لَا يُضِيْعُ اَجْرَ الْمُحْسِنِيْنَ ۝١١٥
-- **Text:** Establish worship at the two ends of the day and in some watches of the night. Lo! good deeds annul ill-deeds. This is reminder for the mindful. And have patience, (O Muhammad), for lo! Allah loseth not the wages of the good.
+- **Text:** Establish worship at the two ends of the day and in some watches of the night. Lo! good deeds annul ill deeds. This is a reminder for the mindful. And have patience, (O Muhammad), for lo! Allah loseth not the wages of the good.
 - **Source:** Qurʾān 11:114–115 (Hūd, "Hud")
-- **Note:** Pickthall here is the edited Tanzil text (surahs 6–38), not the 1930 print. 11:115 is addressed to the Prophet ﷺ; Pickthall adds "(O Muhammad)" without ﷺ.
+- **Note:** 11:115 is addressed to the Prophet ﷺ; Pickthall adds "(O Muhammad)" without ﷺ.

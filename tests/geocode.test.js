@@ -1,6 +1,8 @@
 // Place names (src/platform.js cityName / searchCity, Dec 2026): reverse-geocode results are kept per ~5 km cell,
-// shared while a lookup is under way, and failures are quiet. The network is a fake; nothing here goes online.
+// shared while a lookup is under way, and failures are quiet. City search is offline (tests/geocode-offline.test.js).
+// The network is a fake; nothing here goes online.
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import fs from "node:fs";
 
 vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => false, getPlatform: () => "web" } }));
 
@@ -70,13 +72,13 @@ describe("cityName", () => {
 });
 
 describe("searchCity", () => {
-  it("returns results, repeats a query from memory, and throws when the search fails (Settings shows its note)", async () => {
-    reply = () => ({ ok: true, json: async () => ({ results: [{ name: "Leicester", admin1: "England", country_code: "GB", latitude: 52.6369, longitude: -1.1398 }] }) });
-    expect(await searchCity("Leicester")).toEqual([{ lat: 52.64, lng: -1.14, label: "Leicester, England, GB" }]);
-    await searchCity(" leicester ");
-    expect(calls).toHaveLength(1);
-    reply = () => ({ ok: false, status: 429, json: async () => ({}) });
-    await expect(searchCity("Bradford")).rejects.toThrow();
+  it("searches the bundled list: the only request is the app's own geo/cities.json, never what was typed", async () => {
+    const data = fs.readFileSync(new URL("../public/geo/cities.json", import.meta.url), "utf8");
+    reply = () => ({ ok: true, json: async () => JSON.parse(data) });
+    const r = await searchCity("Leicester");
+    expect(r[0]).toEqual({ lat: 52.64, lng: -1.13, label: "Leicester, England, GB" });
+    await searchCity("Bradford");
+    expect(calls).toEqual(["geo/cities.json"]); // loaded once, relative to the app; no query in any URL
   });
 });
 

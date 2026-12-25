@@ -1,5 +1,5 @@
-// "Snooze 10 min" on the prayer reminders (Batch B, 8 Dec 2026): which reminders offer it, what the native side is
-// handed (extra.snooze), the reserved snooze ids, the reminder map that cancels a snoozed reminder on a one-tap log,
+// Snooze on the prayer reminders (Batch B, 8 Dec 2026; its length chosen in Settings since 24 Dec 2026, see
+// snooze-length.test.js): which reminders offer it, what the native side is handed (extra.snooze), the reserved snooze ids, the reminder map that cancels a snoozed reminder on a one-tap log,
 // and a reschedule keeping a pending snooze (src/notify.js). The native halves: widget/ReminderSnooze.java (Android)
 // and ZadSnooze in ios/App/App/ZadWidgetsPlugin.swift (iOS).
 import { describe, it, expect } from "vitest";
@@ -8,7 +8,8 @@ import { timesFor, windowEnd } from "../src/times.js";
 import { dkey, addDays, PRAYERS } from "../src/util.js";
 import {
   planNotifications, pluginNotification, reminderMap, snoozeSlots, snoozesToKeep, snoozeId, isSnoozeId, canSnooze,
-  actionTypes, actionTypeFor, actionLog, actionEntry, ACTION_TYPES, NOTIFY_ACTION, SNOOZE,
+  actionTypes, actionTypeFor, actionLog, actionEntry, ACTION_TYPES, NOTIFY_ACTION, SNOOZE, SNOOZE_MINS, snoozeMinOf,
+  snoozeTypes, deliveredFor,
 } from "../src/notify.js";
 
 const DAY = new Date(2026, 11, 8);
@@ -26,15 +27,19 @@ const early = new Date(2026, 11, 8, 0, 5);
 const MIN = 60000;
 
 describe("the buttons", () => {
-  it("prayer-time: In congregation · On time · Snooze 10 min (sisters On time · Snooze); before-it-ends: Snooze only", () => {
+  it("prayer-time: In congregation · On time · Snooze 10 min (sisters On time · Snooze); before-it-ends: On time · Snooze", () => {
     const types = Object.fromEntries(actionTypes().map(t => [t.id, t.actions]));
-    expect(NOTIFY_ACTION.snooze).toBe("Snooze 10 min");
+    expect(NOTIFY_ACTION.snooze(10)).toBe("Snooze 10 min");
     expect(types[ACTION_TYPES.ms].map(a => a.title)).toEqual(["In congregation", "On time", "Snooze 10 min"]);
     expect(types[ACTION_TYPES.fs].map(a => a.title)).toEqual(["On time", "Snooze 10 min"]);
-    expect(types[ACTION_TYPES.pre].map(a => a.title)).toEqual(["Snooze 10 min"]);
+    // 24 Dec 2026: the before-it-ends reminder has On time too (everyone: no In congregation near the end)
+    expect(types[ACTION_TYPES.pres].map(a => a.title)).toEqual(["On time", "Snooze 10 min"]);
+    expect(types[ACTION_TYPES.pre].map(a => a.title)).toEqual(["On time"]);
     // the old types stay as they were (used once no snooze fits)
     expect(types[ACTION_TYPES.m].map(a => a.id)).toEqual(["congregation", "ontime"]);
     expect(types[ACTION_TYPES.f].map(a => a.id)).toEqual(["ontime"]);
+    // 10 min keeps the ids reminders already posted by an older version use
+    expect(snoozeTypes(10)).toEqual({ ms: "zad-prayer-m-s", fs: "zad-prayer-f-s", pres: "zad-pre-s" });
     // Snooze doesn't open the app; logging does (iOS needs the WebView for it). Android shows at most 3 buttons.
     for (const t of Object.values(types)) {
       expect(t.length).toBeLessThanOrEqual(3);
@@ -83,23 +88,28 @@ describe("when Snooze is offered (never past the prayer's end)", () => {
     expect(out.extra).toEqual({ p: "Asr", date: KEY });
   });
 
-  it("before-it-ends: at 15 and 30 min it can be snoozed once more (5 min before the end); at 5 and 10 min not", () => {
+  it("before-it-ends: at 15 and 30 min it can be snoozed once more (5 min before the end); at 5 and 10 min not, but it still has On time", () => {
     const S = fresh();
     for (const [lead, offered] of [[5, false], [10, false], [15, true], [30, true]]) {
       S.settings.leadMin = lead;
       const pre = planNotifications(S, early).find(n => n.id === 2002);
       expect(pre.snooze, `lead ${lead}`).toBe(offered);
-      const out = pluginNotification(pre, ACTION_TYPES.m, true);
-      if (!offered) {
-        // as before: no buttons, nothing to log
-        expect(out.actionTypeId).toBeUndefined();
-        expect(out.extra).toBeUndefined();
-        continue;
+      for (const typeId of [ACTION_TYPES.m, ACTION_TYPES.f]) { // brothers and sisters alike
+        const out = pluginNotification(pre, typeId, true);
+        // On time logs this prayer on this day (actionLog reads extra.p / extra.date)
+        expect(actionLog({ actionId: "ontime", notification: out })).toEqual({ date: KEY, p: "Asr", status: "ontime" });
+        expect(actionLog({ actionId: "congregation", notification: { ...out, extra: undefined } })).toBe(null);
+        if (!offered) {
+          expect(out.actionTypeId).toBe(ACTION_TYPES.pre);
+          expect(out.extra).toEqual({ p: "Asr", date: KEY });
+          continue;
+        }
+        expect(out.actionTypeId).toBe(ACTION_TYPES.pres);
+        // its snoozed copy says how long is left again ("{m}" is filled in on the phone) and keeps On time; once no
+        // further snooze fits, On time alone (alt)
+        expect(out.extra.snooze).toMatchObject({ id: snoozeId(KEY, "Asr"), alt: ACTION_TYPES.pre, title: "ʿAsr window ends in {m} min" });
+        expect(out.title).toBe(`ʿAsr window ends in ${lead} min`);
       }
-      expect(out.actionTypeId).toBe(ACTION_TYPES.pre);
-      // its snoozed copy says how long is left again ("{m}" is filled in on the phone); after it, no buttons
-      expect(out.extra.snooze).toMatchObject({ id: snoozeId(KEY, "Asr"), alt: null, title: "ʿAsr window ends in {m} min" });
-      expect(out.title).toBe(`ʿAsr window ends in ${lead} min`);
     }
   });
 
@@ -200,5 +210,27 @@ describe("a reschedule keeps a pending snooze (and only that)", () => {
     expect(snoozesToKeep([{ id: sid, extra: { p: "Asr", date: other } }], snoozeSlots(S, now))).toEqual([]);
     expect(snoozesToKeep([{ id: sid }], snoozeSlots(S, now))).toEqual([]);
     expect(snoozesToKeep(undefined, snoozeSlots(S, now))).toEqual([]);
+  });
+});
+
+describe("On time on the before-it-ends reminder (24 Dec 2026) goes the prayer-time one's way", () => {
+  it("logs the prayer on time through the pending-log rules; an excused day has no such reminder", async () => {
+    const { applyPendingLogs } = await import("../src/pending.js");
+    const S = fresh();
+    const end = +windowEnd(DAY, "Asr", S.settings, timesFor(DAY, S.settings));
+    const pre = planNotifications(S, early).find(n => n.id === 2002);
+    const n = pluginNotification(pre, actionTypeFor(S), true);
+    const now = new Date(end - 10 * MIN);
+    const entry = actionEntry({ actionId: "ontime", notification: n }, now);
+    expect(entry).toMatchObject({ id: `notif:2002:${KEY}:Asr:ontime`, date: KEY, prayer: "Asr", status: "ontime", src: "notif" });
+    expect(applyPendingLogs(S, [entry], { now }).applied).toEqual([entry.id]);
+    expect(store.statusOf(S.days[KEY], "Asr")).toBe("ontime");
+    // its snoozed copy is the same notification under another id: the same log
+    const copy = actionEntry({ actionId: "ontime", notification: { ...n, id: snoozeId(KEY, "Asr") } }, now);
+    expect(copy).toMatchObject({ date: KEY, prayer: "Asr", status: "ontime" });
+    // an excused day: no reminder is made, so there is no button (as the prayer-time reminders)
+    const E = fresh();
+    store.setExcusedDay(E, KEY, true, early);
+    expect(planNotifications(E, early).some(x => x.id === 2002 || x.id === 1002)).toBe(false);
   });
 });

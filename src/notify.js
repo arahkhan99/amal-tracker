@@ -10,49 +10,79 @@ import { isOn } from "./features.js";
 const DAYS_AHEAD = 7;
 
 /*
- * One-tap buttons on the prayer-time notification ("It's ʿAsr"): brothers (and "prefer not to say") get
- * In congregation and On time, sisters On time. A button logs through the pending-log rules (pending.js:
- * not before the prayer began, day.first stamped, the same id never twice). Android's notification plugin
- * opens the app for a button; the log is applied straight away and nothing else is shown.
+ * One-tap buttons on the reminders. The prayer-time one ("ʿAsr time"): brothers (and "prefer not to say") get
+ * In congregation and On time, sisters On time. The before-it-ends one ("ʿAsr window ends in 15 min", 24 Dec 2026):
+ * On time for everyone (no In congregation near the end). A button logs through the pending-log rules (pending.js:
+ * not before the prayer began, day.first stamped, the same id never twice). An excused day has no reminders at all,
+ * so no log buttons either (planNotifications). Android's notification plugin opens the
+ * app for a log button, iOS runs the app for it (foreground); the log is applied straight away (onAction) and the
+ * prayer's other reminders go: the ones still showing at once (deliveredFor), the scheduled ones with the reschedule
+ * the log triggers.
  */
-export const NOTIFY_ACTION = { congregation: "In congregation", ontime: "On time", snooze: "Snooze 10 min" };
+export const NOTIFY_ACTION = { congregation: "In congregation", ontime: "On time", snooze: NOTIFY.snoozeAction };
 export const ACTION_TYPES = {
   m: "zad-prayer-m", // In congregation, On time
   f: "zad-prayer-f", // On time
-  ms: "zad-prayer-m-s", // In congregation, On time, Snooze 10 min
+  ms: "zad-prayer-m-s", // In congregation, On time, Snooze 10 min (other lengths: snoozeTypes)
   fs: "zad-prayer-f-s", // On time, Snooze 10 min
-  pre: "zad-pre-s", // the before-window-ends reminder: Snooze 10 min only (it never had log buttons)
+  pre: "zad-pre", // the before-window-ends reminder: On time
+  pres: "zad-pre-s", // the before-window-ends reminder: On time, Snooze 10 min (until 24 Dec 2026: Snooze only)
 };
+/**
+ * The snooze types for a length: { ms, fs, pres }. Each length has its own ids, as the button's title is fixed when a
+ * type is registered: 10 min keeps the original ids ("zad-prayer-m-s"), the others add the minutes ("zad-prayer-m-s15").
+ */
+export function snoozeTypes(min = SNOOZE.min) {
+  const sfx = min === SNOOZE.min ? "" : String(min);
+  return { ms: ACTION_TYPES.ms + sfx, fs: ACTION_TYPES.fs + sfx, pres: ACTION_TYPES.pres + sfx };
+}
+/**
+ * Every type, all snooze lengths at once (18). Registering all of them up front means a change of length never has to
+ * re-register: a reminder already posted or scheduled with the old length keeps its type, so its button still says
+ * "Snooze 10 min" and does 10 min (extra.snooze.ms), and so does its snoozed copy. Registering only the current length
+ * would take the buttons off those (iOS replaces the whole set of categories on each registration).
+ */
 export function actionTypes() {
   // foreground: iOS must run the app to apply the log (the WebView holds the data). Snooze doesn't open the app:
   // Android handles it natively (widget/ReminderSnooze.java), iOS in the background (ZadSnooze in ZadWidgetsPlugin.swift).
   const cong = { id: "congregation", title: NOTIFY_ACTION.congregation, foreground: true };
   const ontime = { id: "ontime", title: NOTIFY_ACTION.ontime, foreground: true };
-  const snooze = { id: "snooze", title: NOTIFY_ACTION.snooze, foreground: false };
-  return [
+  const out = [
     { id: ACTION_TYPES.m, actions: [cong, ontime] },
     { id: ACTION_TYPES.f, actions: [ontime] },
-    { id: ACTION_TYPES.ms, actions: [cong, ontime, snooze] },
-    { id: ACTION_TYPES.fs, actions: [ontime, snooze] },
-    { id: ACTION_TYPES.pre, actions: [snooze] },
+    { id: ACTION_TYPES.pre, actions: [ontime] },
   ];
+  for (const min of SNOOZE_MINS) {
+    const snooze = { id: "snooze", title: NOTIFY_ACTION.snooze(min), foreground: false }, t = snoozeTypes(min);
+    out.push({ id: t.ms, actions: [cong, ontime, snooze] }, { id: t.fs, actions: [ontime, snooze] }, { id: t.pres, actions: [ontime, snooze] });
+  }
+  return out;
 }
 /** The action type for a prayer-time notification: sisters get On time only. */
 export const actionTypeFor = S => (genderOf(S) === "f" ? ACTION_TYPES.f : ACTION_TYPES.m);
 
 /*
- * Snooze 10 min (Batch B, 8 Dec 2026). The button re-posts the same reminder 10 minutes later, once per tap; the new
- * one can be snoozed again. It never goes past the prayer's end:
- * - the button is offered only while a snooze still fits: the reminder's time + 10 min is at least 5 min before the
- *   window ends (canSnooze). So the before-it-ends reminder has it at "15 min" and "30 min", not at "5" or "10";
- * - a tap fires the new one at the earlier of now + 10 min and 5 min before the end; with under a minute left for
+ * Snooze (Batch B, 8 Dec 2026; its length chosen in Settings → Reminders since 24 Dec 2026: settings.snoozeMin, 5, 10,
+ * 15, 20 or 30 min, 10 if unset). The button re-posts the same reminder that many minutes later ("Snooze 15 min"), once
+ * per tap; the new one can be snoozed again. It never goes past the prayer's end:
+ * - the button is offered only while a snooze still fits: the reminder's time + the length is at least 5 min before
+ *   the window ends (canSnooze). So with 10 min the before-it-ends reminder has it at "15 min" and "30 min", not at
+ *   "5" or "10"; without it, it still has On time;
+ * - a tap fires the new one at the earlier of now + the length and 5 min before the end; with under a minute left for
  *   that (tapped in the last ~6 minutes) it only puts the reminder away. The native code applies this at tap time
- *   from extra.snooze: { id, end, ms, margin, alt, title }.
+ *   from extra.snooze: { id, end, ms, margin, alt, title }, so the length is the one the reminder was made with; once
+ *   no further snooze fits, the copy gets the buttons without Snooze (alt: the prayer-time ones, or On time alone).
+ * A new length reaches the reminders with the reschedule every settings change makes (and on a second phone with the
+ * reschedule after the backup brings the setting over); see actionTypes for the ones already made.
  * The snoozed reminder has one id per prayer and day (snoozeId, 6000-6499; 6000-6999 reserved), so a second snooze
  * replaces the first and nothing piles up. It is in the reminder map (a widget, tile or Siri log cancels it) and a
  * reschedule keeps it while that prayer is unlogged and its window open (snoozesToKeep).
  */
 export const SNOOZE = { min: 10, marginMin: 5, base: 6000, span: 50 };
+/** The lengths Settings offers (minutes). */
+export const SNOOZE_MINS = [5, 10, 15, 20, 30];
+/** The chosen length in minutes (settings.snoozeMin): one of SNOOZE_MINS, else 10. */
+export const snoozeMinOf = st => (SNOOZE_MINS.includes(+st?.snoozeMin) ? +st.snoozeMin : SNOOZE.min);
 /** The snoozed reminder's id for a prayer on a day ("YYYY-MM-DD"): 6000 + (day number mod 50) * 10 + prayer index. */
 export function snoozeId(date, p) {
   const [y, m, d] = date.split("-").map(Number);
@@ -60,40 +90,46 @@ export function snoozeId(date, p) {
   return SNOOZE.base + (day % SNOOZE.span) * 10 + PRAYERS.indexOf(p);
 }
 export const isSnoozeId = id => Number.isInteger(id) && id >= SNOOZE.base && id < SNOOZE.base + 1000;
-/** Whether a reminder at `at` can offer Snooze: 10 more minutes still end 5 minutes before the window does. */
-export const canSnooze = (at, end) => +at + SNOOZE.min * 60000 <= +end - SNOOZE.marginMin * 60000;
+/** Whether a reminder at `at` can offer Snooze: `min` more minutes still end 5 minutes before the window does. */
+export const canSnooze = (at, end, min = SNOOZE.min) => +at + min * 60000 <= +end - SNOOZE.marginMin * 60000;
 
 /**
  * Every notification the settings ask for over the next week, given what's already logged.
- * A prayer that already has a status (including "excused", which an excused day gives every prayer) gets no reminder.
+ * A prayer that already has a status (including "excused", which an excused day gives every prayer) gets no reminder,
+ * nor does any prayer on a day excused mode will flag (from S.excusedMode.since on: the mode flags each day only once
+ * the app sees it, so a day ahead isn’t flagged yet; the widgets and Siri read the mode the same way). So an excused
+ * day never shows a log button.
  * Ids: 1000+ prayer time, 2000+ before-window-ends, 3000+ evening check-in, 4000+ Friday seerah, 5000+ make-up nudge,
  * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId).
  */
 export function planNotifications(S, now = new Date()) {
-  const st = S.settings, out = [], jumuah = st.jumuah !== false;
+  const st = S.settings, out = [], jumuah = st.jumuah !== false, min = snoozeMinOf(st), since = S.excusedMode?.since;
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const date = addDays(now, i);
     const t = timesFor(date, st);
     const day = getDay(S, dkey(date));
+    const statusIn = p => statusOf(day, p) || (since && dkey(date) >= since ? "excused" : null);
     PRAYERS.forEach((p, pi) => {
-      const status = statusOf(day, p);
+      const status = statusIn(p);
       const logged = !!status;
       const name = prayerName(p, { date, jumuah });
       const end = windowEnd(date, p, st, t);
-      // end / sid / snooze: the window's end, the snoozed copy's id, and whether Snooze is offered (canSnooze)
-      const snz = { end: end.getTime(), sid: snoozeId(dkey(date), p) };
+      // end / sid / min / snooze: the window's end, the snoozed copy's id, the snooze length, and whether Snooze is
+      // offered (canSnooze)
+      const snz = { end: end.getTime(), sid: snoozeId(dkey(date), p), min };
       if (st.prayerAlerts && t[p] > now && !logged) {
         // p / date: what the notification's buttons log (actionTypeFor)
-        const log = { p, date: dkey(date) }, more = { log, ...snz, snooze: canSnooze(t[p], end) };
+        const log = { p, date: dkey(date) }, more = { log, ...snz, snooze: canSnooze(t[p], end, min) };
         if (p === "Isha") out.push({ id: 1000 + i * 10 + pi, at: t[p], title: NOTIFY.begunTitle(name), body: NOTIFY.bestBeforeBody(fmt12(ishaBestBefore(date, st))), ...more });
         else out.push({ id: 1000 + i * 10 + pi, at: t[p], title: NOTIFY.prayerTitle(name), body: NOTIFY.prayerBody(name), ...more });
       }
       if (st.preQada && !logged) {
         const at = new Date(end.getTime() - st.leadMin * 60000);
-        // prayer: which prayer it is about (reminderMap), without the log buttons. Snoozed, its title counts the
-        // minutes left again ("ends in {m} min", filled in on the phone at the tap).
+        // prayer: which prayer it is about (reminderMap) and what its On time logs (the same for brothers and sisters:
+        // no In congregation near the end). Snoozed, its title counts the minutes left again ("ends in {m} min",
+        // filled in on the phone at the tap).
         if (at > now) out.push({ id: 2000 + i * 10 + pi, at, title: NOTIFY.preTitle(name, st.leadMin), body: NOTIFY.preBody(name), prayer: { p, date: dkey(date) },
-          ...snz, snooze: canSnooze(at, end), snoozeTitle: NOTIFY.preTitle(name, "{m}") });
+          ...snz, snooze: canSnooze(at, end, min), snoozeTitle: NOTIFY.preTitle(name, "{m}") });
       }
       // Make-up nudge: a prayer logged as Missed can still be marked Made up until the next Fajr
       if (st.makeupNudge !== false && isOn(S, "makeups") && status === "missed" && p !== "Isha") {
@@ -107,7 +143,7 @@ export function planNotifications(S, now = new Date()) {
     if (st.evening) {
       const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 21, 30);
       const key = dkey(date);
-      const unlogged = PRAYERS.filter(p => !statusOf(day, p)).length + amalForDay(S, key).filter(a => !day.amal[a.id]?.done).length;
+      const unlogged = PRAYERS.filter(p => !statusIn(p)).length + amalForDay(S, key).filter(a => !day.amal[a.id]?.done).length;
       if (at > now && unlogged) out.push({ id: 3000 + i, at, title: NOTIFY.eveningTitle, body: NOTIFY.eveningBody });
     }
     // Friday sīrah moment: Settings → Reminders → "Friday sīrah moment" (settings.seerahNotify, on unless switched off)
@@ -163,20 +199,27 @@ export function snoozesToKeep(pending, slots) {
   return (pending || []).filter(n => isSnoozeId(n?.id) && slots.some(s => s.id === n.id && s.date === n.extra?.date && s.p === n.extra?.p));
 }
 
-/** What @capacitor/local-notifications schedules for a planned reminder (typeId: actionTypeFor(S)). */
+/**
+ * What @capacitor/local-notifications schedules for a planned reminder (typeId: actionTypeFor(S)). Both prayer
+ * reminders carry the prayer and day their buttons log (extra.p / extra.date); with Snooze, the snooze types of the
+ * reminder's length (n.min, snoozeTypes).
+ */
 export function pluginNotification(n, typeId, exact) {
   const out = { id: n.id, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true }, isExactNotification: exact, iconColor: "#0F3D2E" };
+  const min = SNOOZE_MINS.includes(n.min) ? n.min : SNOOZE.min, st = snoozeTypes(min);
   let alt = null;
   if (n.log) {
-    out.actionTypeId = n.snooze ? (typeId === ACTION_TYPES.f ? ACTION_TYPES.fs : ACTION_TYPES.ms) : typeId;
+    out.actionTypeId = n.snooze ? (typeId === ACTION_TYPES.f ? st.fs : st.ms) : typeId;
     out.extra = { p: n.log.p, date: n.log.date };
     alt = typeId;
-  } else if (n.prayer && n.snooze) {
-    out.actionTypeId = ACTION_TYPES.pre;
+  } else if (n.prayer) {
+    // the before-it-ends reminder: On time, and Snooze while one fits
+    out.actionTypeId = n.snooze ? st.pres : ACTION_TYPES.pre;
     out.extra = { p: n.prayer.p, date: n.prayer.date };
+    alt = ACTION_TYPES.pre;
   }
-  // alt: the buttons once no further snooze fits (null: none). title: the snoozed copy's title, "{m}" = minutes left.
-  if (n.snooze && out.extra) out.extra.snooze = { id: n.sid, end: n.end, ms: SNOOZE.min * 60000, margin: SNOOZE.marginMin * 60000, alt, ...(n.snoozeTitle ? { title: n.snoozeTitle } : {}) };
+  // alt: the buttons once no further snooze fits. title: the snoozed copy's title, "{m}" = minutes left.
+  if (n.snooze && out.extra) out.extra.snooze = { id: n.sid, end: n.end, ms: min * 60000, margin: SNOOZE.marginMin * 60000, alt, ...(n.snoozeTitle ? { title: n.snoozeTitle } : {}) };
   return out;
 }
 
@@ -265,6 +308,7 @@ async function doSchedule(S) {
   }
 }
 
+// Once per app run: every type, all snooze lengths (actionTypes), so a new length needs only the reschedule
 let registered = false;
 async function registerActions(LocalNotifications) {
   if (registered) return;
@@ -326,6 +370,30 @@ async function onAction(a) {
   if (!entry) return;
   const { applyEntriesNow } = await import("./pending.js");
   await applyEntriesNow(lastS, [entry]); // the plugin has already dismissed the notification
+  // Logged: the prayer's other reminders still showing go too (tapped on "ends in 15 min", the "ʿAsr time" one may
+  // still be there). The scheduled ones go with the reschedule the log makes.
+  if (!lastS.days?.[entry.date]?.prayers?.[entry.prayer]) return;
+  try {
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const shown = deliveredFor((await LocalNotifications.getDeliveredNotifications()).notifications, entry.date, entry.prayer);
+    if (shown.length) await LocalNotifications.removeDeliveredNotifications({ notifications: shown });
+  } catch (e) { console.warn("notify", e); }
+}
+
+/**
+ * Of the notifications showing, a prayer's reminders: by their extra where there is one (iOS), else by id (Android
+ * lists none): its snoozed copy's id, or a prayer-time / before-it-ends id (1000-2999) of the same prayer. Those ids
+ * don't say the day, but another day's reminder of that prayer still showing is stale (its window is over).
+ */
+export function deliveredFor(list, date, p) {
+  const pi = PRAYERS.indexOf(p);
+  return (list || []).filter(n => {
+    const x = n?.extra, id = Number(n?.id);
+    if (x && typeof x === "object" && x.p) return x.p === p && x.date === date;
+    if (!Number.isInteger(id)) return false;
+    if (isSnoozeId(id)) return id === snoozeId(date, p);
+    return id >= 1000 && id < 3000 && id % 10 === pi;
+  });
 }
 
 async function exactAlarmsAllowed(LocalNotifications) {

@@ -24,12 +24,12 @@ export const SOURCES = {
   amiriOfl: { url: `${GF}/OFL.txt`, file: "AmiriQuran-OFL.txt" },
   // Tanzil metadata, CC BY 3.0
   tanzilMeta: { url: "https://tanzil.net/res/text/metadata/quran-data.js", file: "quran-data.js" },
-  // Pickthall (1930, public domain) as typed by Tanzil.net
+  // Tanzil.net en.pickthall: an EDITED Pickthall, not shipped; emergency fallback only (see build.mjs / pickthall.mjs)
   pickthall: { url: "https://tanzil.net/trans/?transID=en.pickthall&type=txt-2", file: "en.pickthall.txt" },
 };
 
-// Pickthall 1930 (public domain) as transcribed on English Wikisource. Not every surah is transcribed
-// yet (in Nov 2026: 1–5 and 39–114); build.mjs fills the rest from Tanzil and flags those ayahs.
+// Pickthall 1930 (public domain) as transcribed on English Wikisource (in Dec 2026: 1–7 and 39–114). Surahs 6–38
+// come from scripts/quran/pickthall-1930-6-38.json (transcribed from the scans) instead; see pickthall.mjs.
 export const WIKISOURCE_BOOK = "The Meaning of the Glorious Koran (1930)";
 const WS_API = "https://en.wikisource.org/w/api.php";
 const UA = { "user-agent": "ZadQuranBuild/1.0 (offline Quran data for a free app; contact zadapp.team@gmail.com)" };

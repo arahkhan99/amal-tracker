@@ -21,10 +21,11 @@
 <!--
   Maintainers: bump TERMS_VERSION in src/cloud.js (and CONSENT.reBullets / reVersion in src/strings.js) whenever this
   page changes in substance, so signed-in users are asked again.
-  Draft for review by a licensed attorney before the public launch. It is not legal advice.
-  Visible "[LAWYER: ...]" markers and [bracketed placeholders] MUST be resolved before publishing:
-    [launch date, 2027], [COUNTY], [MAILING ADDRESS], section 22 (arbitration: keep or remove).
-  Lawyer notes are also in HTML comments marked LAWYER.
+  Draft, not legal advice. The developer decided (24 Dec 2026) to publish without a lawyer's review, so the choices
+  below were made to keep it simple and low-risk: no arbitration (courts in DuPage County, small claims allowed),
+  Apple's Standard EULA on iOS instead of our own Apple terms (so no mailing address is needed), age 13.
+  Still to fill in before publishing: [launch date, 2027].
+  The remaining LAWYER comments are notes on choices already made, kept for the record.
 -->
 <main class="wrap">
   <h1>Terms of Use</h1>
@@ -33,7 +34,7 @@
   <p class="lead">Zad is a free, personal tool to help you keep track of your prayers, good deeds and make-up (qaḍāʾ) prayers and fasts. These terms are an agreement between you and Abdul Khan, the individual developer in Illinois, United States who makes Zad ("we", "us"). We have tried to keep them short and in plain language.</p>
 
   <div class="card">
-    <p><strong>Please read these terms.</strong> By downloading, installing or using the Zad app on Android or iPhone, or by signing in to cloud backup, you agree to them and to our <a href="privacy.html">Privacy Policy</a>. If you don't agree, please don't use Zad. Zad is provided as is, without warranties, and our liability is limited (sections 16 and 17). <strong>If you live in the United States, section 22 contains an agreement to resolve disputes by individual arbitration and a waiver of class actions, with a way to opt out within 30 days.</strong> If you live in the EEA, the UK or Switzerland, section 23 explains how your consumer rights apply.</p>
+    <p><strong>Please read these terms.</strong> By downloading, installing or using the Zad app on Android or iPhone, or by signing in to cloud backup, you agree to them and to our <a href="privacy.html">Privacy Policy</a>. If you don't agree, please don't use Zad. Zad is provided as is, without warranties, and our liability is limited (sections 16 and 17). If you live in the EEA, the UK or Switzerland, section 23 explains how your consumer rights apply.</p>
   </div>
 
   <h2 id="eligibility">1. Who can use Zad</h2>
@@ -98,22 +99,10 @@
 
   <h2 id="stores">15. App stores</h2>
   <p><strong>Google Play.</strong> If you got Zad from Google Play, Google Play's terms of service also apply. These terms are between you and us, not Google.</p>
-  <p><strong>Apple App Store.</strong> If you got Zad from the App Store, these points also apply:</p>
-  <ul>
-    <li>These terms are between you and us only, not with Apple. We, not Apple, are solely responsible for Zad and its content.</li>
-    <li>Your licence is to use Zad on Apple-branded products you own or control, as allowed by the Usage Rules in Apple's Media Services Terms and Conditions, except that Zad may also be used by other accounts linked to you through Family Sharing or volume purchasing.</li>
-    <li>We alone are responsible for any maintenance and support of Zad. Apple has no obligation to provide any.</li>
-    <li>If Zad fails to conform to any warranty that applies and can't be excluded, you may notify Apple, and Apple will refund the purchase price (if any) for Zad. To the maximum extent the law allows, Apple has no other warranty obligation for Zad. Any other claims, losses, liabilities, damages, costs or expenses from a failure to conform to a warranty are our responsibility, to the extent they are not disclaimed in these terms.</li>
-    <li>We, not Apple, are responsible for handling any claims from you or anyone else about Zad or your use of it, including product liability claims, claims that Zad fails to meet a legal or regulatory requirement, and claims under consumer protection, privacy or similar laws.</li>
-    <li>If anyone claims that Zad or your use of it infringes their intellectual property rights, we, not Apple, are responsible for investigating, defending, settling and discharging the claim.</li>
-    <li>You confirm that you are not located in a country subject to a US Government embargo or designated by the US Government as a "terrorist supporting" country, and that you are not on any US Government list of prohibited or restricted parties.</li>
-    <li>You must follow any third-party terms that apply when you use Zad (for example your mobile data provider's).</li>
-    <li>Apple and its subsidiaries are third-party beneficiaries of these terms. Once you accept them, Apple may enforce them against you as a third-party beneficiary.</li>
-    <li>Questions, complaints or claims about Zad: Abdul Khan, [MAILING ADDRESS], <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</li>
-  </ul>
-  <!-- LAWYER: these follow Apple's "Instructions for Minimum Terms of Developer's End-User License Agreement".
-       Alternative: remove this list and rely on Apple's Standard EULA (App Store Connect default) and say so. Apple
-       requires the developer's address here; a PO box or registered agent keeps a home address private. -->
+  <p><strong>Apple App Store.</strong> If you got Zad from the App Store, Apple&rsquo;s <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Licensed Application End User License Agreement</a> (the Standard EULA) governs your licence to use Zad on your Apple devices, alongside these terms. If the two conflict about that licence, the Standard EULA wins. Apple is not responsible for Zad, its content or its support; we are.</p>
+  <!-- Decided 24 Dec 2026: rely on Apple's Standard EULA (the App Store Connect default) instead of our own list of
+       Apple's minimum EULA terms, which would require a mailing address. Leave the EULA field in App Store Connect
+       on the standard one. -->
 
   <h2 id="warranty">16. No warranty</h2>
   <p>To the fullest extent the law allows, Zad and everything in it are provided <strong>"as is" and "as available", with all faults, and without warranties of any kind</strong>, whether express, implied or statutory, including warranties of merchantability, fitness for a particular purpose, title, non-infringement, accuracy and quiet enjoyment. We do not promise that Zad will be accurate, complete, error-free, secure, uninterrupted or always available, that defects will be fixed, that prayer times, dates, directions or content will be correct, or that your data will never be lost. You use Zad at your own risk. Some places don't allow some of these exclusions, so some of them may not apply to you.</p>
@@ -138,22 +127,15 @@
   <p>We may update these terms. When we do, we will update this page and the "Last updated" date, and for important changes tell you in the app or the release notes. If you are signed in to cloud backup, the app asks you to agree to important changes. You can agree, or sign out of cloud backup and keep your data on the phone. If you keep using Zad after a change takes effect, the new terms apply from then on. Changes will not apply to a dispute we already knew about before the change.</p>
 
   <h2 id="law">21. Governing law and courts</h2>
-  <p>These terms and any dispute arising out of or in connection with them or Zad are governed by the laws of the State of Illinois, United States, and applicable US federal law, without regard to conflict-of-laws rules. The United Nations Convention on Contracts for the International Sale of Goods does not apply. Subject to section 22, you and we agree that the state and federal courts located in [COUNTY] County, Illinois have exclusive jurisdiction over any dispute that is not arbitrated, and you consent to their jurisdiction. If you are a consumer outside the United States, this section does not take away the protection of the mandatory laws of the country where you live, or your right to bring a claim in your local courts (see section 23).</p>
+  <p>These terms and any dispute arising out of or in connection with them or Zad are governed by the laws of the State of Illinois, United States, and applicable US federal law, without regard to conflict-of-laws rules. The United Nations Convention on Contracts for the International Sale of Goods does not apply. You and we agree that the state and federal courts located in DuPage County, Illinois have exclusive jurisdiction over any dispute, and you consent to their jurisdiction, except that either of us may bring an individual claim in a small-claims court where it qualifies. If you are a consumer outside the United States, this section does not take away the protection of the mandatory laws of the country where you live, or your right to bring a claim in your local courts (see section 23).</p>
 
-  <h2 id="disputes">22. Resolving disputes (United States) <span style="color:#A33">[LAWYER: keep or remove]</span></h2>
-  <!-- LAWYER: keep or remove this whole section. Points to decide: arbitration provider (AAA Consumer Rules vs JAMS),
-       who pays the provider's fees (under AAA consumer rules the business pays most of them, which can be significant
-       for an individual developer), mass-arbitration batching, and whether to keep it at all for a free app. If removed,
-       delete the bold sentence about arbitration in the card at the top and the cross-reference in section 21. -->
-  <p><strong>Talk to us first.</strong> Most concerns can be sorted out quickly. Before starting any formal proceeding, you and we agree to try to resolve a dispute informally for at least 30 days, starting when one side sends the other a written notice describing the dispute and the remedy wanted. Send yours to <a href="mailto:zadapp.team@gmail.com?subject=Dispute%20notice">zadapp.team@gmail.com</a>.</p>
-  <p><strong>Individual arbitration.</strong> If it is not resolved, you and we agree that any dispute, claim or controversy arising out of or relating to these terms or Zad (including whether this section applies or is enforceable) will be resolved by binding individual arbitration, not in court, except as stated below. The Federal Arbitration Act governs this section. Arbitration will be administered by the American Arbitration Association under its Consumer Arbitration Rules, before a single arbitrator, and may be held by video, by phone or on written submissions, or in person in the county where you live or another place we agree. The arbitrator may award the same individual relief a court could, but only to you individually. Fees are paid as the rules provide. There is no judge or jury, and review of an award is limited.</p>
-  <p><strong>No class actions.</strong> You and we may bring claims against each other only individually, and not as a plaintiff or class member in any class, collective, consolidated or representative proceeding. The arbitrator may not combine claims of more than one person. If this class-action waiver is found unenforceable for a claim, that claim must go to court (section 21), not arbitration.</p>
-  <p><strong>Exceptions.</strong> Either side may bring an individual claim in small-claims court if it qualifies and stays there. Either side may ask a court for an order to stop infringement or misuse of intellectual property. Nothing here stops you from telling a government agency about a concern.</p>
-  <p><strong>Opting out.</strong> You can opt out of this arbitration agreement within 30 days of first accepting these terms by emailing <a href="mailto:zadapp.team@gmail.com?subject=Arbitration%20opt-out">zadapp.team@gmail.com</a> with the subject "Arbitration opt-out", your name, and the email of your Zad sign-in if you have one. Opting out doesn't affect anything else in these terms.</p>
-  <p><strong>If part of this section can't be enforced,</strong> the rest still applies. If the whole section is found unenforceable, disputes go to court as set out in section 21.</p>
+  <h2 id="disputes">22. Talk to us first</h2>
+  <!-- Decided 24 Dec 2026: no arbitration clause or class-action waiver (without a lawyer, a badly drafted one can be
+       unenforceable, and under consumer arbitration rules the business pays most of the fees). Courts: section 21. -->
+  <p>Most concerns can be sorted out quickly. Before starting any formal proceeding, please write to us at <a href="mailto:zadapp.team@gmail.com?subject=Dispute%20notice">zadapp.team@gmail.com</a> describing the problem and what you would like us to do, and give us 30 days to try to put it right. We will do the same before taking any step against you. Nothing here stops you from telling a government agency about a concern.</p>
 
   <h2 id="consumers">23. If you live in the EEA, the UK or Switzerland</h2>
-  <p>If you are a consumer living in the European Economic Area, the United Kingdom or Switzerland: section 22 does not apply to you; you keep the protection of the mandatory consumer laws of the country where you live, whatever section 21 says; and you can bring a claim in the courts of the country where you live. Nothing in these terms limits our liability for death or personal injury caused by our negligence, for fraud, for gross negligence or intent, or for anything else that cannot be limited under your law. Where your law gives you statutory rights about digital content or services, those rights are not affected. The European Commission also has information on settling disputes at <a href="https://consumer-redress.ec.europa.eu/">consumer-redress.ec.europa.eu</a>. We are not obliged to take part in alternative dispute resolution, but please contact us first.</p>
+  <p>If you are a consumer living in the European Economic Area, the United Kingdom or Switzerland: you keep the protection of the mandatory consumer laws of the country where you live, whatever section 21 says; and you can bring a claim in the courts of the country where you live. Nothing in these terms limits our liability for death or personal injury caused by our negligence, for fraud, for gross negligence or intent, or for anything else that cannot be limited under your law. Where your law gives you statutory rights about digital content or services, those rights are not affected. The European Commission also has information on settling disputes at <a href="https://consumer-redress.ec.europa.eu/">consumer-redress.ec.europa.eu</a>. We are not obliged to take part in alternative dispute resolution, but please contact us first.</p>
 
   <h2 id="general">24. General</h2>
   <ul>
@@ -164,7 +146,7 @@
     <li><strong>Events beyond our control.</strong> We are not responsible for delays or failures caused by things we can't reasonably control, such as outages of the services Zad relies on.</li>
     <li><strong>Notices.</strong> We may send notices to you in the app, on this page, or to the email of your Zad sign-in. You can send notices to <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</li>
     <li><strong>Language.</strong> These terms are written in English. If we provide a translation, the English version controls where the law allows.</li>
-    <li><strong>No third-party beneficiaries,</strong> except Apple as described in section 15.</li>
+    <li><strong>No third-party beneficiaries.</strong> Only you and we can enforce these terms, except where Apple&rsquo;s Standard EULA gives Apple rights (section 15).</li>
   </ul>
 
   <h2 id="paid">25. Future paid features (not yet available)</h2>

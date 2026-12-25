@@ -151,7 +151,7 @@ if (process.env.PROTO) {
 
 await browser.close();
 server.close();
-const real = errors.filter(e => !/bigdatacloud|open-meteo|ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e));
+const real = errors.filter(e => !/bigdatacloud|ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e));
 console.log(`offline prayer rows: ${offlineOk}`);
 console.log(real.length ? "CONSOLE ERRORS:\n" + real.join("\n") : "no console errors");
 process.exit(real.length || offlineOk !== 5 ? 1 : 0);

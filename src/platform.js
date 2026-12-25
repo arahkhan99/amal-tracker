@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { roundCoord } from "./util.js";
+import { loadCities, citiesLoaded, searchCities, nearestCity, fold, MIN_QUERY } from "./geo-cities.js";
 
 export const isNative = () => Capacitor.isNativePlatform();
 
@@ -61,7 +62,8 @@ export async function quietPosition() {
  * Place names. Reverse geocoding (BigDataCloud's free client-side endpoint) is only ever sent the phone's own current
  * position, as its fair-use policy requires (never a saved or searched point). Names are kept on the phone by
  * ~5 km cell (GEO_CELL degrees), so going back and forth between home, work and the masjid asks once per place.
- * Failures are quiet: the caller keeps its label ("Your location" comes back, never an error).
+ * Failures are quiet: the caller keeps its label ("Your location" comes back, never an error). Offline, the nearest
+ * place in the offline city list (src/geo-cities.js) names it instead, when the list is at hand.
  */
 const GEO_KEY = "zad-geo-names", GEO_CELL = 0.05, GEO_MAX = 60, GEO_TTL = 180 * 864e5, GEO_TIMEOUT = 8000;
 const geoCell = (lat, lng) => `${Math.round(lat / GEO_CELL)}:${Math.round(lng / GEO_CELL)}`;
@@ -70,8 +72,10 @@ function geoNames() { try { const c = JSON.parse(localStorage.getItem(GEO_KEY) |
 function geoKeep(cell, label) {
   try {
     const c = geoNames();
+    delete c[cell]; // re-added last, so it counts as newest when times tie (several names kept in one millisecond)
     c[cell] = [label, Date.now()];
-    for (const k of Object.keys(c).sort((a, b) => c[b][1] - c[a][1]).slice(GEO_MAX)) delete c[k]; // newest GEO_MAX only
+    const newest = Object.keys(c).map((k, i) => [k, i]).sort((a, b) => c[b[0]][1] - c[a[0]][1] || b[1] - a[1]);
+    for (const [k] of newest.slice(GEO_MAX)) delete c[k]; // newest GEO_MAX only
     localStorage.setItem(GEO_KEY, JSON.stringify(c));
   } catch (e) { /* storage full or blocked: just not kept */ }
 }
@@ -85,16 +89,32 @@ async function getJson(url) {
     return await r.json();
   } finally { clearTimeout(t); }
 }
+/** "Chicago, IL" in the US and Canada (subdivision: the state/province), "London, United Kingdom" elsewhere. */
+function placeLabel(city, countryCode, subdivision, countryName) {
+  let country = countryName;
+  try { country = new Intl.DisplayNames(["en"], { type: "region" }).of(countryCode) || country; } catch (e) { /* keep the given name */ }
+  const region = ["US", "CA"].includes(countryCode) ? subdivision : country;
+  return region ? `${city}, ${region}` : city;
+}
 async function lookupCity(lat, lng) {
   try {
     const j = await getJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
     const city = j.city || j.locality;
-    // "Chicago, IL" in the US and Canada, "London, United Kingdom" elsewhere
-    let country = j.countryName;
-    try { country = new Intl.DisplayNames(["en"], { type: "region" }).of(j.countryCode) || country; } catch (e) { /* keep API name */ }
-    const region = ["US", "CA"].includes(j.countryCode) ? j.principalSubdivisionCode?.split("-")[1] : country;
-    if (city) return region ? `${city}, ${region}` : city;
+    if (city) return placeLabel(city, j.countryCode, j.principalSubdivisionCode?.split("-")[1], j.countryName);
   } catch (e) { /* offline, timed out or refused */ }
+  return "";
+}
+/**
+ * The nearest listed place (within 30 km) when the lookup failed. Only when the list is in memory already, or on
+ * the phone, where it is a file inside the app (on the web it would be a 2 MB download just for a label).
+ */
+async function offlineCity(lat, lng) {
+  try {
+    if (!citiesLoaded() && !isNative()) return "";
+    const c = nearestCity(await loadCities(), lat, lng);
+    // GeoNames has US state codes (IL); Canadian provinces are numbered there, so they get their name
+    if (c) return placeLabel(c.name, c.cc, c.cc === "US" ? c.code : c.region, c.country);
+  } catch (e) { /* list unreadable: the generic label */ }
   return "";
 }
 
@@ -105,24 +125,23 @@ export async function cityName(lat, lng) {
   if (!geoAsking.has(cell)) geoAsking.set(cell, lookupCity(lat, lng).finally(() => geoAsking.delete(cell)));
   const label = await geoAsking.get(cell);
   if (label) { geoKeep(cell, label); return label; }
-  return (Array.isArray(kept) && kept[0]) || "Your location"; // an old name for this place beats none
+  if (Array.isArray(kept) && kept[0]) return kept[0]; // an old name for this place beats the offline list
+  return (await offlineCity(lat, lng)) || "Your location"; // not kept: the lookup is tried again next time
 }
 
-const searched = new Map(); // query -> results, for this app session
-/** Look up a city by name. Returns [{lat, lng, label}]. Throws when the search can't be done (offline, refused). */
+/**
+ * Look up a city by name in the offline list (GeoNames, public/geo/cities.json): nothing typed leaves the phone,
+ * and it works with no connection. Returns up to 8 [{lat, lng, label}] ("Lombard, Illinois, US"), best first;
+ * [] for a query under 2 letters. The list is loaded on the first search. Throws only if it can't be read.
+ */
 export async function searchCity(q) {
-  const key = q.trim().toLowerCase();
-  if (searched.has(key)) return searched.get(key);
-  const j = await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`);
-  const out = (j.results || []).map(x => ({ lat: roundCoord(x.latitude), lng: roundCoord(x.longitude), label: [x.name, x.admin1, x.country_code].filter(Boolean).join(", ") }));
-  if (searched.size >= 30) searched.delete(searched.keys().next().value);
-  searched.set(key, out);
-  return out;
+  const [place] = String(q || "").split(",");
+  if (fold(place).length < MIN_QUERY) return [];
+  return searchCities(await loadCities(), q).map(r => ({ lat: roundCoord(r.lat), lng: roundCoord(r.lng), label: r.label }));
 }
 
-/** Reset all data (src/reset.js): forget the place names kept by area and this session's city searches. */
+/** Reset all data (src/reset.js): forget the place names kept by area. (City searches are not kept.) */
 export function forgetPlaces() {
-  searched.clear();
   try { localStorage.removeItem(GEO_KEY); } catch (e) { /* storage blocked: nothing kept */ }
 }
 

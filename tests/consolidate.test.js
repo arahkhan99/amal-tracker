@@ -37,7 +37,7 @@ vi.mock("../src/cloud.js", () => ({
   cloud: { available: true, user: null, lastSync: 0 }, signIn() {}, signOut: async () => {}, sync: async () => {}, deleteAccount() {}, keepAccount() {},
   hijriEditors: {}, refreshHijriCommittee: async () => false, saveCommitteeMonth() {}, agreeConsent() {},
 }));
-vi.mock("../src/notify.js", () => ({ reschedule() {}, askForExactAlarms: async () => true, exactAlarmStatus: async () => true }));
+vi.mock("../src/notify.js", () => ({ reschedule() {}, askForExactAlarms: async () => true, exactAlarmStatus: async () => true, SNOOZE_MINS: [5, 10, 15, 20, 30], snoozeMinOf: st => st?.snoozeMin || 10 }));
 vi.mock("../src/widget-bridge.js", () => ({ refreshWidgets: async () => {}, addTile: async () => null }));
 vi.mock("../src/crash.js", () => ({ setCrashReporting() {}, crashSupported: () => env.native && env.plat === "android" }));
 vi.mock("@capacitor/core", () => ({ Capacitor: { getPlatform: () => env.plat, isNativePlatform: () => env.native } }));
@@ -268,5 +268,32 @@ describe("Settings, consolidated", () => {
     expect(all.match(/onclick="A\.feedback\(\)"/g)).toHaveLength(1);
     expect(all).not.toContain("support.html");
     expect(help).toContain(esc(GUIDE.helpTitle));
+  });
+});
+
+// 24 Dec 2026: Snooze length under Prayer time alerts (settings.snoozeMin; notify.js has the rules)
+describe("Settings → Reminders: Snooze length", () => {
+  const page = p => { UI.view = "settings"; A.settingsPage(p); return root.innerHTML; };
+  it("5 · 10 · 15 · 20 · 30 min, 10 chosen until changed; a tap saves the choice", () => {
+    const st = S.settings, was = { a: st.prayerAlerts, q: st.preQada, m: st.snoozeMin };
+    st.prayerAlerts = true; delete st.snoozeMin;
+    let h = page("reminders");
+    const row = h.slice(h.indexOf('id="snoozeRow"'));
+    expect(row).toContain(`<b>${esc(SETTINGS.snoozeLen)}</b><small>${esc(SETTINGS.snoozeLenSub)}</small>`);
+    expect([...row.matchAll(/onclick="A\.setSnooze\((\d+)\)"/g)].slice(0, 5).map(m => +m[1])).toEqual([5, 10, 15, 20, 30]);
+    expect(row).toContain('<button class="on" aria-pressed="true" onclick="A.setSnooze(10)">10 min</button>');
+    // it sits right under Prayer time alerts
+    expect(h.indexOf('id="snoozeRow"')).toBeGreaterThan(h.indexOf(esc(SETTINGS.prayerAlerts)));
+    expect(h.indexOf('id="snoozeRow"')).toBeLessThan(h.indexOf(esc(SETTINGS.evening)));
+    A.setSnooze(15);
+    expect(st.snoozeMin).toBe(15);
+    A.setSnooze(7); // not offered: ignored
+    expect(st.snoozeMin).toBe(15);
+    h = page("reminders");
+    expect(h).toContain('<button class="on" aria-pressed="true" onclick="A.setSnooze(15)">15 min</button>');
+    // neither prayer reminder on: nothing to snooze, no row
+    st.prayerAlerts = false; st.preQada = false;
+    expect(page("reminders")).not.toContain("snoozeRow");
+    st.prayerAlerts = was.a; st.preQada = was.q; if (was.m === undefined) delete st.snoozeMin; else st.snoozeMin = was.m;
   });
 });

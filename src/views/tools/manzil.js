@@ -74,7 +74,7 @@ A.mzDone = () => {
   m[k] ||= {};
   if (m[k][slot]) { store.clearToolStamp(S, `manzil/${k}/${slot}`); toast(TT.undone); } // with a note, so a sync can't bring it back
   else { m[k][slot] = Date.now(); store.noteToolSet(S, `manzil/${k}/${slot}`); toast(TT.mzReadToast(slot === "morning" ? TT.morning : TT.evening)); }
-  prune(m, 40);
+  prune(m, store.READER_KEEP.manzil);
   markRead(S, "manzil", NOW()); // the day log too: the Manzil counts as a good deed in Provisions
   commit(); redraw();
 };

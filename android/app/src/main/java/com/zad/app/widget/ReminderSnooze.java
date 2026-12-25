@@ -32,7 +32,12 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE has the rules).
+ * "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE has the rules). The length
+ * (5, 10, 15, 20 or 30 min) is chosen in the app's Settings; each reminder carries the one it was made with
+ * (extra.snooze.ms) and a button type titled with it ("zad-prayer-m-s15" says "Snooze 15 min"; every length's types are
+ * registered at once), so a reminder made before a change of length still does what its button says, and so does its
+ * snoozed copy, which keeps both. The prayer-time reminder's log buttons and the before-it-ends reminder's On time
+ * (24 Dec 2026) are the plugin's: they open the app, which logs (src/notify.js onAction).
  *
  * The reminders are @capacitor/local-notifications alarms, and that plugin makes every notification button open the
  * app. So after the app schedules them, armSnooze() rebuilds each reminder that offers Snooze exactly as the plugin
@@ -43,7 +48,8 @@ import org.json.JSONObject;
  * (NotificationStorage), so a restart restores it: the plugin's boot receiver rebuilds it without our Snooze
  * button, so this receiver re-arms the stored ones a little after BOOT_COMPLETED.
  *
- * A Snooze tap puts the reminder away and posts the same one again under its prayer's snooze id (6000+, one per
+ * A Snooze tap puts the reminder away and posts the same one again (its buttons too: On time stays on a before-it-ends
+ * one; once no further snooze fits, the type without Snooze, extra.snooze.alt) under its prayer's snooze id (6000+, one per
  * prayer and day, so another snooze replaces it): stored and armed the plugin's way, so a reschedule finds it in
  * getPending() and keeps it while the prayer is open (snoozesToKeep), and the reminder map cancels it on a one-tap
  * log (ReminderCanceller). Not if the app has seen the prayer logged since (its id left the reminder map).
@@ -115,7 +121,8 @@ public class ReminderSnooze extends BroadcastReceiver {
     }
 
     /**
-     * Snooze the reminder whose plugin JSON is `source` (its extra.snooze: { id, end, ms, margin, alt, title }).
+     * Snooze the reminder whose plugin JSON is `source` (its extra.snooze: { id, end, ms, margin, alt, title }; ms: the
+     * length it was made with, 10 min if missing).
      * Also used by ZadWidgetsPlugin.snooze when the app was opened for it (a reminder the plugin built itself).
      */
     public static void snooze(Context context, String source) throws Exception {

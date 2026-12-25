@@ -202,17 +202,24 @@ enum PendingQueue {
     }
 }
 
-/// "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE has the rules).
+/// "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE has the rules). The length
+/// (5, 10, 15, 20 or 30 min) is chosen in the app's Settings; each reminder carries the one it was made with
+/// (cap_extra.snooze.ms) and a category titled with it ("zad-prayer-m-s15" says "Snooze 15 min"; every length's
+/// categories are registered at once), so a reminder made before a change of length still does what its button says,
+/// and so does its snoozed copy, which keeps both.
 ///
 /// The button is a background UNNotificationAction (notify.js actionTypes, foreground: false). For it iOS runs the app
 /// in the background without connecting a scene, so Capacitor's bridge, and the NotificationRouter it makes the
 /// notification centre's delegate, may not exist. So ZadSnooze is the delegate from launch (AppDelegate calls
 /// install()): it handles "snooze" itself and passes everything else on to Capacitor's router, so the plugin's
-/// listeners (the log buttons, taps) work as before. The router makes itself the delegate when the bridge loads;
+/// listeners (the log buttons, taps) work as before. The log buttons (In congregation, On time; on the before-it-ends
+/// reminder On time alone, since 24 Dec 2026) are foreground actions: iOS opens the app and the response goes on to the
+/// router, so src/notify.js onAction logs it. The router makes itself the delegate when the bridge loads;
 /// ZadSnooze takes over again, keeping the router to pass things on to, whenever the app becomes active. A response
 /// that arrives before there is a router is held until there is one.
 ///
-/// A snooze re-posts the same content (title, body, buttons, the plugin's userInfo) under the prayer's snooze id
+/// A snooze re-posts the same content (title, body, buttons: On time stays on a before-it-ends one; once no further
+/// snooze fits, the category without Snooze, snooze.alt; the plugin's userInfo) under the prayer's snooze id
 /// ("6004"…: one per prayer and day, so another snooze replaces it). The plugin's getPending() lists it with its
 /// extra, so the app's reschedule keeps it while the prayer is open; the reminder map cancels it on a one-tap log
 /// (ZadActions.cancelReminders).
@@ -265,8 +272,9 @@ final class ZadSnooze: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Re-post `request` at the earlier of now + 10 min and 5 min before its prayer's window ends (cap_extra.snooze:
-    /// { id, end, ms, margin, alt, title }); with under a minute left for that, only put it away.
+    /// Re-post `request` at the earlier of now + its snooze length (ms, the one it was made with; 10 min if missing) and
+    /// 5 min before its prayer's window ends (cap_extra.snooze: { id, end, ms, margin, alt, title }); with under a minute
+    /// left for that, only put it away.
     static func snooze(_ request: UNNotificationRequest, now: Date = Date(), completion: @escaping () -> Void) {
         let centre = UNUserNotificationCenter.current()
         centre.removeDeliveredNotifications(withIdentifiers: [request.identifier])

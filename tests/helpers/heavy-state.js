@@ -9,10 +9,11 @@
 //
 // toolHistory:
 //   "all"    (default) every day of the N years is still in S.tools.adhkar / afterSalah / durud / manzil / read and
-//            every week in hizb.weeks. This is what a signed-in user really gets: each reader prunes its map to the
+//            every week in hizb.weeks. This is what the cloud merge alone leaves: each reader prunes its map to the
 //            newest 14 / 30 / 40 keys, but store.mergeTools joins both copies' maps on every sync, so the cloud
-//            copy's older keys come straight back (see tests/doc-size.test.js "pruned tool days come back").
-//   "pruned" the maps hold only what the readers' prune() keeps (what the code intends).
+//            copy's older keys come straight back (see tests/doc-size.test.js "pruned tool days stay pruned").
+//            cloud.js trims the merged state (cloud-docs.trimTools, after store.backfillReads), which gives "pruned".
+//   "pruned" the maps hold only what the readers' prune() keeps (what the code intends, and what a sync uploads).
 import * as store from "../../src/store.js";
 import * as qg from "../../src/quran-goal.js";
 import { dkey, addDays, PRAYERS } from "../../src/util.js";

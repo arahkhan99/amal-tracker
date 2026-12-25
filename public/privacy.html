@@ -23,10 +23,9 @@
   docs/legal/privacy-audit.md and docs/legal/policy-update-2026-12.md (audit of 24 Dec 2026).
   When this page changes in substance, bump TERMS_VERSION in src/cloud.js and replace CONSENT.reBullets / reVersion
   in src/strings.js, so signed-in users are asked again (sync pauses until they answer).
-  Draft for review by a licensed attorney before the public launch. It is not legal advice.
-  Lawyer notes are in HTML comments marked LAWYER.
-  Before publishing: replace "[launch date, 2027]" and add health-data.html and licenses.html to the
-  file list in .github/workflows/pages.yml (otherwise they are not deployed).
+  Draft, not legal advice. The developer decided (24 Dec 2026) to publish without a lawyer's review; the LAWYER
+  comments are kept as notes on the choices made. Before publishing: replace "[launch date, 2027]".
+  (health-data.html and licenses.html are already in the pages.yml file list.)
 -->
 <main class="wrap">
   <h1>Privacy Policy</h1>
@@ -48,9 +47,10 @@
 
   <h2 id="who">1. Who we are</h2>
   <p>Zad is made by Abdul Khan, an individual developer in Illinois, United States ("we", "us", "our"). For the personal data we receive, as described in this policy, we are the person responsible (the "controller" under European and UK law). Contact: <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a>.</p>
-  <!-- LAWYER: decide whether a postal address is needed here (some laws and app stores expect one; a PO box or
-       registered-agent address keeps a home address private). Decide on an EU / UK Art. 27 representative and add it
-       here if appointed. If an LLC is formed, replace the name with the company and update every page. -->
+  <!-- Decided 24 Dec 2026: email contact only, no postal address (not required for a free app from an individual;
+       the home address must not be published). Once Zad Plus is sold, Google Play shows a public address for the
+       developer account: use a PO box or virtual mailbox then, and add the same address here and in terms.html.
+       No EU / UK Art. 27 representative for now. If an LLC is formed, replace the name with the company everywhere. -->
   <p>We are a one-person team, so we have not appointed a data protection officer. Please send any privacy question to the email above and we will answer it ourselves.</p>
   <p>This policy covers the Zad app for Android and iPhone (app ID <code>com.zad.app</code>), offered on Google Play and the App Store (including test versions on Google Play testing tracks, TestFlight and Firebase App Distribution), and Zad's web pages at <a href="https://arahkhan99.github.io/amal-tracker/">arahkhan99.github.io/amal-tracker</a>. If you live in Washington, Nevada or Connecticut (or anywhere else), our <a href="health-data.html">Consumer Health Data Privacy Policy</a> also applies to health-related data.</p>
 
@@ -95,12 +95,11 @@
   <p>We use this information only to run the features you see: showing your records and progress, working out make-ups, pausing goals on excused days, scheduling reminders, and backing up and syncing if you choose. We never sell it. We never use it for advertising or profiling. We never put it in crash reports. We never share it with anyone except Google, which stores the backup for us as our service provider. It leaves your phone only if you agree to cloud backup. If you'd rather not record excused days at all, turn off <strong>Settings → Excused days</strong>.</p>
 
   <h2 id="location">5. Location</h2>
-  <p>Prayer times are calculated on your phone from your location. You can allow location access, or search for a city instead.</p>
+  <p>Prayer times are calculated on your phone from your location. You can allow location access, or search for a city instead. City search happens on the phone, using a list of places that comes with the app: what you type is not sent anywhere.</p>
   <ul>
     <li><strong>Approximate only.</strong> When Zad reads your location, it rounds it straight away to two decimal places, which is within about 1&nbsp;km of where you are. Only this rounded location is saved, backed up or sent anywhere. The precise reading is never stored or sent. A city you pick from search is rounded the same way.</li>
     <li><strong>Update location when I travel.</strong> This is on unless you turn it off (Settings, under Location). It applies only if you chose "Use my current location" and have already allowed location access; it never asks for permission. When Zad opens or comes back on screen (at most once every 10 minutes), it reads your approximate location. If you have moved more than about 3&nbsp;km, it updates your prayer times and place name. Zad does not read your location in the background.</li>
-    <li><strong>Place names.</strong> To show a place name for your current location, Zad sends the rounded coordinates to <strong>BigDataCloud</strong>'s reverse-geocoding service. It does this only when it has no recent name for that area (about 5&nbsp;km across) saved on the phone. If you are offline, Zad shows "Your location".</li>
-    <li><strong>City search.</strong> If you search for a city, the text you type is sent to the <strong>Open-Meteo</strong> geocoding service to find matching places.</li>
+    <li><strong>Place names.</strong> To show a place name for your current location, Zad sends the rounded coordinates to <strong>BigDataCloud</strong>'s reverse-geocoding service. It does this only when it has no recent name for that area (about 5&nbsp;km across) saved on the phone. If you are offline, Zad shows the nearest town from a list kept on the phone, or "Your location".</li>
   </ul>
   <p>These services receive the request and, like any website, your IP address and basic device information. We do not send them your name, account or records, and we keep nothing from these lookups except the place name you see. With cloud backup on, a searched city syncs to your other phones. A location from "Use my current location" stays with the phone that read it.</p>
 
@@ -141,13 +140,12 @@
       <tr><td>Google (Sign in with Google) and Apple (Sign in with Apple, where offered)</td><td>The sign-in request; they confirm your identity to us under their own policies</td><td>When you sign in, confirm before deleting your account, or delete it (Apple access is revoked)</td></tr>
       <tr><td>Apple Siri; Google Assistant or other assistants</td><td>Your voice request and Zad's short reply (Siri)</td><td>Only when you use them with Zad</td></tr>
       <tr><td>BigDataCloud</td><td>Approximate coordinates (about 1&nbsp;km), IP address</td><td>When Zad needs a place name for an area it hasn't looked up recently</td></tr>
-      <tr><td>Open-Meteo</td><td>The city name you type, IP address</td><td>When you search for a city</td></tr>
       <tr><td>GitHub Pages (GitHub, Inc.)</td><td>Standard web request details (such as IP address and browser)</td><td>Only when you open these web pages</td></tr>
       <tr><td>Google Fonts</td><td>Standard web request details</td><td>When you open these web pages (the app itself has its fonts built in)</td></tr>
       <tr><td>Google Play, Apple App Store, TestFlight, Firebase App Distribution</td><td>What those services collect when you download, buy, update or test the app</td><td>Installing, updating or testing the app</td></tr>
     </tbody>
   </table></div>
-  <p>Google processes sign-in, backup, feedback and crash-report data on our behalf under the Firebase and Google Cloud data processing terms. Apple, Google (for sign-in, Play and assistants), BigDataCloud, Open-Meteo and GitHub handle the requests they receive under their own privacy policies. We do not let any of them use your data for advertising on our behalf.</p>
+  <p>Google processes sign-in, backup, feedback and crash-report data on our behalf under the Firebase and Google Cloud data processing terms. Apple, Google (for sign-in, Play and assistants), BigDataCloud and GitHub handle the requests they receive under their own privacy policies. We do not let any of them use your data for advertising on our behalf.</p>
   <p><strong>Other disclosures.</strong> We may disclose personal data if the law truly requires it (for example a valid court order), to protect the rights, safety or security of users, the public or us, or as part of a transfer of Zad to someone who will continue it under this policy (we will tell you first, and you can delete your data). Where the law allows, we will tell you about a demand for your data so you can challenge it.</p>
   <!-- LAWYER: confirm the business-transfer and legal-demand wording; WA MHMDA restricts disclosure of consumer health
        data, see health-data.html. -->
@@ -159,7 +157,7 @@
     <tbody>
       <tr><td>Cloud backup and sync of your records, including religious-practice and health information</td><td>Your explicit consent (UK/EU GDPR Art. 6(1)(a) and Art. 9(2)(a)), given with the separate box before sign-in. Withdraw it at any time by deleting your account.</td></tr>
       <tr><td>Your sign-in account (email, user ID, sign-in times)</td><td>Needed to provide the backup you asked for (contract, Art. 6(1)(b))</td></tr>
-      <tr><td>Place-name lookups and city search</td><td>Needed to provide the feature you are using (contract, Art. 6(1)(b))</td></tr>
+      <tr><td>Place-name lookups</td><td>Needed to provide the feature you are using (contract, Art. 6(1)(b))</td></tr>
       <tr><td>Crash reports</td><td>Your consent (Art. 6(1)(a)), asked before any report is sent</td></tr>
       <tr><td>Feedback, replies and fixing reported mistakes</td><td>Our legitimate interest in answering you and improving Zad (Art. 6(1)(f))</td></tr>
       <tr><td>Moon-sighting dates entered by invited editors</td><td>Our legitimate interest in being able to trace changes to published dates (Art. 6(1)(f))</td></tr>
@@ -171,7 +169,7 @@
        backup (consent vs contract); (c) whether feedback that volunteers special-category data needs anything more. -->
 
   <h2 id="transfers">13. International transfers</h2>
-  <p>Cloud backup, sign-in and feedback are stored in the United States, and crash reports may be processed wherever Google runs its services. If you live outside the US, your data is transferred there. For transfers from the EEA, the UK and Switzerland, Google relies on the European Commission's Standard Contractual Clauses (and the UK and Swiss equivalents) in its data processing terms, and Google LLC is certified under the EU–US Data Privacy Framework (with its UK Extension and the Swiss–US framework). BigDataCloud and Open-Meteo may process lookups outside your country. You can ask us for more details.</p>
+  <p>Cloud backup, sign-in and feedback are stored in the United States, and crash reports may be processed wherever Google runs its services. If you live outside the US, your data is transferred there. For transfers from the EEA, the UK and Switzerland, Google relies on the European Commission's Standard Contractual Clauses (and the UK and Swiss equivalents) in its data processing terms, and Google LLC is certified under the EU–US Data Privacy Framework (with its UK Extension and the Swiss–US framework). BigDataCloud may process place-name lookups outside your country. You can ask us for more details.</p>
 
   <h2 id="retention">14. How long data is kept</h2>
   <ul>

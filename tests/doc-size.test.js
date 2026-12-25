@@ -2,13 +2,20 @@
 // document over 1 MiB, so a document over it would make every sync fail ("Couldn't sync"). Budget: 700 KB per document.
 // Builds the users from tests/helpers/heavy-state.js; prints the numbers (run with `npx vitest run tests/doc-size.test.js`).
 //
-// Tests marked it.fails document a KNOWN overrun found on 24 Dec 2026: they pass while the problem is there and turn
-// red once it is fixed (then drop the .fails).
-import { describe, it, expect, beforeAll } from "vitest";
+// The two tests marked it.fails show what the cloud merge ALONE does to the readers' history (store.mergeTools joins
+// both copies' maps, so pruned keys come back and the main document grows): they pass while that is so, by design.
+// cloud.js never uploads the merge alone: it runs cloud-docs.trimTools on the merged state first, and the tests next
+// to them check that path stays under budget (fixed 24 Dec 2026: every counted reading now lives in day.reads).
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import * as store from "../src/store.js";
 import { setReadDone } from "../src/reading.js";
+import { readsByDay } from "../src/points.js";
 import { heavyState, docSizes, PRUNE_LIMITS } from "./helpers/heavy-state.js";
 import { yearDocs, trimTools, byteSize, DOC_WARN_BYTES } from "../src/cloud-docs.js";
+
+// Heavy users (5 and 10 years of every reader every day) take seconds to build and measure, more when the whole suite
+// runs at once: room beyond the 5 s default.
+vi.setConfig({ testTimeout: 30000, hookTimeout: 120000 });
 
 /** The biggest document cloud.js actually writes for these days (years split when big, src/cloud-docs.js yearDocs). */
 const maxWritten = S => Math.max(...yearDocs(S.days).map(d => byteSize(d.json)));
@@ -110,8 +117,10 @@ describe("Firestore document sizes for a heavy user", () => {
     expect(maxWritten(extreme)).toBeLessThanOrEqual(DOC_WARN_BYTES);
   });
 
-  // KNOWN: the readers prune S.tools.adhkar / afterSalah / durud / manzil / read and hizb.weeks, but store.mergeTools
-  // joins both copies' maps on every sync, so the keys pruned here come straight back from the cloud copy.
+  // BY DESIGN (merge alone): the readers prune S.tools.adhkar / afterSalah / durud / manzil / read and hizb.weeks, but
+  // store.mergeTools joins both copies' maps on every sync, so the keys pruned here come straight back from the cloud
+  // copy. The merge can't tell a key the other phone pruned from one it hasn't synced yet, so this stays: cloud.js cuts
+  // the maps right after the merge instead (cloud-docs.trimTools, next test). Kept as it.fails to show the merge alone.
   it.fails("pruned tool days stay pruned across cloud syncs (KNOWN: mergeTools brings them back)", () => {
     let S = store.defaultState(new Date(2026, 0, 1)), remote = null;
     S.profile.onboarded = true;
@@ -127,20 +136,41 @@ describe("Firestore document sizes for a heavy user", () => {
     expect(Object.keys(S.tools.read).length).toBeLessThanOrEqual(PRUNE_LIMITS.read);
   });
 
-  // KNOWN: because of that, a user who opens every reader every day adds ~555 KB a year to the main document
-  // (afterSalah ~227, adhkar ~162, read ~63, durud ~57, manzil ~23, hizb ~9): over 1 MiB in under 2 years.
+  // The fix: doSync runs trimTools on the merged state (src/cloud.js). It copies every counted reading into the day log
+  // (store.backfillReads) and then cuts the maps to what the readers keep, so they stay pruned and nothing is lost.
+  it("pruned tool days stay pruned across cloud syncs once trimTools runs after the merge (as cloud.js does)", () => {
+    let S = store.defaultState(new Date(2026, 0, 1)), remote = null;
+    S.profile.onboarded = true;
+    S.settings.location = { lat: 51.51, lng: -0.13, label: "London", source: "city" };
+    for (let i = 0; i < 100; i++) {
+      const now = new Date(2026, 0, 1 + i, 22, 0);
+      setReadDone(S, "mulk", true, now);
+      S.updatedAt = now.getTime();
+      if (remote) S = trimTools(store.mergeStates(S, remote), now);
+      remote = JSON.parse(JSON.stringify(S));
+    }
+    console.log(`\n[doc-size] tools.read days after 100 synced days with trimTools: ${Object.keys(S.tools.read).length}`);
+    expect(Object.keys(S.tools.read).length).toBeLessThanOrEqual(PRUNE_LIMITS.read);
+    // ...and every one of the 100 readings still counts (from day.reads)
+    const days = Object.entries(readsByDay(S)).filter(([, ids]) => ids.includes("mulk"));
+    expect(days).toHaveLength(100);
+  });
+
+  // BY DESIGN (merge alone): because of that, a user who opens every reader every day adds ~555 KB a year to the main
+  // document as the merge leaves it (afterSalah ~227, adhkar ~162, read ~63, durud ~57, manzil ~23, hizb ~9): over
+  // 1 MiB in under 2 years. cloud.js never uploads that: trimTools runs first (the 5-year test below).
   it.fails("main document under 700 KB with tool history as the merge alone leaves it (KNOWN: ~2.8 MB after 5 years)", () => {
     const r = docSizes(heavy);
     report("heavy 5 y · 500-char notes · tool history as synced (never pruned)", r, 5);
     expect(r.mainBytes).toBeLessThan(BUDGET);
   });
 
-  // cloud.js trims adhkar and afterSalah after the merge (trimTools; nothing else reads their old days): the two
-  // biggest maps stop growing. What still grows is the history Provisions count from for days before day.reads
-  // existed (read, durud, manzil, hizb weeks): ~150 KB a year for this every-reader-every-day user.
+  // cloud.js trims the readers' history after the merge (trimTools): adhkar, afterSalah, read, durud, manzil and the
+  // Hizb weeks are cut to what each reader keeps, after store.backfillReads has copied every counted reading into the
+  // day log. Nothing in the main document grows with the readers any more.
   it("main document after cloud.js trimTools: adhkar and afterSalah no longer grow; 3 heavy years under 700 KB", () => {
     const r5 = docSizes(trimTools(heavy));
-    report("heavy 5 y · tool history as synced, after trimTools", r5, 5);
+    report("heavy 5 y · tool history as synced, after trimTools", r5, 5, false);
     expect(r5.toolsByKey.adhkar).toBeLessThan(40 * KB);
     expect(r5.toolsByKey.afterSalah).toBeLessThan(20 * KB);
     const r3 = docSizes(trimTools(heavyState({ years: 3, noteLen: 100 })));
@@ -149,9 +179,18 @@ describe("Firestore document sizes for a heavy user", () => {
     expect(r3.mainBytes).toBeLessThan(BUDGET);
   });
 
-  // KNOWN (remaining): read / durud / manzil / hizb history keep growing until the readers record every counted
-  // reading in the day log (day.reads, also for durud) so trimTools can cut them too. ~896 KB after 5 such years.
-  it.fails("main document under 700 KB after 5 heavy years even after trimTools (KNOWN: ~896 KB)", () => {
-    expect(docSizes(trimTools(heavy)).mainBytes).toBeLessThan(BUDGET);
+  // Fixed 24 Dec 2026: read / durud / manzil / hizb history kept growing (~150 KB a year; ~896 KB after 5 such years)
+  // because Provisions counted from it. Every counted reading is now in the day log (day.reads, durūd too; filled in
+  // from the history by store.backfillReads), so trimTools cuts those maps too.
+  it("main document under 700 KB after 5 heavy years after trimTools (was ~896 KB)", () => {
+    const cut = docSizes(trimTools(heavy, new Date(2026, 11, 31, 12))), all = docSizes(heavy);
+    report("heavy 5 y · tool history as synced, after trimTools (read / durud / manzil / hizb cut too)", cut, 5, false);
+    expect(cut.mainBytes).toBeLessThan(BUDGET);
+    for (const k of ["read", "durud", "manzil", "hizb"]) expect(cut.toolsByKey[k]).toBeLessThan(10 * KB);
+    // the year documents carry the readings instead: durūd is the one reading the day log didn't hold yet
+    const grow = cut.maxYearBytes - all.maxYearBytes;
+    console.log(`  main ${kb(all.mainBytes)} → ${kb(cut.mainBytes)}; biggest year +${kb(grow)} (day.reads.durud)`);
+    expect(grow).toBeLessThan(8 * KB);
+    expect(maxWritten(trimTools(heavy, new Date(2026, 11, 31, 12)))).toBeLessThanOrEqual(DOC_WARN_BYTES);
   });
 });

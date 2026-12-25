@@ -9,7 +9,7 @@ import { S, UI, A, $, NOW, todayKey, onRender, commit } from "../app.js";
 import * as store from "../store.js";
 import { Capacitor } from "@capacitor/core";
 import { GUIDE as G, TOUR as T, SETUP_X, APP, ROW_SWIPE as RS, NOTIFY, prayerName } from "../strings.js";
-import { NOTIFY_ACTION } from "../notify.js";
+import { NOTIFY_ACTION, snoozeMinOf } from "../notify.js";
 import { PRAYERS, esc, fmt12, dkey, addDays } from "../util.js";
 import { timesFor, currentWindow, nextPrayer, ishaBestBefore } from "../times.js";
 import { isNative } from "../platform.js";
@@ -108,11 +108,12 @@ function finishNative(n, of, ios) {
   // the reminder's own words (notify.js planNotifications): ʿIshāʾ's says when it is best prayed by
   const ti = p === "Isha" ? NOTIFY.begunTitle(nm) : NOTIFY.prayerTitle(nm);
   const bd = p === "Isha" ? NOTIFY.bestBeforeBody(fmt12(ishaBestBefore(date, S.settings))) : NOTIFY.prayerBody(nm);
-  const A_ = NOTIFY_ACTION, acts = sister ? [A_.ontime, A_.snooze] : [A_.congregation, A_.ontime, A_.snooze];
+  const A_ = NOTIFY_ACTION, min = snoozeMinOf(S.settings), snz = A_.snooze(min); // the chosen snooze length
+  const acts = sister ? [A_.ontime, snz] : [A_.congregation, A_.ontime, snz];
   const left = $("#v-home .zt-hero .zt-cd")?.textContent || "";
   const i = PRAYERS.indexOf(p);
   const rings = PRAYERS.map((_, j) => (j < i ? `<i class="d">${svg("check")}</i>` : j === i ? `<i class="n"></i>` : "<i></i>")).join("");
-  return `<div class="tour-card tour-fin" tabindex="-1"><h3 id="tourT">${esc(T.finT)}</h3><div id="tourP"><p class="tour-fin-p">${T.finP}</p></div>
+  return `<div class="tour-card tour-fin" tabindex="-1"><h3 id="tourT">${esc(T.finT)}</h3><div id="tourP"><p class="tour-fin-p">${T.finP(min)}</p></div>
     <p class="tour-lbl" aria-hidden="true">${esc(T.finRem)}</p>
     <div class="tour-notif" aria-hidden="true"><div class="h"><img src="logo/zad-symbol.png" alt="">${esc(APP.name)}<span>${esc(SETUP_X.now)}</span></div><b class="ti">${esc(ti)}</b><p class="bd">${esc(bd)}</p><div class="acts">${acts.map(a => `<span>${esc(a)}</span>`).join("")}</div></div>
     <p class="tour-lbl" aria-hidden="true">${esc(T.finWid)}</p>

@@ -13,7 +13,7 @@ import { cloud, signIn, signOut, sync, deleteAccount, keepAccount } from "../clo
 import { signInSheetHtml, consentTicked, signInError } from "./consent.js"; // also registers A.consentSheet (c3)
 import { CONSENT } from "../strings.js";
 import { Capacitor } from "@capacitor/core";
-import { reschedule, askForExactAlarms, exactAlarmStatus } from "../notify.js";
+import { reschedule, askForExactAlarms, exactAlarmStatus, SNOOZE_MINS, snoozeMinOf } from "../notify.js";
 import * as feat from "../features.js";
 import { madhhabOptions, madhhabInfo, catalogue, DAY_NAFL, tierLabel, chipLabel, witrLabel, madhhabOf } from "../rules/madhhab.js";
 import {
@@ -166,6 +166,8 @@ A.addTile = async () => {
   else if (r.added) toast(X.tileAdded);
 };
 A.setLead = m => { S.settings.leadMin = +m; commit(); toast(T.leadToast(m)); };
+/** Snooze length (settings.snoozeMin, notify.js SNOOZE_MINS): commit() reschedules, so the reminders pick it up. */
+A.setSnooze = m => { if (!SNOOZE_MINS.includes(+m)) return; S.settings.snoozeMin = +m; commit(); toast(T.snoozeToast(+m)); };
 A.featToggle = f => { feat.setFeature(S, f, !feat.isOn(S, f)); commit(); };
 A.toolToggle = t => { feat.setToolHidden(S, t, feat.toolRows(S).find(r => r.id === t).visible); commit(); };
 
@@ -704,6 +706,12 @@ function trackingPage() {
 }
 
 /* ---------- Reminders & widgets ---------- */
+/** "Snooze length" with 5 · 10 · 15 · 20 · 30 min under it, the way the before-it-ends row has its minutes. */
+function snoozeRow(st) {
+  const cur = snoozeMinOf(st);
+  const segs = SNOOZE_MINS.map(x => `<button class="${cur === x ? "on" : ""}" aria-pressed="${cur === x}" onclick="A.setSnooze(${x})">${esc(COMMON.minutes(x))}</button>`).join("");
+  return `<div class="srow" id="snoozeRow"><div class="srow-main static">${tile("history")}<span class="t"><b>${esc(T.snoozeLen)}</b><small>${esc(T.snoozeLenSub)}</small></span></div><div class="leadseg"><div class="seg" role="group" aria-label="${esc(T.snoozeLen)}">${segs}</div></div></div>`;
+}
 function remindersPage() {
   const st = S.settings;
   const lead = [5, 10, 15, 30].map(x => `<button class="${+st.leadMin === x ? "on" : ""}" aria-pressed="${+st.leadMin === x}" onclick="A.setLead(${x})">${esc(COMMON.minutes(x))}</button>`).join("");
@@ -713,10 +721,12 @@ function remindersPage() {
     switchRow({ icon: "bell", title: T.preQada, sub: st.preQada ? T.preQadaMin(st.leadMin) : T.preQadaSub, key: "preQada", on: !!st.preQada, extra: st.preQada ? `<div class="leadseg"><div class="seg" role="group">${lead}</div></div>` : "" }),
     ...(feat.isOn(S, "makeups") ? [switchRow({ icon: "refresh", title: T.makeupNudge, sub: T.makeupNudgeSub, key: "makeupNudge", on: st.makeupNudge !== false })] : []),
     switchRow({ icon: "sunrise", title: T.prayerAlerts, key: "prayerAlerts", on: !!st.prayerAlerts }),
+    // Snooze length: the two prayer reminders above have the button, so only while one of them is on
+    ...(st.prayerAlerts || st.preQada ? [snoozeRow(st)] : []),
     switchRow({ icon: "moon", title: T.evening, sub: T.eveningSub, key: "evening", on: !!st.evening }),
     // the Friday sīrah moment (notify.js, settings.seerahNotify, on unless switched off)
     switchRow({ icon: "book", title: T.seerah, sub: T.seerahSub, key: "seerahNotify", on: st.seerahNotify !== false }),
-    ...(exactAllowed === false ? [navRow({ icon: "bell", title: T.exactOff.split(" · ")[0], sub: T.exactOff, onclick: "A.exactAlarms()" })] : []),
+    ...(exactAllowed === false ? [navRow({ icon: "bell", title: T.exactTitle, sub: T.exactOff, onclick: "A.exactAlarms()" })] : []),
   ])];
   // Widgets (phone app only): plain switches, off by default; the widgets pick them up from the snapshot
   if (widgets) g.push(group(X.widgetsHead, [

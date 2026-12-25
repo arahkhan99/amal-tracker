@@ -26,7 +26,8 @@ import org.json.JSONObject;
  * - setSnapshot({ json }) stores the snapshot (src/widgets.js buildSnapshot) and redraws everything.
  * - setReminders({ json }) stores which reminder ids belong to which prayer (src/notify.js reminderMap), so a
  *   one-tap log can cancel them at once (widget/ReminderCanceller).
- * - armSnooze({ ids }) / snooze({ json }): the reminders' "Snooze 10 min" button (widget/ReminderSnooze).
+ * - armSnooze({ ids }) / snooze({ json }): the reminders' Snooze button ("Snooze 10 min", or the length chosen in
+ *   Settings; widget/ReminderSnooze).
  * - getPending() → { logs: [...] }: the one-tap queue the widgets, tile and notification wrote.
  * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed), then redraw.
  * - setShortcuts({ items: [{ id, short, long, url, icon }] }): the app-icon shortcuts (src/shortcuts.js), published as

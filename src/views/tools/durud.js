@@ -5,6 +5,7 @@ import { timesFor } from "../../times.js";
 import { commit } from "../../app.js";
 import { TT } from "./strings-tools.js";
 import { doneBar } from "./donebar.js";
+import { markRead } from "../../reading.js";
 
 /** The day a reading counts for: Thursday after Maghrib already belongs to Friday. */
 export function durudKey(now = NOW()) {
@@ -61,11 +62,12 @@ A.tlDurudOpen = n => open("durudRead", { durudN: n });
 A.tlDurudRead = n => {
   const key = durudKey(), st = dayState(key, true);
   if (!st.read.includes(n)) st.read.push(n);
-  prune(S.tools.durud, 14);
+  prune(S.tools.durud, store.READER_KEEP.durud);
   if (st.read.length >= DURUD.length && !st.done) {
     st.done = Date.now();
     store.noteToolSet(S, `durud/${key}/done`);
     tickAmal("salawat", key === todayKey() ? key : todayKey(), String(DURUD.length));
+    markRead(S, "durud", NOW()); // the day log too (day.reads.durud): what Provisions count once the history is trimmed
     commit();
     open("durud");
     openSheet(`<h3>${TT.durudCompleteTitle}</h3><p>${TT.durudCompleteBody}</p><p class="note">${TT.durudTicked}</p><div class="cta"><button class="btn ghost" onclick="A.tlDurudUndo()">${COMMON.undo}</button><button class="btn primary" onclick="A.closeSheet()">${COMMON.done}</button></div>`);
@@ -79,6 +81,7 @@ A.tlDurudRead = n => {
 A.tlDurudUndo = () => {
   const key = durudKey();
   store.clearToolStamp(S, `durud/${key}/done`); untickAmal("salawat", todayKey());
+  markRead(S, "durud", NOW());
   commit(); A.closeSheet(); toast(TT.undone);
 };
-A.tlDurudRestart = () => { const key = durudKey(), st = dayState(key, true); st.read = []; store.clearToolStamp(S, `durud/${key}/done`); persist(); redraw(); };
+A.tlDurudRestart = () => { const key = durudKey(), st = dayState(key, true); st.read = []; store.clearToolStamp(S, `durud/${key}/done`); markRead(S, "durud", NOW()); persist(); redraw(); };

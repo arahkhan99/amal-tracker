@@ -82,8 +82,13 @@ writeMushafList(OUT);
 // ---------- Pickthall, split by Tanzil juz ----------
 const tanzilPk = parseTanzilTxt(files.pickthall);
 if (tanzilPk.map.size !== 6236) failures.push(`tanzil pickthall: ${tanzilPk.map.size} ayahs`);
-const pk = assemblePickthall(await fetchWikisourcePickthall(CACHE, { force: args.includes("--refetch") }), tanzilPk.map, ayahCounts);
+// Surahs 6–38: the 1930 text transcribed from scans of the print and checked against them (Wikisource lacks them or has
+// errors there; see docs/build/pickthall-6-38-review.md). Committed with the build scripts because it is not online elsewhere.
+const PK_SCAN_FILE = "scripts/quran/pickthall-1930-6-38.json";
+const pkScan = JSON.parse(fs.readFileSync(path.join(ROOT, PK_SCAN_FILE), "utf8"));
+const pk = assemblePickthall(await fetchWikisourcePickthall(CACHE, { force: args.includes("--refetch") }), tanzilPk.map, ayahCounts, pkScan);
 if (pk.problems.length) console.warn("pickthall:", pk.problems.join("; "));
+for (const [s, list] of Object.entries(pk.wsDiffers)) console.log(`pickthall: Wikisource surah ${s} now differs from ${PK_SCAN_FILE} at ${list.length} ayah(s), e.g. ${list.slice(0, 8).join(", ")} (check on the scan before changing anything)`);
 if ([...pk.map.values()].filter(Boolean).length !== 6236) failures.push("pickthall: not 6236 ayahs");
 const J = meta.Juz.slice(1, 31);
 const juzOf = (s, a) => { let j = 0; while (j < 29 && (J[j + 1][0] < s || (J[j + 1][0] === s && J[j + 1][1] <= a))) j++; return j + 1; };
@@ -91,20 +96,31 @@ const tchunks = Array.from({ length: 30 }, () => ({}));
 for (const [key, text] of pk.map) { const [s, a] = key.split(":").map(Number); tchunks[juzOf(s, a) - 1][key] = text; }
 tchunks.forEach((c, i) => writeJson(`translations/pickthall/${pad2(i + 1)}.json`, c));
 const tanzilSurahs = Array.from({ length: 114 }, (_, i) => i + 1).filter(s => !pk.from1930.has(s));
+const scanSurahs = [...pk.fromScan].sort((a, b) => a - b);
+// [1,2,3,5,39,40] → "1–3, 5, 39–40"
+const range = xs => {
+  const runs = [];
+  for (const x of [...xs].sort((a, b) => a - b)) { const r = runs.at(-1); if (r && x === r[1] + 1) r[1] = x; else runs.push([x, x]); }
+  return runs.length ? runs.map(([a, b]) => a === b ? `${a}` : `${a}–${b}`).join(", ") : "none";
+};
 writeJson("translations/pickthall/index.json", {
   id: "pickthall", lang: "en", title: "Pickthall", author: "Mohammed Marmaduke William Pickthall",
   work: "The Meaning of the Glorious Koran (Knopf, 1930)", licence: "Public domain (published 1930; translator died 1936)",
-  source: `English Wikisource, "${WIKISOURCE_BOOK}" (transcription of the 1930 print), https://en.wikisource.org/wiki/The_Meaning_of_the_Glorious_Koran_(1930)`,
+  source: `English Wikisource, "${WIKISOURCE_BOOK}" (transcription of the 1930 print), https://en.wikisource.org/wiki/The_Meaning_of_the_Glorious_Koran_(1930), for the surahs in wikisourceRevisions; surahs ${range(scanSurahs)} transcribed for Zad from scans of the 1930 print (see scanTranscription)`,
   wikisourceRevisions: pk.revids,
-  // Surahs Wikisource has not transcribed yet come from Tanzil's en.pickthall, which is an EDITED text
+  scanTranscription: {
+    surahs: scanSurahs, file: PK_SCAN_FILE, review: "docs/build/pickthall-6-38-review.md",
+    scans: pkScan.scans.map(x => x.file), basis: pkScan.basis,
+  },
+  // Only if a surah were missing from both: Tanzil's en.pickthall, an EDITED text
   // (e.g. "Allah"/"deity" for "God", "slaves" for "bondmen", "Makka" for "Mecca", 2:106 reworded).
   editedSurahs: tanzilSurahs,
-  editedSource: "Tanzil.net en.pickthall (Last Update: September 4, 2010), https://tanzil.net/trans/ — edited, not the 1930 wording; replace when the 1930 text is available",
-  numbering: "Hafs/Kufi (1930 print differs at 1:1–7, 4:172–173 and 106:4–5; mapped)",
+  ...(tanzilSurahs.length ? { editedSource: "Tanzil.net en.pickthall (Last Update: September 4, 2010), https://tanzil.net/trans/ — edited, not the 1930 wording; replace when the 1930 text is available" } : {}),
+  numbering: "Hafs/Kufi (the 1930 print differs at 1:1–7, 4:172–173, 6:73, 10:1, 18:18, 36:34–35, 38:1 and 106:4–5; mapped)",
   draft: true,
   chunks: "by juz, Tanzil juz boundaries (surahs.json juz)", ayahs: pk.map.size,
 });
-console.log(`pickthall: ${pk.from1930.size} surahs from the 1930 text, ${tanzilSurahs.length} from Tanzil (${tanzilSurahs[0]}–${tanzilSurahs.at(-1)})`);
+console.log(`pickthall: ${pk.from1930.size} surahs from the 1930 text (${scanSurahs.length} from the scan transcription, ${pk.from1930.size - scanSurahs.length} from Wikisource), ${tanzilSurahs.length} from Tanzil (${range(tanzilSurahs)})`);
 
 // ---------- fonts + licences ----------
 fs.mkdirSync(path.join(OUT, "fonts"), { recursive: true });
@@ -137,8 +153,8 @@ writeJson("credits.json", {
     { name: "DigitalKhatt New Madina font", what: "Uthmani (Madani) script font", licence: "SIL OFL 1.1", by: "Amine Anane, Tarteel Inc.", url: "https://github.com/DigitalKhatt/madinafont" },
     { name: "Amiri Quran", what: "Uthmani fallback font and Bismillah samples", licence: "SIL OFL 1.1", by: "The Amiri Project Authors", url: "https://github.com/aliftype/amiri" },
     { name: "Tanzil Project", what: "Surah names, juz, manzil, hizb, ruku and sajdah positions", licence: "CC BY 3.0", url: "https://tanzil.net" },
-    { name: "Pickthall, The Meaning of the Glorious Koran (1930)", what: "English translation, via English Wikisource", licence: "Public domain", url: "https://en.wikisource.org/wiki/The_Meaning_of_the_Glorious_Koran_(1930)" },
-    { name: "Tanzil.net en.pickthall", what: "Pickthall text for the surahs not yet on Wikisource (edited text)", url: "https://tanzil.net/trans/" },
+    { name: "Pickthall, The Meaning of the Glorious Koran (1930)", what: `English translation: surahs ${range(Object.keys(pk.revids).map(Number))} via English Wikisource, surahs ${range(scanSurahs)} transcribed for Zad from scans of the 1930 print (Internet Archive / Wikimedia Commons)`, licence: "Public domain", url: "https://en.wikisource.org/wiki/The_Meaning_of_the_Glorious_Koran_(1930)" },
+    ...(tanzilSurahs.length ? [{ name: "Tanzil.net en.pickthall", what: "Pickthall text for the surahs not yet on Wikisource (edited text)", url: "https://tanzil.net/trans/" }] : []),
     { name: "Tarteel / QUL", what: "13-line IndoPak page and line layout (Taj Company, layout 313), and reference layouts used to check page breaks", url: "https://qul.tarteel.ai" },
   ],
 });

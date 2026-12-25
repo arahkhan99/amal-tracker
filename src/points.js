@@ -2,7 +2,7 @@
  * Provisions & levels (zād = provision for the journey). A pure function over the stored history:
  * same input, same output. No writes, no clock, no DOM. Pass `today` ("YYYY-MM-DD") in from the caller.
  *
- * Nothing here is stored or synced. Totals are always recalculated from S.days and S.qada (and the readers' dated state in S.tools, readsByDay), so a new
+ * Nothing here is stored or synced. Totals are always recalculated from S.days and S.qada (readings: day.reads, plus the readers' recent dated state in S.tools, readsByDay), so a new
  * WEIGHTS version simply re-counts the whole history. The only stored values are in
  * S.settings.provisions: the weights version in use and the best level shown (levels never go down).
  *
@@ -24,7 +24,7 @@
  *   Past days count in full; without `started` every prayer counts.
  */
 import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
-import { statusOf } from "./store.js";
+import { statusOf, toolReads, DAY_READS } from "./store.js";
 import { madhhabOf, itemById, sunnahAllowed, NAFL_ADDON_IDS } from "./rules/madhhab.js";
 
 /** Versioned weights. The scholar tunes a new version (v2, ...); everything is recalculated from history. */
@@ -52,30 +52,19 @@ const isKey = k => /^\d{4}-\d{2}-\d{2}$/.test(k);
 
 /**
  * Readings done per day: { "YYYY-MM-DD": ["hizb", "mulk", ...] } (each id at most once a day). Joined from
- * - day.reads (store.setRead: written by Read's ticks and the readers, kept in the day log so the count stays
- *   after the readers' own history below is pruned), and
- * - the readers' own dated state, so days done before day.reads existed count too:
- *   S.tools.read[day].mulk / .kahf / .yasinAm / .yasinPm (al-Kahf under its Friday), S.tools.manzil[day] (morning or evening), and
- *   the Hizb weeks (S.tools.hizb.weeks[saturday].read[m]: manzil m is the one due on the week's m-th day).
+ * - day.reads (store.DAY_READS; written by Read's ticks and the readers with store.setRead, and filled in from the
+ *   readers' history by store.backfillReads on load and before every cloud trim), and
+ * - the readers' own dated state (store.toolReads: S.tools.read, .manzil, .durud and the Hizb weeks), for the
+ *   days still in it. A sync cuts that state to the days the readers use (cloud-docs.trimTools) only after
+ *   backfillReads has copied every reading in it into day.reads, so the join gives the same answer before and after.
+ * Durūd / Salawāt (merged 19 Nov 2026): a durūd tick or a finished forty durūd counts on its day, as the salawāt
+ * deed (countedReads drops it when day.amal.salawat is ticked too, so it is one good deed a day).
  */
 export function readsByDay(S) {
   const out = {};
   const add = (k, id) => { if (!isKey(k)) return; const l = (out[k] ||= []); if (!l.includes(id)) l.push(id); };
-  for (const [k, d] of Object.entries(S.days || {})) for (const id of READ_IDS) if (d?.reads?.[id]) add(k, id);
-  const t = S.tools || {};
-  for (const [k, r] of Object.entries(t.read || {})) for (const id of ["mulk", "kahf", "yasinAm", "yasinPm", "waqiah", "dukhan"]) if (r?.[id]) add(k, id);
-  for (const [k, m] of Object.entries(t.manzil || {})) if (m?.morning || m?.evening) add(k, "manzil");
-  // Durūd / Salawāt (merged 19 Nov 2026): a durūd tick or a finished forty durūd counts on its day, as the
-  // salawāt deed (countedReads drops it when day.amal.salawat is ticked too, so it is one good deed a day)
-  for (const [k, r] of Object.entries(t.read || {})) if (r?.durud) add(k, "durud");
-  for (const [k, d] of Object.entries(t.durud || {})) if (d?.done) add(k, "durud");
-  for (const [wk, w] of Object.entries(t.hizb?.weeks || {})) {
-    if (!isKey(wk)) continue;
-    for (const [m, at] of Object.entries(w?.read || {})) {
-      const n = Number(m);
-      if (at && n >= 1 && n <= 7) add(dkey(addDays(parseKey(wk), n - 1)), "hizb");
-    }
-  }
+  for (const [k, d] of Object.entries(S.days || {})) for (const id of DAY_READS) if (d?.reads?.[id]) add(k, id);
+  for (const [k, ids] of Object.entries(toolReads(S.tools))) for (const id of ids) add(k, id);
   return out;
 }
 /** The readings that count on a day record: QURAN_READS not on an excused day. */

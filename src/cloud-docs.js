@@ -2,6 +2,8 @@
  * The shape of the cloud backup's documents (src/cloud.js): fingerprints to skip unchanged writes, the year documents
  * (split when a year grows big), the size guard and the trim of reader history. Pure functions, no Firebase.
  */
+import { backfillReads, READER_KEEP as K } from "./store.js";
+import { dkey } from "./util.js";
 
 /** Firestore refuses documents over 1 MiB; warn well before that, and never send one over the hard limit (it would
  *  fail the whole batch, so nothing would sync any more). Sizes are UTF-8 bytes of the JSON string. */
@@ -96,19 +98,45 @@ export function yearDocs(days) {
   return out;
 }
 
-/** Reader progress kept per day that only the readers themselves use, and how many days each reader keeps (its own
- *  prune in views/tools). The cloud merge joins both copies' maps, so without trimming after it every day a reader
- *  dropped came back from the cloud copy, and the main document grew ~390 KB a year for a daily user of both
- *  (tests/doc-size.test.js). Older entries are never shown. */
-export const TOOL_DAYS = { adhkar: 40, afterSalah: 14 };
-/** The state with those maps cut to their newest days; the same object when nothing needs cutting. */
-export function trimTools(st) {
-  let out = st;
+/**
+ * Reader progress kept per day (S.tools.adhkar, .afterSalah, .read, .manzil, .durud) or per week (S.tools.hizb.weeks),
+ * and how many keys of each a sync keeps: exactly what each reader keeps itself (its own prune in views/tools and
+ * reading.js). The cloud merge joins both copies' maps, so without trimming after it every day a reader dropped came
+ * back from the cloud copy and the main document grew ~555 KB a year for a user of every reader (tests/doc-size.test.js).
+ * What the readers use of it: today's state, last night's (a night reading after midnight belongs to the evening
+ * before), tomorrow's (Thursday night's al-Kahf, ad-Dukhān and forty durūd belong to Friday), the current Hizb week
+ * (its manzils, the resume place and the khatm), and Read's "Last read Fri 14 Nov" under durūd (the newest earlier day
+ * in S.tools.durud). The rest of the window is margin: while a stamp is kept, a reading whose day record another phone
+ * overwrote with a later edit of that day is put back into day.reads (store.backfillReads after the merge). It costs
+ * ~17 KB in all (read 7, Hizb 5, Manzil 2.5, durūd 2 for a daily user). Provisions no longer need the history:
+ * store.backfillReads has copied every counted reading in it into the day log (day.reads) before anything is cut.
+ * The Hizb khatm count (hizb.khatms) is its own number, never cut.
+ */
+export const TOOL_DAYS = { adhkar: K.adhkar, afterSalah: K.afterSalah, read: K.read, manzil: K.manzil, durud: K.durud }; // 40, 14, 40, 40, 14
+export const TOOL_WEEKS = { hizb: K.hizbWeeks }; // 30
+const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+const newest = (map, n) => Object.fromEntries(Object.keys(map).sort().slice(-n).map(x => [x, map[x]]));
+/**
+ * The state as a sync keeps it: every counted reading copied into the day log first (store.backfillReads; days after
+ * `now` wait), then those maps cut to their newest keys. The same object when nothing needs filling or cutting. If the
+ * fill fails, nothing is cut (never a trim without the fill).
+ */
+export function trimTools(st, now = new Date()) {
+  let base;
+  try { base = backfillReads(st, { today: dkey(now) }); } catch (e) { console.warn("cloud: reads backfill failed; tool history kept", e); return st; }
+  let out = base;
+  const copy = () => { if (out === base) out = { ...base, tools: { ...base.tools } }; };
   for (const [k, n] of Object.entries(TOOL_DAYS)) {
-    const map = st?.tools?.[k];
-    if (!map || typeof map !== "object" || Object.keys(map).length <= n) continue;
-    if (out === st) out = { ...st, tools: { ...st.tools } };
-    out.tools[k] = Object.fromEntries(Object.keys(map).sort().slice(-n).map(x => [x, map[x]]));
+    const map = base?.tools?.[k];
+    if (!isObj(map) || Object.keys(map).length <= n) continue;
+    copy();
+    out.tools[k] = newest(map, n);
+  }
+  for (const [k, n] of Object.entries(TOOL_WEEKS)) {
+    const weeks = base?.tools?.[k]?.weeks;
+    if (!isObj(weeks) || Object.keys(weeks).length <= n) continue;
+    copy();
+    out.tools[k] = { ...base.tools[k], weeks: newest(weeks, n) };
   }
   return out;
 }

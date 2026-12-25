@@ -171,7 +171,7 @@ A.tlHizbFinish = m => {
   delete ws.pos;
   let khatm = false;
   if (Object.keys(ws.read).length >= 7 && !ws.khatm) { ws.khatm = Date.now(); root().khatms = (root().khatms || 0) + 1; khatm = true; }
-  prune(root().weeks, 30);
+  prune(root().weeks, store.READER_KEEP.hizbWeeks);
   commit();
   T.resumed = false;
   open("hizb");
