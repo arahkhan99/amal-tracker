@@ -252,6 +252,18 @@ describe("mergePendingLogs", () => {
   it("is a no-op on the web (no plugin)", async () => {
     expect(await mergePendingLogs(fresh(), { storage: memStorage() })).toBe(null);
   });
+  it("a log queued while a merge runs (a notification button tapped with Zad open) is merged by that merge, not left", async () => {
+    const S = fresh(), t = T(S), storage = memStorage();
+    const first = entry({ at: +t.Asr + 60000 }), later = entry({ prayer: "Dhuhr", at: +t.Asr + 120000 });
+    const pl = plugin([first]);
+    let reads = 0;
+    pl.getPending = async () => { reads++; const r = { logs: pl.logs.slice() }; if (reads === 1) { pl.logs.push(later); mergePendingLogs(S, { plugin: pl, storage }); } return r; };
+    await mergePendingLogs(S, { plugin: pl, commit: () => {}, refresh: async () => {}, storage });
+    expect(S.days[KEY].prayers.Asr).toBe("ontime");
+    expect(S.days[KEY].prayers.Dhuhr).toBe("ontime");
+    expect(pl.logs).toEqual([]);
+    expect(reads).toBe(2);
+  });
 });
 
 describe("applyEntriesNow (notification buttons)", () => {

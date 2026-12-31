@@ -10,9 +10,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * A prayer logged by one tap (a widget, the Quick Settings tile or the ongoing "Now" notification) cancels its
- * reminders straight away: the "ʿAsr has begun" and "ʿAsr ends in 20 minutes" ones, whether still scheduled or
- * already showing. Without this they would still arrive until the app next opened and rescheduled.
+ * A prayer logged by one tap (a widget, the Quick Settings tile, the ongoing "Now" notification or a reminder's own
+ * In congregation / On time button) cancels its reminders straight away: the "ʿAsr has begun" and "ʿAsr ends in 20
+ * minutes" ones and its snoozed copy, whether still scheduled or already showing. Without this they would still
+ * arrive until the app next opened and rescheduled.
  *
  * The app writes which reminder ids belong to which prayer after every reschedule (src/notify.js reminderMap,
  * ZadWidgets.setReminders): SharedPreferences "zad_widgets" key "reminders",
@@ -56,6 +57,11 @@ public final class ReminderCanceller {
                 store.remove(Integer.toString(id));
             }
             store.apply();
+            // And the prayer leaves the map: a Snooze tapped on a copy still somewhere (one the plugin built itself)
+            // then only puts it away (ReminderSnooze.stillOpen). The app's next reschedule writes the map afresh.
+            JSONObject map = new JSONObject(raw);
+            map.remove(date + "|" + prayer);
+            write(c, map.toString());
         } catch (Exception e) {
             // Never let a reminder problem stop the log itself; the app's reschedule catches up on open
         }

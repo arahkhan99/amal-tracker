@@ -40,10 +40,10 @@ describe("the buttons", () => {
     expect(types[ACTION_TYPES.f].map(a => a.id)).toEqual(["ontime"]);
     // 10 min keeps the ids reminders already posted by an older version use
     expect(snoozeTypes(10)).toEqual({ ms: "zad-prayer-m-s", fs: "zad-prayer-f-s", pres: "zad-pre-s" });
-    // Snooze doesn't open the app; logging does (iOS needs the WebView for it). Android shows at most 3 buttons.
+    // No button opens the app (31 Dec 2026: logging neither; it is queued natively). Android shows at most 3 buttons.
     for (const t of Object.values(types)) {
       expect(t.length).toBeLessThanOrEqual(3);
-      for (const a of t) expect(a.foreground).toBe(a.id !== "snooze");
+      for (const a of t) expect(a.foreground).toBe(false);
     }
   });
 

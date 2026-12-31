@@ -91,6 +91,37 @@ public final class WidgetStore {
         return e;
     }
 
+    /**
+     * Append an entry with a fixed id (a reminder's button: src/notify.js actionEntry's id) unless one with that id is
+     * already queued. Returns whether it is queued now (true also when it already was).
+     */
+    public static boolean appendOnce(Context c, String id, String date, String prayer, String status, String src, long at) {
+        synchronized (LOCK) {
+            JSONArray all = pending(c);
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject e = all.optJSONObject(i);
+                if (e != null && id.equals(e.optString("id", ""))) return true;
+            }
+            JSONObject e = new JSONObject();
+            try {
+                e.put("id", id);
+                e.put("date", date);
+                e.put("prayer", prayer);
+                e.put("status", status);
+                e.put("at", at);
+                e.put("src", src);
+            } catch (Exception ignored) { /* put on a fresh object can't fail */ }
+            all.put(e);
+            JSONArray keep = all;
+            if (all.length() > MAX_PENDING) {
+                keep = new JSONArray();
+                for (int i = all.length() - MAX_PENDING; i < all.length(); i++) keep.put(all.opt(i));
+            }
+            prefs(c).edit().putString(KEY_PENDING, keep.toString()).commit();
+            return true;
+        }
+    }
+
     /** Remove the entries with these ids, and anything malformed (no id). */
     public static void clearPending(Context c, Set<String> ids) {
         synchronized (LOCK) {

@@ -36,17 +36,19 @@ import org.json.JSONObject;
  * (5, 10, 15, 20 or 30 min) is chosen in the app's Settings; each reminder carries the one it was made with
  * (extra.snooze.ms) and a button type titled with it ("zad-prayer-m-s15" says "Snooze 15 min"; every length's types are
  * registered at once), so a reminder made before a change of length still does what its button says, and so does its
- * snoozed copy, which keeps both. The prayer-time reminder's log buttons and the before-it-ends reminder's On time
- * (24 Dec 2026) are the plugin's: they open the app, which logs (src/notify.js onAction).
+ * snoozed copy, which keeps both. Since 31 Dec 2026 the log buttons (In congregation / On time on the prayer-time
+ * reminder, On time on the before-it-ends one, and on their snoozed copies) don't open the app either: they are
+ * broadcasts to LogActionReceiver, which queues the log, takes away the prayer's other reminders and redraws.
  *
  * The reminders are @capacitor/local-notifications alarms, and that plugin makes every notification button open the
- * app. So after the app schedules them, armSnooze() rebuilds each reminder that offers Snooze exactly as the plugin
- * builds it (same channel, look, tap and log buttons, which still open the app and reach src/notify.js through the
- * plugin), except that Snooze is a broadcast to this receiver. It replaces the plugin's alarm for that id with the
+ * app. So after the app schedules them, armSnooze() rebuilds each reminder with buttons exactly as the plugin builds
+ * it (same channel, look and tap, which still opens the app), except that Snooze is a broadcast to this receiver and
+ * the log buttons one to LogActionReceiver. It replaces the plugin's alarm for that id with the
  * same PendingIntent shape (TimedNotificationPublisher, request code = id), so the plugin still publishes it, and its
  * cancel(), getPending() and the app's next reschedule treat it as their own. The stored copy stays the plugin's
- * (NotificationStorage), so a restart restores it: the plugin's boot receiver rebuilds it without our Snooze
- * button, so this receiver re-arms the stored ones a little after BOOT_COMPLETED.
+ * (NotificationStorage), so a restart restores it: the plugin's boot receiver rebuilds it with its own buttons
+ * (which open the app; src/notify.js onAction still handles them), so this receiver re-arms the stored ones a little
+ * after BOOT_COMPLETED.
  *
  * A Snooze tap puts the reminder away and posts the same one again (its buttons too: On time stays on a before-it-ends
  * one; once no further snooze fits, the type without Snooze, extra.snooze.alt) under its prayer's snooze id (6000+, one per
@@ -67,6 +69,7 @@ public class ReminderSnooze extends BroadcastReceiver {
     /** A snooze needs at least this long before its time, or it only puts the reminder away. */
     static final long MIN_LEAD_MS = 60_000L;
     private static final String SNOOZE_ACTION_ID = "snooze";
+    private static final String CONGREGATION_ACTION_ID = "congregation", ONTIME_ACTION_ID = "ontime"; // src/notify.js actionTypes
     private static final String TAP_ACTION = "tap"; // LocalNotificationManager.DEFAULT_PRESS_ACTION (private there)
     private static final String ICON_COLOR = "#0F3D2E"; // capacitor.config LocalNotifications.iconColor
 
@@ -102,22 +105,39 @@ public class ReminderSnooze extends BroadcastReceiver {
             int id = ids.optInt(i, Integer.MIN_VALUE);
             if (id == Integer.MIN_VALUE) continue;
             LocalNotification n = storage.getSavedNotification(Integer.toString(id));
-            if (n != null && !n.getCancelled() && hasSnooze(storage, n.getActionTypeId())) armOne(c, storage, n);
+            if (n != null && !n.getCancelled() && hasOurButtons(storage, n.getActionTypeId())) armOne(c, storage, n);
         }
     }
 
-    /** Every stored reminder still to come whose buttons include Snooze (after a restart). */
+    /** Every stored reminder still to come with Snooze or a log button (after a restart). */
     static void rearmStored(Context c) {
         NotificationStorage storage = new NotificationStorage(c);
         for (LocalNotification n : storage.getSavedNotifications()) {
-            if (!n.getCancelled() && hasSnooze(storage, n.getActionTypeId())) armOne(c, storage, n);
+            if (!n.getCancelled() && hasOurButtons(storage, n.getActionTypeId())) armOne(c, storage, n);
         }
     }
 
-    private static boolean hasSnooze(NotificationStorage storage, String typeId) {
+    /** Whether a button type has a button handled here: Snooze, In congregation or On time. */
+    private static boolean hasOurButtons(NotificationStorage storage, String typeId) {
         if (typeId == null) return false;
-        for (NotificationAction a : storage.getActionGroup(typeId)) if (SNOOZE_ACTION_ID.equals(a.getId())) return true;
+        for (NotificationAction a : storage.getActionGroup(typeId)) if (SNOOZE_ACTION_ID.equals(a.getId()) || isLog(a.getId())) return true;
         return false;
+    }
+
+    private static boolean isLog(String actionId) {
+        return CONGREGATION_ACTION_ID.equals(actionId) || ONTIME_ACTION_ID.equals(actionId);
+    }
+
+    /** The reminder's extra.date and extra.p (src/notify.js pluginNotification), or null. */
+    private static String[] logTarget(LocalNotification n) {
+        try {
+            JSONObject extra = new JSONObject(n.getSource()).optJSONObject("extra");
+            if (extra == null) return null;
+            String date = extra.optString("date", ""), p = extra.optString("p", "");
+            return date.isEmpty() || p.isEmpty() ? null : new String[] { date, p };
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -251,11 +271,18 @@ public class ReminderSnooze extends BroadcastReceiver {
         int flags = PendingIntent.FLAG_CANCEL_CURRENT | mutable;
         b.setContentIntent(PendingIntent.getActivity(c, id, openIntent(c, n, TAP_ACTION), flags));
         String typeId = n.getActionTypeId();
+        String[] target = logTarget(n);
         if (typeId != null) {
             for (NotificationAction a : storage.getActionGroup(typeId)) {
                 String aid = a.getId();
                 PendingIntent pi;
-                if (SNOOZE_ACTION_ID.equals(aid)) {
+                boolean auth = true; // left as the plugin builds it
+                if (isLog(aid) && target != null) {
+                    // Ours: a broadcast, so the app stays closed (LogActionReceiver.reminderLog). A log needs no
+                    // unlock, as on the Now notification: it only queues, and the app applies its rules when it merges.
+                    pi = LogActionReceiver.fromReminder(c, id, target[0], target[1], aid);
+                    auth = false;
+                } else if (SNOOZE_ACTION_ID.equals(aid)) {
                     // Ours: a broadcast, so the app stays closed. The data URI keeps each reminder's its own.
                     Intent i = new Intent(c, ReminderSnooze.class)
                         .setAction(ACTION_SNOOZE)
@@ -265,7 +292,9 @@ public class ReminderSnooze extends BroadcastReceiver {
                 } else {
                     pi = PendingIntent.getActivity(c, id + (aid != null ? aid.hashCode() : 0), openIntent(c, n, aid), flags);
                 }
-                b.addAction(new NotificationCompat.Action.Builder(com.capacitorjs.plugins.localnotifications.R.drawable.ic_transparent, a.getTitle(), pi).build());
+                NotificationCompat.Action.Builder ab = new NotificationCompat.Action.Builder(com.capacitorjs.plugins.localnotifications.R.drawable.ic_transparent, a.getTitle(), pi);
+                if (!auth) ab.setAuthenticationRequired(false);
+                b.addAction(ab.build());
             }
         }
         Intent dismiss = new Intent(c, NotificationDismissReceiver.class);

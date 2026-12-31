@@ -76,7 +76,15 @@ public class SnoozeDebugReceiver extends BroadcastReceiver {
             android.content.SharedPreferences prefs = c.getSharedPreferences(WidgetStore.PREFS, Context.MODE_PRIVATE);
             String raw = prefs.getString(ReminderCanceller.KEY, null);
             JSONObject map = raw == null ? new JSONObject() : new JSONObject(raw);
-            map.put(date + "|" + p, new JSONArray().put(id).put(sid));
+            // Added to what is there, so a prayer-time and a before-it-ends test reminder can both be in it
+            JSONArray ids = map.optJSONArray(date + "|" + p);
+            if (ids == null) ids = new JSONArray();
+            for (int want : new int[] { id, sid }) {
+                boolean has = false;
+                for (int k = 0; k < ids.length(); k++) if (ids.optInt(k) == want) has = true;
+                if (!has) ids.put(want);
+            }
+            map.put(date + "|" + p, ids);
             ReminderCanceller.write(c, map.toString());
 
             LocalNotification n = LocalNotification.Companion.buildNotificationFromJSObject(new JSObject(src.toString()));

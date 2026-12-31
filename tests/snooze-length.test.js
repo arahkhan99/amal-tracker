@@ -191,6 +191,10 @@ describe("reschedule (Android, mocked plugin)", () => {
     expect(asr.extra.snooze.ms).toBe(15 * MIN);
     const armed = W.armSnooze.mock.calls.at(-1)[0].ids;
     expect(armed).toContain(asr.id);
+    // 31 Dec 2026: every reminder with buttons is re-armed (its log buttons don't open the app), Snooze or not
+    const withButtons = LN.schedule.mock.calls[1][0].notifications.filter(n => n.actionTypeId);
+    expect(withButtons.some(n => !/-s(\d+)?$/.test(n.actionTypeId))).toBe(true);
+    expect(armed).toEqual(withButtons.map(n => n.id));
 
     // On time on the before-it-ends reminder: logged as the prayer-time one's is, and the prayer's reminders still
     // showing go (the plugin has dismissed the tapped one; the reschedule the log makes cancels the scheduled ones)

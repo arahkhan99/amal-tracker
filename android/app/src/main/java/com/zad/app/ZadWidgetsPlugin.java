@@ -26,8 +26,10 @@ import org.json.JSONObject;
  * - setSnapshot({ json }) stores the snapshot (src/widgets.js buildSnapshot) and redraws everything.
  * - setReminders({ json }) stores which reminder ids belong to which prayer (src/notify.js reminderMap), so a
  *   one-tap log can cancel them at once (widget/ReminderCanceller).
- * - armSnooze({ ids }) / snooze({ json }): the reminders' Snooze button ("Snooze 10 min", or the length chosen in
- *   Settings; widget/ReminderSnooze).
+ * - armSnooze({ ids }) / snooze({ json }): the reminders' buttons that don't open the app: Snooze ("Snooze 10 min",
+ *   or the length chosen in Settings) and, since 31 Dec 2026, In congregation / On time (widget/ReminderSnooze,
+ *   widget/LogActionReceiver). armSnooze takes every reminder with buttons, not only those with Snooze.
+ * - Event "pendingChanged": a one-tap log was queued while the app runs (pendingChanged()), so it merges at once.
  * - getPending() → { logs: [...] }: the one-tap queue the widgets, tile and notification wrote.
  * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed), then redraw.
  * - setShortcuts({ items: [{ id, short, long, url, icon }] }): the app-icon shortcuts (src/shortcuts.js), published as
@@ -39,6 +41,29 @@ import org.json.JSONObject;
  */
 @CapacitorPlugin(name = "ZadWidgets")
 public class ZadWidgetsPlugin extends Plugin {
+    /** The running app's plugin, if any (the app's process may be running without it: a broadcast woke it). */
+    private static volatile java.lang.ref.WeakReference<ZadWidgetsPlugin> live = null;
+
+    @Override
+    public void load() {
+        live = new java.lang.ref.WeakReference<>(this);
+    }
+
+    /**
+     * Event "pendingChanged": a one-tap log was queued (widget, tile, Now notification, a reminder's button) while
+     * Zad's process runs, so the app merges it at once (src/widget-bridge.js) rather than on its next resume.
+     * Nothing happens when the app isn't running; it merges when it opens.
+     */
+    public static void pendingChanged() {
+        java.lang.ref.WeakReference<ZadWidgetsPlugin> ref = live;
+        ZadWidgetsPlugin p = ref == null ? null : ref.get();
+        if (p == null || p.getBridge() == null) return;
+        try {
+            p.notifyListeners("pendingChanged", new JSObject());
+        } catch (Exception e) {
+            // the app merges on its next resume anyway
+        }
+    }
 
     @PluginMethod
     public void setSnapshot(PluginCall call) {
@@ -63,7 +88,7 @@ public class ZadWidgetsPlugin extends Plugin {
         call.resolve();
     }
 
-    /** armSnooze({ ids }): after a reschedule, give these reminders a Snooze button that doesn't open the app (widget/ReminderSnooze). */
+    /** armSnooze({ ids }): after a reschedule, give these reminders buttons that don't open the app (widget/ReminderSnooze). */
     @PluginMethod
     public void armSnooze(PluginCall call) {
         try {

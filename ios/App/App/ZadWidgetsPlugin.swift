@@ -211,10 +211,10 @@ enum PendingQueue {
 /// The button is a background UNNotificationAction (notify.js actionTypes, foreground: false). For it iOS runs the app
 /// in the background without connecting a scene, so Capacitor's bridge, and the NotificationRouter it makes the
 /// notification centre's delegate, may not exist. So ZadSnooze is the delegate from launch (AppDelegate calls
-/// install()): it handles "snooze" itself and passes everything else on to Capacitor's router, so the plugin's
-/// listeners (the log buttons, taps) work as before. The log buttons (In congregation, On time; on the before-it-ends
-/// reminder On time alone, since 24 Dec 2026) are foreground actions: iOS opens the app and the response goes on to the
-/// router, so src/notify.js onAction logs it. The router makes itself the delegate when the bridge loads;
+/// install()): it handles "snooze" and the log buttons itself and passes everything else (taps) on to Capacitor's
+/// router. The log buttons (In congregation, On time; on the before-it-ends reminder On time alone) are background
+/// actions too since 31 Dec 2026, so they no longer open the app: ZadNotificationLog queues the log for the app to
+/// merge and takes away the prayer's other reminders. The router makes itself the delegate when the bridge loads;
 /// ZadSnooze takes over again, keeping the router to pass things on to, whenever the app becomes active. A response
 /// that arrives before there is a router is held until there is one.
 ///
@@ -261,6 +261,10 @@ final class ZadSnooze: NSObject, UNUserNotificationCenterDelegate {
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         if response.actionIdentifier == ZadSnooze.actionId {
             ZadSnooze.snooze(response.notification.request, completion: completionHandler)
+            return
+        }
+        if ZadNotificationLog.statuses.contains(response.actionIdentifier) {
+            ZadNotificationLog.log(response.notification.request, status: response.actionIdentifier, completion: completionHandler)
             return
         }
         DispatchQueue.main.async {
@@ -321,5 +325,60 @@ final class ZadSnooze: NSObject, UNUserNotificationCenterDelegate {
               let map = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return true }
         guard let ids = map["\(date)|\(prayer)"] as? [Any] else { return false }
         return ids.contains { ($0 as? NSNumber)?.intValue == id }
+    }
+}
+
+/// A reminder's In congregation / On time, tapped (a background action: the app isn't opened; src/notify.js
+/// actionTypes). iOS gives a background action a few seconds, so this only:
+/// - puts the tapped reminder away;
+/// - queues the log (src "notif") in the App Group queue the widgets use, under the id the app gives a button log
+///   (src/notify.js actionEntry: the same tap can never apply twice), when it is one the app would take: a known
+///   prayer, a day no more than two days back and not in the future (its prayer has begun: the reminder only fires
+///   once it has; the app checks again when it merges, src/pending.js);
+/// - takes away every other reminder of that prayer, showing or still to come: the prayer-time and before-it-ends
+///   ones and the snoozed copy (ZadActions.cancelReminders);
+/// - redraws the widgets and the Control, and, when Zad is running, has it merge at once (.zadPendingChanged).
+/// The app merges the queue when it next opens (src/pending.js mergePendingLogs).
+enum ZadNotificationLog {
+    static let statuses: Set<String> = ["congregation", "ontime"]
+    /// src/notify.js ACTION_MAX_DAYS
+    static let maxDays = 2
+
+    static func log(_ request: UNNotificationRequest, status: String, now: Date = Date(), completion: @escaping () -> Void) {
+        let centre = UNUserNotificationCenter.current()
+        centre.removeDeliveredNotifications(withIdentifiers: [request.identifier])
+        guard statuses.contains(status),
+              let extra = request.content.userInfo["cap_extra"] as? [String: Any],
+              let date = extra["date"] as? String,
+              let prayer = extra["p"] as? String,
+              WidgetModel.prayers.contains(prayer),
+              date.range(of: "^\\d{4}-\\d{2}-\\d{2}$", options: .regularExpression) != nil,
+              recent(date, now: now) else {
+            completion()
+            return
+        }
+        let id = "notif:\(Int(request.identifier) ?? 0):\(date):\(prayer):\(status)"
+        let at = (now.timeIntervalSince1970 * 1000).rounded()
+        PendingStore.append { pending -> PendingLog? in
+            if pending.contains(where: { $0.id == id }) { return nil }
+            return PendingLog(id: id, date: date, prayer: prayer, status: status, at: at, src: "notif")
+        }
+        ZadActions.cancelReminders(date: date, prayer: prayer) {
+            NotificationCenter.default.post(name: .zadPendingChanged, object: nil)
+            ZadQuickActions.apply()
+            ZadActions.reloadAll()
+            completion()
+        }
+    }
+
+    /// Whether `date` ("YYYY-MM-DD", the phone's calendar) is today or one of the `maxDays` days before it.
+    static func recent(_ date: String, now: Date) -> Bool {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone.current
+        f.dateFormat = "yyyy-MM-dd"
+        guard let earliest = Calendar.current.date(byAdding: .day, value: -maxDays, to: now) else { return false }
+        return date <= f.string(from: now) && date >= f.string(from: earliest)
     }
 }

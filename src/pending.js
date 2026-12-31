@@ -208,15 +208,25 @@ async function refreshAfter(deps) {
   try { await (deps.refresh || (await import("./widget-bridge.js")).refreshWidgets)(); } catch (e) { console.warn("pending", e); }
 }
 
-let running = null;
+let running = null, again = false;
 /**
  * Merge the native queue into S (call on app start and on resume). No-op on the web or before set-up.
  * Reads the queue, applies it (applyPendingLogs), saves through commit(), pushes the new widget snapshot, then
  * clears what was handled. deps (tests): { plugin, commit, refresh, storage, now }.
+ * A call while a merge runs gets that merge, which then reads the queue once more: a log queued meanwhile (a
+ * notification button tapped while Zad is open: "pendingChanged") is merged now, not on the next resume.
  */
 export function mergePendingLogs(S, deps = {}) {
-  if (running) return running;
-  running = doMerge(S, deps).catch(e => { console.warn("pending", e); return null; }).finally(() => { running = null; });
+  if (running) { again = true; return running; }
+  running = (async () => {
+    await null; // `running` is set before the first read, so a call made from inside it waits for this merge
+    let res = null;
+    do {
+      again = false;
+      res = await doMerge(S, deps).catch(e => { console.warn("pending", e); return null; });
+    } while (again);
+    return res;
+  })().finally(() => { running = null; });
   return running;
 }
 

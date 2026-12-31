@@ -14,10 +14,17 @@ const DAYS_AHEAD = 7;
  * In congregation and On time, sisters On time. The before-it-ends one ("ʿAsr window ends in 15 min", 24 Dec 2026):
  * On time for everyone (no In congregation near the end). A button logs through the pending-log rules (pending.js:
  * not before the prayer began, day.first stamped, the same id never twice). An excused day has no reminders at all,
- * so no log buttons either (planNotifications). Android's notification plugin opens the
- * app for a log button, iOS runs the app for it (foreground); the log is applied straight away (onAction) and the
- * prayer's other reminders go: the ones still showing at once (deliveredFor), the scheduled ones with the reschedule
- * the log triggers.
+ * so no log buttons either (planNotifications).
+ * Since 31 Dec 2026 a log button never opens the app: it logs quietly in the background, the way a widget does.
+ * The native side queues the log (the pending-log queue, merged on the next open, or at once when Zad is running:
+ * "pendingChanged"), takes away every other reminder of that prayer, showing or still to come (its snoozed copy and
+ * the before-it-ends one too: the reminder map, reminderMap), and redraws the widgets and the Now notification.
+ * Android: the buttons are broadcasts (widget/ReminderSnooze.java builds them, widget/LogActionReceiver.java handles
+ * them; armSnooze gets every reminder with buttons). iOS: background actions (foreground: false), handled by ZadSnooze
+ * in ZadWidgetsPlugin.swift. The queue entry's id is actionEntry's, so a tap can never apply twice.
+ * onAction stays for the cases where the plugin still opens the app for one (Android: a reminder it built itself,
+ * after a restart before the re-arm): it applies the log straight away and takes the prayer's other reminders still
+ * showing (deliveredFor); the scheduled ones go with the reschedule the log triggers.
  */
 export const NOTIFY_ACTION = { congregation: "In congregation", ontime: "On time", snooze: NOTIFY.snoozeAction };
 export const ACTION_TYPES = {
@@ -43,10 +50,11 @@ export function snoozeTypes(min = SNOOZE.min) {
  * would take the buttons off those (iOS replaces the whole set of categories on each registration).
  */
 export function actionTypes() {
-  // foreground: iOS must run the app to apply the log (the WebView holds the data). Snooze doesn't open the app:
-  // Android handles it natively (widget/ReminderSnooze.java), iOS in the background (ZadSnooze in ZadWidgetsPlugin.swift).
-  const cong = { id: "congregation", title: NOTIFY_ACTION.congregation, foreground: true };
-  const ontime = { id: "ontime", title: NOTIFY_ACTION.ontime, foreground: true };
+  // No button opens the app (31 Dec 2026: the log buttons neither). iOS runs them in the background (ZadSnooze in
+  // ZadWidgetsPlugin.swift: a log is queued for the app to merge); Android handles them natively
+  // (widget/ReminderSnooze.java, LogActionReceiver.java). requiresAuthentication stays off: a log only queues.
+  const cong = { id: "congregation", title: NOTIFY_ACTION.congregation, foreground: false };
+  const ontime = { id: "ontime", title: NOTIFY_ACTION.ontime, foreground: false };
   const out = [
     { id: ACTION_TYPES.m, actions: [cong, ontime] },
     { id: ACTION_TYPES.f, actions: [ontime] },
@@ -300,13 +308,16 @@ async function doSchedule(S) {
   // the reminders are scheduled as inexact alarms and can arrive a few minutes late.
   const exact = await exactAlarmsAllowed(LocalNotifications);
   await LocalNotifications.schedule({ notifications: list.map(n => pluginNotification(n, typeId, exact)) });
-  // Android: the plugin's buttons always open the app, so the native side re-arms the reminders that offer Snooze
-  // with a Snooze button that doesn't (widget/ReminderSnooze.java). Their look and other buttons stay the plugin's.
+  // Android: the plugin's buttons always open the app, so the native side re-arms every reminder with buttons (Snooze,
+  // In congregation, On time) with ones that don't (widget/ReminderSnooze.java). Their look and tap stay the plugin's.
   if (platform === "android") {
-    const ids = list.filter(n => n.snooze).map(n => n.id);
-    try { await loadWidgets(); await widgetsPlugin.armSnooze({ ids }); } catch (e) { console.warn("notify", e); } // older native build: Snooze opens the app (onAction)
+    const ids = list.filter(armed).map(n => n.id);
+    try { await loadWidgets(); await widgetsPlugin.armSnooze({ ids }); } catch (e) { console.warn("notify", e); } // older native build: the buttons open the app (onAction)
   }
 }
+
+/** Whether a planned reminder has buttons the Android side re-arms (armSnooze): the two prayer reminders. */
+export const armed = n => !!(n.log || n.prayer);
 
 // Once per app run: every type, all snooze lengths (actionTypes), so a new length needs only the reschedule
 let registered = false;

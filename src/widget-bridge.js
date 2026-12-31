@@ -136,7 +136,8 @@ function handleUrl(url) {
 export async function initWidgets() {
   if (!isNative()) return;
   onRender(schedule);
-  // iPhone: a Siri log queued while Zad is open (ZadVoice.swift) is merged at once, not on the next resume
+  // A one-tap log queued while Zad is open (a notification button, a widget, the tile, the Now notification; on
+  // iPhone also Siri) is merged at once, not on the next resume
   ZadWidgets.addListener("pendingChanged", () => mergePendingLogs(S)).catch?.(e => console.warn("widgets", e));
   // Redraw every placed widget with this version's layouts straight away (after an update the system may still
   // show what the previous version drew until the next boundary), then write the fresh snapshot.

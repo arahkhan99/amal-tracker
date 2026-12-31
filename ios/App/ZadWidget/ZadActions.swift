@@ -36,16 +36,49 @@ enum ZadActions {
     /// prayer after every reschedule (src/notify.js reminderMap → ZadWidgetsPlugin.setReminders): App Group
     /// UserDefaults "reminders", a JSON string { "YYYY-MM-DD|Fajr": [1004, 2004] }. @capacitor/local-notifications
     /// names each request by its id ("1004"). An app extension shares its app's notification centre.
-    static func cancelReminders(date: String, prayer: String) {
-        guard let s = UserDefaults(suiteName: SnapshotStore.appGroup)?.string(forKey: "reminders"),
-              let data = s.data(using: .utf8),
-              let map = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let ids = map["\(date)|\(prayer)"] as? [Any] else { return }
-        let names = ids.compactMap { ($0 as? NSNumber).map { "\($0.intValue)" } }
-        guard !names.isEmpty else { return }
+    /// The prayer then leaves the map, so a Snooze on a copy still somewhere only puts it away (ZadSnooze.stillOpen);
+    /// the app's next reschedule writes the map afresh. Then any other request about that prayer the map doesn't list
+    /// (by the plugin's cap_extra { p, date }) goes too; `completion` runs on the main queue once that is done (a
+    /// background notification action waits for it before telling iOS it has finished).
+    static func cancelReminders(date: String, prayer: String, completion: (() -> Void)? = nil) {
         let centre = UNUserNotificationCenter.current()
-        centre.removePendingNotificationRequests(withIdentifiers: names)
-        centre.removeDeliveredNotifications(withIdentifiers: names)
+        let defaults = UserDefaults(suiteName: SnapshotStore.appGroup)
+        let key = "\(date)|\(prayer)"
+        if let s = defaults?.string(forKey: "reminders"),
+           let data = s.data(using: .utf8),
+           var map = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           let ids = map[key] as? [Any] {
+            let names = ids.compactMap { ($0 as? NSNumber).map { "\($0.intValue)" } }
+            if !names.isEmpty {
+                centre.removePendingNotificationRequests(withIdentifiers: names)
+                centre.removeDeliveredNotifications(withIdentifiers: names)
+            }
+            map.removeValue(forKey: key)
+            if let out = try? JSONSerialization.data(withJSONObject: map),
+               let json = String(data: out, encoding: .utf8) {
+                defaults?.set(json, forKey: "reminders")
+            }
+        }
+        let about: (UNNotificationContent) -> Bool = { content in
+            guard let x = content.userInfo["cap_extra"] as? [String: Any] else { return false }
+            return (x["p"] as? String) == prayer && (x["date"] as? String) == date
+        }
+        let group = DispatchGroup()
+        group.enter()
+        centre.getPendingNotificationRequests { requests in
+            let names = requests.filter { about($0.content) }.map { $0.identifier }
+            if !names.isEmpty { centre.removePendingNotificationRequests(withIdentifiers: names) }
+            group.leave()
+        }
+        group.enter()
+        centre.getDeliveredNotifications { shown in
+            let names = shown.filter { about($0.request.content) }.map { $0.request.identifier }
+            if !names.isEmpty { centre.removeDeliveredNotifications(withIdentifiers: names) }
+            group.leave()
+        }
+        if let completion = completion {
+            group.notify(queue: .main, execute: completion)
+        }
     }
 
     /// Queue a sunnah chip tick (on) or clear for `prayer` on `date` ("witr" with ʿIshāʾ). Ticking waits for the
