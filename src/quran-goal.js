@@ -24,6 +24,7 @@
 import * as store from "./store.js";
 import { dkey, addDays, parseKey } from "./util.js";
 import { weekDates } from "./times.js";
+import { noteQuran } from "./goals-data.js";
 
 /** Pages in each mushaf (public/quran/mushafs.json), for the planner before the mushaf's index is loaded. */
 export const MUSHAF_PAGES = { indopak15: 610, indopak13: 847, madani15: 604 };
@@ -130,10 +131,15 @@ export const goalOf = S => {
   return UNITS.includes(g.type) && g.n > 0 && (g.per === "day" || g.per === "week") ? g : null;
 };
 export const mushafOf = S => S.tools?.quran?.mushaf || "indopak15";
-/** Set (or with null clear) the goal. Caller commits. */
-export function setGoal(S, g) {
-  if (!g) { delete S.settings.quranGoal; return; }
-  S.settings.quranGoal = JSON.parse(JSON.stringify(g));
+/**
+ * Set (or with null clear) the goal. Personal goals (src/goals-data.js noteQuran) keep it as goal "quran" with its dated
+ * targets, so Progress → Goals judges each past day by the target it had then. Caller commits.
+ */
+export function setGoal(S, g, now = new Date()) {
+  const prev = S.settings.quranGoal ? JSON.parse(JSON.stringify(S.settings.quranGoal)) : null;
+  if (!g) delete S.settings.quranGoal;
+  else S.settings.quranGoal = JSON.parse(JSON.stringify(g));
+  try { noteQuran(S, prev, g, dkey(now), now.getTime()); } catch (e) { /* the reader's goal itself is set either way */ }
 }
 /** A "Finish the Qurʾān" goal: { days } or { endKey }; from the beginning (start 1) or from page `start`. */
 export function khatmGoal({ mushaf = "indopak15", total = pagesIn(mushaf), start = 1, days = 0, endKey = "" }, now = new Date()) {

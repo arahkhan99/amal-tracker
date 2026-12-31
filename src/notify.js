@@ -6,6 +6,7 @@ import { timesFor, windowEnd, ishaBestBefore, madeUpDeadline } from "./times.js"
 import { seerahFor } from "./reflections.js";
 import { NOTIFY, prayerName } from "./strings.js";
 import { isOn } from "./features.js";
+import { goalReminders } from "./goals.js";
 
 const DAYS_AHEAD = 7;
 
@@ -108,7 +109,7 @@ export const canSnooze = (at, end, min = SNOOZE.min) => +at + min * 60000 <= +en
  * the app sees it, so a day ahead isn’t flagged yet; the widgets and Siri read the mode the same way). So an excused
  * day never shows a log button.
  * Ids: 1000+ prayer time, 2000+ before-window-ends, 3000+ evening check-in, 4000+ Friday seerah, 5000+ make-up nudge,
- * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId).
+ * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId), 7000+ personal goals.
  */
 export function planNotifications(S, now = new Date()) {
   const st = S.settings, out = [], jumuah = st.jumuah !== false, min = snoozeMinOf(st), since = S.excusedMode?.since;
@@ -160,6 +161,9 @@ export function planNotifications(S, now = new Date()) {
       if (at > now) out.push({ id: 4000 + i, at, title: NOTIFY.seerahTitle, body: seerahFor(date) });
     }
   }
+  // Personal goals with a reminder time (src/goals.js goalReminders): ids 7000+, at most 3 a day, none on a day the
+  // goal is paused, excused or already met. They count toward the same budget (iOS keeps the soonest 60).
+  try { out.push(...goalReminders(S, now, DAYS_AHEAD)); } catch (e) { console.warn("notify: goal reminders", e); }
   return out;
 }
 

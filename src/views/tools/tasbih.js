@@ -1,0 +1,525 @@
+/*
+ * Tasbīḥ counter views (31 Dec 2026), built to the owner's chosen mockups (design-review/mockups2/redesign/
+ * tasbih-layouts and tasbih-beads):
+ * - E1: the Tasbīḥ chip in Adhkār (next to Morning · Evening): presets, your own, "+ Custom tasbīḥ", today's progress
+ *   (tasbihListView, drawn by adhkar.js when T.set is "tasbih"); E2: the carry-on card at the top of Read → Adhkār and
+ *   of that list (tasbihCard), with the Change sheet that keeps your place.
+ * - L1: the counter (screen "tasbih"): the dhikr on top, step dots, the bead ring round a big number, the lower part one
+ *   big tap pad, a separate Undo; L4 Night (the moon in the top bar): very dim, number, name and a hairline.
+ * - B1 / B3 bead styles (simple dots, the default; wood misbaḥa), chosen in the counter's settings.
+ * - States: end of a round (two firm pulses), set done ("Counts in today's good deeds", Again / Done, "Make it a daily
+ *   goal"), 100-bead rings for 100-count steps, pocket lock (press and hold to unlock), the undo toast after a double tap.
+ * The model, the counts and their day are src/tasbih.js; the texts src/tools/data/tasbih.js (never typed here).
+ * Everything follows Settings → Features: with the Adhkār tool hidden, nothing here shows (tools/index.js TOOL_OF).
+ */
+import "../../css/tasbih.css";
+import { A, S, NOW, esc, I, T, open, redraw, persist, openSheet, closeSheet, toast, COMMON, readerHead } from "./core.js";
+import { commit } from "../../app.js";
+import { toolVisible } from "../../features.js";
+import { tick as hTick, twice as hTwice } from "../../haptics.js";
+import { PRESETS, TARGETS, MAX_ROUNDS, customDefs, defOf, settingsOf, setSettings, dayKey, countsFor, positionOf, fraction, tap, undo, setsDone, shape, fmt, lastOf, setLast, addCustom, updateCustom, deleteCustom } from "../../tasbih.js";
+import { textOf } from "../../tools/data/tasbih.js";
+import { goalsOn } from "../../goals.js";
+import { goalFor, openSetGoal } from "../goals.js";
+import { TT } from "./strings-tools.js";
+
+const W = TT.tb;
+
+/* ---------- icons ---------- */
+const ic = (d, w = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  lock: ic('<rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
+  undo: ic('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  x: ic('<path d="M6 6l12 12M18 6L6 18"/>', 2),
+  down: ic('<path d="M6 9.5l6 6 6-6"/>', 2.2),
+  plus: ic('<path d="M12 5v14M5 12h14"/>', 2),
+  leaf: ic('<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l7-7"/>'),
+  again: ic('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>'),
+  // the tasbīḥ chip: eight beads round a circle
+  beads: ic(Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 - Math.PI / 2; return `<circle cx="${(12 + 7.4 * Math.cos(a)).toFixed(2)}" cy="${(12 + 7.4 * Math.sin(a)).toFixed(2)}" r="1.9"/>`; }).join("")),
+};
+export const TB_ICON = IC.beads;
+
+/* ---------- the bead ring (SVG; geometry after the mockups' tasbih-beads/screens-beads.js) ---------- */
+let gid = 0;
+const f2 = v => (+v).toFixed(2);
+const pt = (cx, cy, R, deg) => [cx + R * Math.cos(deg * Math.PI / 180), cy + R * Math.sin(deg * Math.PI / 180)];
+/** Centre angles (deg) for items of the given widths round a circle, the first item centred at the top. */
+function lay(units) {
+  const tot = units.reduce((a, b) => a + b, 0), k = 360 / tot; let acc = 0;
+  return { k, a: units.map(u => { const a = -90 - units[0] / 2 * k + (acc + u / 2) * k; acc += u; return a; }) };
+}
+const grad = (id, v) => `<radialGradient id="${id}" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--tb-${v}-a)"/><stop offset=".55" style="stop-color:var(--tb-${v}-b)"/><stop offset="1" style="stop-color:var(--tb-${v}-c)"/></radialGradient>`;
+/**
+ * The ring: n beads, the first `on` counted. style "dots" (B1: counted filled, the rest outlined) or "wood" (B3:
+ * wooden beads on a thread, the imām bead and tassel at the top, separators in thirds). cur: ring the next bead;
+ * seps: bead indexes a small marker follows (33 and 66 on a 100 ring); pop: the newest bead pops in.
+ */
+export function ringSvg({ size = 320, n = 33, on = 0, style = "dots", cur = true, seps = [], pop = false } = {}) {
+  const c = size / 2, sw = Math.max(1.1, size / 190);
+  let g = "", defs = "";
+  if (style === "wood") {
+    const id = `tbw${++gid}`, R = size * .37, cy = c + size * .03;
+    defs = grad(`${id}o`, "wd") + grad(`${id}p`, "wp") + grad(`${id}j`, "jd");
+    const t1 = Math.floor(n / 3), t2 = Math.floor(2 * n / 3), units = [1.3], kinds = ["imam"];
+    for (let i = 0; i < n; i++) { if (n >= 9 && (i === t1 || i === t2)) { units.push(.62); kinds.push("s"); } units.push(1); kinds.push(i); }
+    const { a, k } = lay(units), br = R * Math.sin(k / 2 * Math.PI / 180) * .9, big = br >= 4;
+    g = `<circle class="th" cx="${c}" cy="${f2(cy)}" r="${f2(R)}" stroke-width="${f2(sw * .8)}"/>`;
+    a.forEach((d, j) => {
+      const kind = kinds[j]; if (kind === "imam") return;
+      const [x, y] = pt(c, cy, R, d);
+      if (kind === "s") { g += `<ellipse cx="${f2(x)}" cy="${f2(y)}" rx="${f2(br * 1.02)}" ry="${f2(br * .4)}" fill="url(#${id}j)" transform="rotate(${f2(d)} ${f2(x)} ${f2(y)})"/>`; return; }
+      const isOn = kind < on, cls = isOn ? (pop && kind === on - 1 ? "wb pop" : "wb") : "wb off";
+      g += `<g class="${cls}">${isOn && big ? `<circle cx="${f2(x)}" cy="${f2(y + br * .2)}" r="${f2(br)}" class="sh"/>` : ""}<circle cx="${f2(x)}" cy="${f2(y)}" r="${f2(br)}" fill="url(#${id}${isOn ? "o" : "p"})"/>${big ? `<ellipse cx="${f2(x - br * .34)}" cy="${f2(y - br * .4)}" rx="${f2(br * .3)}" ry="${f2(br * .19)}" fill="#fff" opacity="${isOn ? .5 : .7}" transform="rotate(-32 ${f2(x - br * .34)} ${f2(y - br * .4)})"/>` : ""}${cur && kind === on ? `<circle cx="${f2(x)}" cy="${f2(y)}" r="${f2(br + 1.6)}" class="cr"/>` : ""}</g>`;
+    });
+    // the imām bead, its knot and the tassel, above the gap at the top
+    const b = Math.max(br, size * .03), top = cy - R, y1 = top - b * .15, y2 = y1 - b * 1.95, yt = y2 - b * 1.3;
+    const strands = [-5, -3.5, -2, -0.6, 0.6, 2, 3.5, 5].map(dx => `<path d="M${f2(c + dx * b * .05)} ${f2(yt + b * .2)}Q${f2(c + dx * b * .16)} ${f2(yt - size * .03)} ${f2(c + dx * b * .26)} ${f2(yt - size * .06)}" class="ts" stroke-width="${f2(sw * 1.1)}"/>`).join("");
+    g += `<path d="M${f2(c - b * 1.2)} ${f2(top + b * .15)}L${c} ${f2(y1)}L${f2(c + b * 1.2)} ${f2(top + b * .15)}" class="th" stroke-width="${f2(sw * .8)}"/>${strands}
+      <rect x="${f2(c - b * .38)}" y="${f2(yt - b * .05)}" width="${f2(b * .76)}" height="${f2(b * .55)}" rx="${f2(b * .2)}" class="tk"/>
+      <ellipse cx="${c}" cy="${f2(y2 + b * .02)}" rx="${f2(b * .62)}" ry="${f2(b * 1.32)}" fill="url(#${id}o)"/>
+      <ellipse cx="${f2(c - b * .2)}" cy="${f2(y2 - b * .55)}" rx="${f2(b * .16)}" ry="${f2(b * .42)}" fill="#fff" opacity=".45"/>
+      <circle cx="${c}" cy="${f2(y1 + b * .1)}" r="${f2(b * .62)}" fill="url(#${id}j)"/>`;
+  } else {
+    const units = [], kinds = [];
+    for (let i = 0; i < n; i++) { units.push(1); kinds.push(i); if (seps.includes(i) && i < n - 1) { units.push(.7); kinds.push("s"); } }
+    const R = size * .43, { a, k } = lay(units), br = R * Math.sin(k / 2 * Math.PI / 180) * .74;
+    a.forEach((d, j) => {
+      const kind = kinds[j], [x, y] = pt(c, c, R, d);
+      if (kind === "s") { g += `<circle class="sp" cx="${f2(x)}" cy="${f2(y)}" r="${f2(br * .62)}"/>`; return; }
+      if (kind < on) g += `<circle class="on${pop && kind === on - 1 ? " pop" : ""}" cx="${f2(x)}" cy="${f2(y)}" r="${f2(br)}"/>`;
+      else g += `<circle class="off${cur && kind === on ? " cur" : ""}" cx="${f2(x)}" cy="${f2(y)}" r="${f2(br - sw / 2)}" stroke-width="${f2(sw * 1.3)}"/>`;
+    });
+  }
+  return `<svg class="tb-rsvg" viewBox="0 0 ${size} ${size}" aria-hidden="true" focusable="false">${defs ? `<defs>${defs}</defs>` : ""}${g}</svg>`;
+}
+/** Beads for a place: a step's round (100 beads for a target over 100, each bead a hundredth); a free count loops 33. */
+function ringModel(def, pos, flash = null) {
+  if (def.free) return { n: 33, on: pos.n ? ((pos.n - 1) % 33) + 1 : 0 };
+  const t = flash ? flash.target : pos.target, inR = flash ? flash.target : pos.inRound;
+  if (t > 100) return { n: 100, on: Math.floor(inR * 100 / t) };
+  return { n: t, on: inR, seps: t === 100 ? [32, 65] : [] };
+}
+
+/* ---------- state ---------- */
+/** What lives only while the counter is open: the round-end and set-done screens, the lock, the toast, the last unit. */
+const V = { flash: null, done: null, locked: false, lastUnit: null, lastTap: 0, toast: null, live: "", pop: false };
+let toastTimer = 0;
+function resetV() { Object.assign(V, { flash: null, done: null, locked: false, lastUnit: null, lastTap: 0, toast: null, live: "", pop: false }); clearTimeout(toastTimer); }
+const key = () => dayKey(S, NOW());
+function state() {
+  const l = lastOf(S), def = defOf(S, l.id) || PRESETS[0], counts = countsFor(S, key());
+  return { l, def, counts, pos: positionOf(def, counts, l.step) };
+}
+/** The list's sub line: "33 · 33 · 34 · done", "100 each · 1 of 3", "40 of 100", "Daily goal · 320 of 1,000". */
+function subLine(def, counts) {
+  const p = positionOf(def, counts), goal = hasGoal(def) ? `${W.dailyGoal} · ` : "";
+  if (def.free) return goal + (p.n ? W.counted(fmt(p.n)) : W.noTarget);
+  if (def.counts === "step") return p.sets ? W.threeDone : W.threeSub(p.stepsDone);
+  if (p.sets) return goal + W.done(shape(def));
+  const said = def.steps.reduce((a, s) => a + (counts[s.unit] || 0), 0);
+  if (!said) return goal + shape(def);
+  if (def.steps.length > 1) return goal + W.stepOf(def.steps[p.step].name, fmt(p.n), fmt(p.total));
+  return goal + W.ofN(fmt(p.n), fmt(p.total));
+}
+
+/* ---------- E1: the list (Adhkār → Tasbīḥ) ---------- */
+function mark(f, done) {
+  if (done) return `<span class="tb-mk on">${I.check}</span>`;
+  const r = 14, C = 2 * Math.PI * r;
+  return `<span class="tb-mk"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="${r}" class="tr"/>${f > 0 ? `<circle cx="17" cy="17" r="${r}" class="fl" stroke-dasharray="${f2(C * Math.min(1, f))} ${f2(C)}" transform="rotate(-90 17 17)"/>` : ""}</svg></span>`;
+}
+const row = (def, counts) => `<button type="button" class="rd-row link tb-row" onclick="A.tbOpen('${def.id}')">${mark(fraction(def, counts), positionOf(def, counts).sets > 0)}<span class="t"><b>${esc(def.name)}</b><small>${esc(subLine(def, counts))}</small></span><span class="rd-cv">${I.chev}</span></button>`;
+
+/** The Tasbīḥ chip's page (chips: Adhkār's Morning · Evening · Tasbīḥ chips, from adhkar.js). */
+export function tasbihListView(chips = "") {
+  const k = key(), counts = countsFor(S, k), n = setsDone(S, k).length;
+  const mine = customDefs(S).map(d => row(d, counts)).join("");
+  const add = `<button type="button" class="rd-row link tb-add" onclick="A.tbCustom()"><span class="tb-addi">${IC.plus}</span><span class="t"><b>${esc(W.custom)}</b></span></button>`;
+  return `${readerHead({ title: W.adhkar, cls: "tl-rd tb-band", lead: esc(W.lead(n)), right: `<button type="button" class="zb-ib" aria-label="${esc(W.settings)}" onclick="A.tbSettings()">${I.sliders}</button>`, extra: chips })}
+    <div class="tb-list">${tasbihCard({ inList: true })}
+      <h2 class="tb-sec">${esc(W.presets)}</h2><div class="zt-card list rd-list">${PRESETS.map(d => row(d, counts)).join("")}</div>
+      <h2 class="tb-sec">${esc(W.yours)}</h2><div class="zt-card list rd-list">${mine}${add}</div>
+      <p class="tb-foot">${esc(W.foot)}</p></div><div class="space"></div>`;
+}
+
+/* ---------- E2: the carry-on card (Read → Adhkār, and the top of the list while a count is under way) ---------- */
+export function tasbihCard({ inList = false } = {}) {
+  if (!toolVisible(S, "adhkar")) return "";
+  const { l, def, pos } = state();
+  if (inList && (l.none || !pos.n)) return "";
+  const step = def.steps[pos.step], m = ringModel(def, pos);
+  const sub = def.free ? W.counted(fmt(pos.n)) : `${step.name} · ${W.ofN(fmt(pos.inRound), fmt(pos.target))}`;
+  const num = def.free ? pos.n : pos.inRound;
+  return `<div class="zt-card tb-card"><button type="button" class="tb-go" data-f="tb-card" onclick="A.tbOpen('${def.id}','card')" aria-label="${esc(`${W.kicker}: ${def.name}, ${sub}`)}">
+      <span class="tb-mini">${ringSvg({ size: 64, n: m.n, on: m.on, cur: false, seps: m.seps })}<b>${fmt(num)}</b></span>
+      <span class="t"><small>${esc(W.kicker)}</small><b>${esc(def.name)}</b><span>${esc(sub)}</span></span></button>
+    <button type="button" class="tb-chg" onclick="A.tbChange()">${esc(W.change)}</button></div>
+    <p class="tb-cfoot">${esc(l.none || !pos.n ? W.start : W.carry)}</p>`;
+}
+
+/* ---------- L1 / L4: the counter ---------- */
+function dhikrHtml(def, step, label) {
+  const tx = textOf(step.unit, def.ar), lab = label ? `<p class="tb-lab">${esc(label)}</p>` : "";
+  if (!tx.ar) return `${lab}<p class="tb-big">${esc(step.name)}</p>`; // no Arabic yet (or none typed): the name, large
+  const long = tx.ar.length > 34 ? " long" : "";
+  return `${lab}<p class="tb-ar${long}" lang="ar" dir="rtl">${esc(tx.ar)}</p>
+    ${def.custom ? `<p class="tb-tr">${esc(def.name)}</p>` : tx.transliteration ? `<p class="tb-tr">${esc(tx.transliteration)}</p>` : ""}
+    ${tx.translation ? `<p class="tb-en">${esc(tx.translation)}</p>` : ""}`;
+}
+function stepsHtml(def, pos, counts) {
+  if (def.steps.length < 2) return "";
+  const pick = def.counts === "step"; // the three tasbīḥāt can be said in any order: a tap on a step goes to it
+  return `<div class="tb-steps" aria-label="${esc(W.steps)}">${def.steps.map((s, i) => {
+    const done = (counts[s.unit] || 0) >= (pos.sets + 1) * s.target * s.rounds;
+    const cls = done ? "ok" : i === pos.step ? "now" : "", m = done ? I.check : "<i></i>";
+    return pick && !done ? `<button type="button" class="${cls}" onclick="A.tbStep(${i})"${i === pos.step ? ' aria-current="step"' : ""}>${m}${esc(s.name)}</button>`
+      : `<span class="${cls}"${i === pos.step ? ' aria-current="step"' : ""}>${m}${esc(s.name)}</span>`;
+  }).join("")}</div>`;
+}
+const bigNum = (n, extra = "") => { const s = fmt(n); return `<b class="${s.length > 3 ? "sm" : ""}${extra}">${s}</b>`; };
+function centreHtml(def, pos) {
+  const f = V.flash;
+  if (f) return `<span class="tb-ok">${I.check}</span>${bigNum(f.target, " f")}<small>${esc(f.kind === "step" ? W.stepDone(f.name) : W.roundDone(f.round, f.rounds))}</small>`;
+  if (def.free) return `${bigNum(pos.n)}<small>${esc(W.countedLabel)}</small>`;
+  return `${bigNum(pos.inRound)}<small>${esc(pos.rounds > 1 ? W.ofRound(fmt(pos.target), pos.round + 1, pos.rounds) : W.of(fmt(pos.target)))}</small>`;
+}
+const toastHtml = () => (V.toast ? `<div class="tb-toast" role="status"><span>${esc(W.undoAsk)}</span><button type="button" onclick="A.tbUndo()">${esc(W.undoBtn(V.toast.a, V.toast.b))}</button></div>` : "");
+function padLabel(def, pos) {
+  const what = def.steps[pos.step].name;
+  return def.free ? W.padLabel(what, fmt(pos.n)) : W.padLabel(what, fmt(pos.inRound), fmt(pos.target));
+}
+
+function l1Html(st, def, pos, counts) {
+  const f = V.flash, step = def.steps[pos.step], m = ringModel(def, pos, f);
+  const hint = f ? `<p class="tb-hint">${esc(f.kind === "step" ? W.nextStarts(step.name) : W.nextRound(f.round + 1))}</p>`
+    : `<p class="tb-hint">${I.hand}<span>${esc(W.tapHere)}</span></p>`;
+  const r = 30, C = 2 * Math.PI * r;
+  const lock = `<div class="tb-lockw"><button type="button" class="tb-hold" data-tb="hold" aria-label="${esc(W.holdUnlock)}"><svg viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="${r}" class="tr"/><circle cx="34" cy="34" r="${r}" class="pr" stroke-dasharray="${f2(C)}" stroke-dashoffset="${f2(C)}" transform="rotate(-90 34 34)"/></svg>${IC.lock}</button><b>${esc(W.locked)}</b><small>${esc(W.holdUnlock)}</small></div>`;
+  return `<div class="tb-top">
+      <button type="button" class="tb-ib" onclick="A.tlBack()" aria-label="${esc(W.back)}">${I.back}</button>
+      <button type="button" class="tb-ttl" onclick="A.tbChange()" aria-haspopup="dialog"><span>${esc(def.name)}</span>${IC.down}</button>
+      <button type="button" class="tb-ib" onclick="A.tbNight()" aria-pressed="false" aria-label="${esc(W.night)}">${I.moon}</button>
+      <button type="button" class="tb-ib${V.locked ? " on" : ""}" onclick="A.tbLock()" aria-pressed="${V.locked}" aria-label="${esc(W.lock)}">${IC.lock}</button>
+      <button type="button" class="tb-ib" onclick="A.tbSettings()" aria-label="${esc(W.settings)}">${I.sliders}</button></div>
+    <div class="tb-dk">${dhikrHtml(def, step, f?.kind === "step" ? W.next : "")}${stepsHtml(def, pos, counts)}</div>
+    <div class="tb-pad" data-tb="pad" role="button" tabindex="0" aria-label="${esc(padLabel(def, pos))}"${V.locked ? ' aria-disabled="true"' : ""}>
+      <div class="tb-ring">${ringSvg({ size: 320, n: m.n, on: m.on, style: st.style, cur: !f, seps: m.seps, pop: V.pop })}<div class="tb-num">${centreHtml(def, pos)}</div></div>
+      ${V.locked ? lock : `${hint}<button type="button" class="tb-undo" onclick="A.tbUndo()" aria-label="${esc(W.undoLabel)}">${IC.undo}</button>`}
+      ${V.locked ? "" : toastHtml()}</div>`;
+}
+function nightHtml(def, pos) {
+  const f = V.flash, step = def.steps[pos.step];
+  const sub = f ? (f.kind === "step" ? W.stepDone(f.name) : W.roundDone(f.round, f.rounds))
+    : def.steps.length > 1 ? `${step.name} · ${W.ofN(pos.step + 1, def.steps.length)}`
+    : pos.rounds > 1 ? `${def.name} · ${W.ofN(pos.round + 1, pos.rounds)}` : def.name;
+  const n = f ? f.target : def.free ? pos.n : pos.inRound, pct = f ? 100 : def.free ? 0 : 100 * pos.inRound / pos.target;
+  return `<button type="button" class="tb-ib tb-nx" onclick="A.tbNight()" aria-label="${esc(W.nightOff)}">${IC.x}</button>
+    <div class="tb-npad" data-tb="pad" role="button" tabindex="0" aria-label="${esc(padLabel(def, pos))}">
+      <div class="tb-nw"><b class="tb-nn">${fmt(n)}</b><p>${esc(sub)}</p>${def.free ? "" : `<i class="tb-nl"><u style="width:${f2(pct)}%"></u></i>`}</div>
+      <p class="tb-nh">${esc(W.tapAnywhere)}</p>${toastHtml()}</div>`;
+}
+function doneHtml(st, def) {
+  const s0 = def.steps[def.steps.length - 1], t = s0.target > 100 ? 100 : s0.target;
+  const line = V.done.already ? W.alreadyCounted : def.counts === "step" ? W.eachCounts : W.countsDeeds;
+  return `<div class="tb-top"><button type="button" class="tb-ib" onclick="A.tbFinish()" aria-label="${esc(W.close)}">${IC.x}</button></div>
+    <div class="tb-dbody"><div class="tb-dring">${ringSvg({ size: 220, n: t, on: t, style: st.style, cur: false, seps: t === 100 ? [32, 65] : [] })}<span class="tb-dok">${I.check}</span></div>
+      <h2>${esc(W.setDone(def.name))}</h2><p class="tb-dsh">${esc(shape(def))}</p>
+      <p class="tb-dline">${IC.leaf}<span>${esc(line)}</span></p>
+      ${!goalsOn(S) || hasGoal(def) ? "" : `<button type="button" class="tb-golink" onclick="A.tbMakeGoal('${def.id}')">${esc(W.makeGoal)}</button>`}</div>
+    <div class="tb-dbtns"><button type="button" class="tb-btn soft" onclick="A.tbAgain()">${IC.again}${esc(W.again)}</button><button type="button" class="tb-btn pri" onclick="A.tbFinish()">${esc(W.doneBtn)}</button></div>`;
+}
+const cntCls = st => `tb-cnt${st.night && !V.done ? " night" : ""}${V.locked ? " locked" : ""}${V.done ? " done" : ""}${V.flash ? " flash" : ""} st-${st.style}`;
+function innerHtml() {
+  const st = settingsOf(S), { def, counts, pos } = state();
+  return V.done ? doneHtml(st, def) : st.night ? nightHtml(def, pos) : l1Html(st, def, pos, counts);
+}
+/** The counter screen (tools/index.js, screen "tasbih"). */
+export function tasbihView() {
+  const st = settingsOf(S);
+  return `<div class="${cntCls(st)}" id="tb-cnt"><div class="tb-in" id="tb-in">${innerHtml()}</div><span class="tb-sr" id="tb-live" aria-live="polite"></span></div>`;
+}
+/** Redraw the counter in place (a tap must not rebuild the page: the listeners and the focus stay). */
+function paint(pop = false) {
+  const root = document.getElementById("tb-cnt"), box = document.getElementById("tb-in");
+  if (!root || !box) return;
+  const focus = root.contains(document.activeElement) ? document.activeElement.dataset?.tb : null;
+  V.pop = pop && !reduced();
+  root.className = cntCls(settingsOf(S));
+  box.innerHTML = innerHtml();
+  V.pop = false;
+  nightPhone(root.classList.contains("night"));
+  fitRing();
+  const live = document.getElementById("tb-live");
+  if (live && V.live && live.textContent !== V.live) live.textContent = V.live;
+  if (focus) root.querySelector(`[data-tb="${focus}"]`)?.focus({ preventScroll: true });
+}
+/** The ring fits the pad both ways: its width, and the height left above the Undo row (a short phone, long Arabic). */
+function fitRing() {
+  const pad = document.querySelector("#tb-cnt .tb-pad"), ring = pad?.querySelector(".tb-ring");
+  if (!ring || !pad.clientHeight) return;
+  ring.style.width = `${Math.round(Math.max(150, Math.min(330, pad.clientWidth - 40, pad.clientHeight - 132)))}px`;
+}
+if (typeof addEventListener === "function") addEventListener("resize", () => fitRing());
+/** The status-bar cover goes dark with Night (css: .phone.tb-night). */
+const nightPhone = on => document.getElementById("phone")?.classList.toggle("tb-night", !!on);
+const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+
+/* ---------- feel and sound ---------- */
+function feel(kind) {
+  const v = settingsOf(S).vibrate;
+  if (v === "off") return;
+  if (kind === "end") hTwice();
+  else if (v === "every") hTick(10);
+}
+let ac = null;
+function sound(kind) {
+  if (!settingsOf(S).sound) return;
+  try {
+    ac ||= new (window.AudioContext || window.webkitAudioContext)();
+    const t = ac.currentTime;
+    const beep = (at, hz, dur, vol) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sine"; o.frequency.value = hz;
+      g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      o.connect(g).connect(ac.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
+    };
+    if (kind === "end") { beep(0, 660, 0.12, 0.12); beep(0.16, 880, 0.16, 0.12); } else beep(0, 1250, 0.03, 0.05);
+  } catch { /* no audio: silent */ }
+}
+
+/* ---------- keep the screen on (no keep-awake plugin is installed: the Wake Lock API, where the WebView has it) ---------- */
+let wl = null;
+async function wake(on) {
+  try {
+    if (on && settingsOf(S).keepAwake && T.screen === "tasbih" && document.visibilityState === "visible") {
+      if (!wl && navigator.wakeLock?.request) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener?.("release", () => { wl = null; }); }
+    } else if (wl) { const w = wl; wl = null; await w.release(); }
+  } catch { wl = null; /* refused or not available: the screen sleeps as usual */ }
+}
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && document.getElementById("tb-cnt")) wake(true); });
+
+/* ---------- counting ---------- */
+function doTap() {
+  if (V.done) return; // the set-done screen: only its buttons
+  if (V.locked) { V.live = W.holdUnlock; paint(); return; }
+  const now = Date.now(), k = key(), l = lastOf(S), def = defOf(S, l.id); if (!def) return;
+  const before = setsDone(S, k);
+  const r = tap(S, l.id, { key: k, now, prefer: l.step });
+  if (!r) return;
+  const dbl = now - V.lastTap < 140;
+  V.lastTap = now; V.lastUnit = r.unit; V.flash = null;
+  if ((r.event === "step" || r.event === "set") && l.step != null) setLast(S, l.id, null); // a step chosen by hand is done
+  const newly = setsDone(S, k).some(x => !before.includes(x));
+  if (r.event === "set") {
+    V.done = { already: !newly }; V.toast = null; V.live = W.setDone(def.name);
+    feel("end"); sound("end");
+    commit(); // Provisions, the lists and the card change: the whole page is drawn again
+    return;
+  }
+  if (r.event === "step" || r.event === "round") {
+    const s = def.steps[r.before.step];
+    V.flash = { kind: r.event, name: s.name, target: r.before.target, round: r.before.round + 1, rounds: r.before.rounds };
+    V.live = r.event === "step" ? W.stepDone(s.name) : W.roundDone(V.flash.round, V.flash.rounds);
+    feel("end"); sound("end");
+  } else { feel("tick"); sound("tick"); V.live = ""; }
+  if (dbl && r.count > 0) {
+    V.toast = { a: r.count, b: r.count - 1 };
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { V.toast = null; paint(); }, 4000);
+  }
+  if (newly) commit(); else { persist(); paint(true); }
+}
+function startHold(btn, e) {
+  e.preventDefault();
+  try { btn.setPointerCapture(e.pointerId); } catch { /* fine */ }
+  btn.classList.add("holding");
+  const t = setTimeout(unlock, 900);
+  const end = () => { clearTimeout(t); btn.classList.remove("holding"); btn.removeEventListener("pointerup", end); btn.removeEventListener("pointercancel", end); };
+  btn.addEventListener("pointerup", end); btn.addEventListener("pointercancel", end);
+}
+function unlock() { if (!V.locked) return; V.locked = false; V.live = TT.tb.unlocked; feel("tick"); paint(); }
+
+/** After the counter is drawn: one set of listeners on its root (the pad, the hold to unlock, the keys), keep awake. */
+export function tasbihAfter() {
+  const root = document.getElementById("tb-cnt");
+  if (!root || root._tb) return;
+  root._tb = true;
+  root.addEventListener("pointerdown", e => {
+    if (!e.isPrimary || e.button > 0) return;
+    const hold = e.target.closest?.('[data-tb="hold"]');
+    if (hold) { startHold(hold, e); return; }
+    if (e.target.closest?.("button, a, input, textarea") || !e.target.closest?.('[data-tb="pad"]')) return;
+    e.preventDefault(); // counts on touch down (fast counting), no text selection or double-tap zoom
+    doTap();
+  });
+  root.addEventListener("keydown", e => {
+    const onHold = e.target.closest?.('[data-tb="hold"]');
+    if (onHold && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); unlock(); return; } // keyboards aren't pockets
+    if (!e.target.closest?.('[data-tb="pad"]')) return;
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) doTap(); }
+    else if (e.key === "Backspace") { e.preventDefault(); A.tbUndo(); }
+  });
+  nightPhone(root.classList.contains("night"));
+  fitRing();
+  wake(true);
+}
+/** Leaving the counter: the screen may sleep again; the round-end, set-done, lock and toast are dropped. */
+export function tasbihLeave() { wake(false); resetV(); nightPhone(false); }
+
+/* ---------- actions ---------- */
+/** Open the counter on tasbīḥ `id` (from: "card" = the carry-on card on Read, whose Back returns to Read). */
+A.tbOpen = (id, from = "list") => {
+  if (!toolVisible(S, "adhkar") || !defOf(S, id)) return;
+  if (lastOf(S).id !== id || lastOf(S).none) { setLast(S, id, null); persist(); }
+  resetV();
+  T.entry = from === "card" ? "tasbih" : null;
+  open("tasbih");
+};
+A.tbUndo = () => {
+  const l = lastOf(S), k = key(), before = setsDone(S, k);
+  const r = undo(S, l.id, { key: k, prefer: l.step, unit: V.lastUnit });
+  V.toast = null; V.flash = null; V.done = null; clearTimeout(toastTimer);
+  if (!r) { paint(); return; }
+  V.live = W.undone(r.from, r.to);
+  feel("tick");
+  if (setsDone(S, k).length !== before.length) commit(); else { persist(); paint(); }
+};
+A.tbStep = i => { const l = lastOf(S); setLast(S, l.id, i); V.flash = null; V.lastUnit = null; persist(); paint(); };
+A.tbNight = () => { setSettings(S, { night: !settingsOf(S).night }); persist(); paint(); };
+A.tbLock = () => {
+  if (V.locked) { V.live = W.holdUnlock; paint(); return; } // only a press and hold unlocks
+  V.locked = true; V.toast = null; V.live = W.locked; paint();
+};
+A.tbAgain = () => { V.done = null; V.flash = null; paint(); };
+A.tbFinish = () => { V.done = null; A.tlBack(); };
+
+/*
+ * Goals (src/views/goals.js, the personal goals' API). A tasbīḥ goal counts one unit's count a day (goals.SOURCES.tasbih),
+ * so "Make it a daily goal" opens the set-goal sheet on: a custom tasbīḥ's unit at target × rounds; Lā ilāha illallāh at
+ * 100; Tasbīḥ Fāṭimah on its last step, Allāhu akbar 34 (reached only once the whole set is said, the steps being in
+ * order); the three tasbīḥāt on the third kalimah 100 (the sheet's chips switch to Durūd or Istighfār). A custom
+ * tasbīḥ also keeps goal: true in settings.tasbih.custom (the person's wish, kept if goals are off). Goals add no
+ * Provisions points; the finished set still counts once as a good deed (setsDone).
+ */
+function goalSpec(def) {
+  const last = def.steps[def.steps.length - 1], s = def.counts === "step" ? def.steps[0] : last;
+  return { source: "tasbih", unit: s.unit, target: s.target ? s.target * s.rounds : undefined, from: "tasbih" };
+}
+function hasGoal(def) {
+  try { return !!goalFor(S, "tasbih", { unit: goalSpec(def).unit }); } catch { return !!def.goal; }
+}
+function goalHook(id) {
+  const d = defOf(S, id); if (!d) return false;
+  if (!goalsOn(S)) return false;
+  try { openSetGoal(goalSpec(d)); return true; } catch (e) { console.warn("tasbih goal", e); return false; }
+}
+A.tbMakeGoal = id => {
+  const d = defOf(S, id);
+  if (d?.custom) { updateCustom(S, id, { goal: true }); persist(); }
+  if (!goalHook(id) && !d?.custom) toast(W.goalSoon);
+};
+
+/* ---------- the Change sheet (E2) ---------- */
+function changeSub(d) {
+  const s = shape(d) || W.noTarget;
+  return hasGoal(d) ? `${s} · ${W.dailyGoal.toLowerCase()}` : s;
+}
+function changeHtml() {
+  const { l, def, pos } = state();
+  const r = d => `<button type="button" role="radio" aria-checked="${d.id === l.id}" class="tb-opt" onclick="A.tbPick('${d.id}')"><span class="t"><b>${esc(d.name)}</b><small>${esc(changeSub(d))}</small></span>${d.id === l.id ? `<span class="tb-tick">${I.check}</span>` : ""}</button>`;
+  const place = !l.none && pos.n > 0 && !def.free ? W.placeKept(def.steps[pos.step].name, fmt(pos.inRound), fmt(pos.target)) : "";
+  return `<div class="z-sh tb-sh"><div class="z-lhd"><h3>${esc(W.changeTitle)}</h3>${closeBtn()}</div>
+    <p class="tb-lsec">${esc(W.presets)}</p><div class="tb-grp" role="radiogroup" aria-label="${esc(W.presets)}">${PRESETS.map(r).join("")}</div>
+    <p class="tb-lsec">${esc(W.yours)}</p><div class="tb-grp">${customDefs(S).map(r).join("")}<button type="button" class="tb-opt tb-addl" onclick="A.tbCustom()">${IC.plus}<b>${esc(W.custom)}</b></button></div>
+    ${place ? `<p class="tb-foot">${esc(place)}</p>` : ""}</div>`;
+}
+const closeBtn = () => `<button type="button" class="z-cls" onclick="A.closeSheet()" aria-label="${esc(COMMON.close)}">${IC.x}</button>`;
+A.tbChange = () => openSheet(changeHtml());
+A.tbPick = id => {
+  if (!defOf(S, id)) return;
+  setLast(S, id, null); resetV(); persist(); closeSheet();
+  if (T.screen === "tasbih") paint(); else redraw();
+};
+
+/* ---------- the counter's settings (31 + bead styles, 05) ---------- */
+function settingsHtml() {
+  const st = settingsOf(S), def = T.screen === "tasbih" ? defOf(S, lastOf(S).id) : null;
+  const radio = (v, label, sub = "") => `<button type="button" role="radio" aria-checked="${st.vibrate === v}" class="tb-opt" onclick="A.tbSet('vibrate','${v}')"><span class="t"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${st.vibrate === v ? `<span class="tb-tick">${I.check}</span>` : ""}</button>`;
+  const sw = (k, label, sub = "", off = false) => `<div class="tb-opt${off ? " dis" : ""}"><span class="t"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><button type="button" class="switch${st[k] && !off ? " on" : ""}" role="switch" aria-checked="${!!st[k] && !off}" aria-label="${esc(label)}"${off ? " disabled" : ` onclick="A.tbSet('${k}')"`}></button></div>`;
+  const sty = (v, label) => `<button type="button" role="radio" aria-checked="${st.style === v}" class="tb-sty${st.style === v ? " on" : ""}" onclick="A.tbSet('style','${v}')"><span class="tb-sring">${ringSvg({ size: 96, n: 33, on: 21, style: v, cur: false })}<b>21</b></span><span>${esc(label)}</span></button>`;
+  return `<div class="z-sh tb-sh"><div class="z-lhd"><h3>${esc(W.counterTitle)}</h3>${closeBtn()}</div>
+    <p class="tb-lsec">${esc(W.beadStyle)}</p><div class="tb-stys" role="radiogroup" aria-label="${esc(W.beadStyle)}">${sty("dots", W.dots)}${sty("wood", W.wood)}</div>
+    <p class="tb-lsec">${esc(W.vibrate)}</p><div class="tb-grp" role="radiogroup" aria-label="${esc(W.vibrate)}">${radio("every", W.vibEvery, W.vibEverySub)}${radio("round", W.vibRound)}${radio("off", W.vibOff)}</div>
+    <div class="tb-grp">${sw("sound", W.sound)}${sw("keepAwake", W.keepAwake)}${sw("volume", W.volume, W.volumeSub, true)}</div>
+    <div class="tb-grp">${sw("hideName", W.hideName, W.hideNameSub)}</div>
+    ${def?.custom ? `<div class="tb-grp"><button type="button" class="tb-opt" onclick="A.tbCustom('${def.id}')"><span class="t"><b>${esc(W.editThis(def.name))}</b></span><span class="rd-cv">${I.chev}</span></button></div>` : ""}
+    <p class="tb-foot">${esc(W.motionNote)}</p></div>`;
+}
+A.tbSettings = () => openSheet(settingsHtml());
+A.tbSet = (k, v) => {
+  const st = settingsOf(S);
+  setSettings(S, { [k]: v === undefined ? !st[k] : v });
+  persist();
+  openSheet(settingsHtml());
+  if (T.screen === "tasbih") paint(); else redraw();
+  if (k === "keepAwake") wake(settingsOf(S).keepAwake);
+};
+
+/* ---------- the custom tasbīḥ sheet (30) ---------- */
+let draft = null;
+function customHtml() {
+  const d = draft, all = d.target ? d.target * d.rounds : 0;
+  const chips = TARGETS.map(t => `<button type="button" role="radio" aria-checked="${d.target === t}" class="${d.target === t ? "on" : ""}" onclick="A.tbDraft('target',${t === null ? "null" : t})">${t === null ? esc(W.noTarget) : fmt(t)}</button>`).join("");
+  const rounds = d.target ? `<div class="tb-grp"><div class="tb-opt"><span class="t"><b>${esc(W.rounds)}</b><small>${esc(W.roundsSub(fmt(d.target), d.rounds, fmt(all)))}</small></span><span class="tb-rv" aria-hidden="true">${d.rounds}</span>
+    <span class="tb-stp"><button type="button" aria-label="${esc(W.fewer)}" onclick="A.tbDraft('rounds',-1)"${d.rounds <= 1 ? " disabled" : ""}>−</button><button type="button" aria-label="${esc(W.more)}" onclick="A.tbDraft('rounds',1)"${d.rounds >= MAX_ROUNDS ? " disabled" : ""}>+</button></span></div></div>` : "";
+  return `<div class="z-sh tb-sh"><div class="z-lhd"><h3>${esc(d.id ? W.editTitle : W.customTitle)}</h3>${closeBtn()}</div>
+    <label class="tb-lsec" for="tb-name">${esc(W.name)}</label><input id="tb-name" class="tb-field" maxlength="60" autocomplete="off" value="${esc(d.name)}" placeholder="${esc(W.namePh)}" oninput="A.tbDraftText('name',this.value)">
+    <label class="tb-lsec" for="tb-ar">${esc(W.arabic)} <span>${esc(W.optional)}</span></label><textarea id="tb-ar" class="tb-field tb-ta" lang="ar" dir="rtl" maxlength="400" placeholder="${esc(W.arabicPh)}" oninput="A.tbDraftText('ar',this.value)">${esc(d.ar)}</textarea>
+    <p class="tb-lsec">${esc(W.target)}</p><div class="tb-chips" role="radiogroup" aria-label="${esc(W.target)}">${chips}</div>
+    ${rounds}
+    <div class="tb-grp"><div class="tb-opt"><span class="t"><b>${esc(W.makeGoal)}</b></span><button type="button" class="switch${d.goal ? " on" : ""}" role="switch" aria-checked="${d.goal}" aria-label="${esc(W.makeGoal)}" onclick="A.tbDraft('goal')"></button></div>
+      <div class="tb-opt dis"><span class="t"><b>${esc(W.reminder)}</b></span><span class="tb-val">${esc(W.later)}</span></div></div>
+    <p class="tb-foot">${esc(d.target ? W.customFoot : W.freeFoot)}</p>
+    <button type="button" class="tb-btn pri tb-save" onclick="A.tbSaveCustom()">${esc(W.save)}</button>
+    ${d.id ? `<button type="button" class="tb-del" onclick="A.tbDelCustom()">${esc(W.del)}</button>` : ""}</div>`;
+}
+/** The custom tasbīḥ sheet: a new one, or edit `id` ("c-…"). */
+A.tbCustom = id => {
+  const c = id ? settingsOf(S).custom.find(x => `c-${x.id}` === id && !x.del) : null;
+  draft = c ? { id, name: c.name, ar: c.ar || "", target: c.target, rounds: c.rounds, goal: !!c.goal || hasGoal(defOf(S, id)) } : { id: null, name: "", ar: "", target: 100, rounds: 1, goal: false };
+  openSheet(customHtml());
+};
+A.tbDraftText = (k, v) => { if (draft) draft[k] = v; };
+A.tbDraft = (k, v) => {
+  if (!draft) return;
+  if (k === "target") { draft.target = v; if (!v) draft.rounds = 1; }
+  else if (k === "rounds") draft.rounds = Math.min(MAX_ROUNDS, Math.max(1, draft.rounds + v));
+  else if (k === "goal") draft.goal = !draft.goal;
+  openSheet(customHtml());
+};
+// TODO(reminders): the Reminder row is shown as "Coming later". A daily reminder needs a scheduled local notification
+// (src/notify.js); store its time on the custom tasbīḥ (e.g. custom[].at = "21:30") and schedule it there.
+A.tbSaveCustom = () => {
+  const d = draft; if (!d) return;
+  const name = d.name.trim();
+  if (!name) { toast(W.needName); document.getElementById("tb-name")?.focus(); return; }
+  const fields = { name, ar: d.ar.trim() || undefined, target: d.target, rounds: d.rounds, goal: d.goal };
+  let id = d.id;
+  if (id) updateCustom(S, id, { ...fields, ar: fields.ar || null });
+  else { id = addCustom(S, fields); if (!id) { toast(W.full); return; } }
+  draft = null;
+  closeSheet();
+  commit();
+  if (d.goal && !hasGoal(defOf(S, id))) goalHook(id); // the set-goal sheet, filled in, takes over
+  else toast(W.saved(name));
+};
+A.tbDelCustom = () => {
+  const d = draft; if (!d?.id) return;
+  const name = defOf(S, d.id)?.name || "";
+  deleteCustom(S, d.id);
+  draft = null;
+  closeSheet();
+  if (T.screen === "tasbih") { resetV(); T.screen = "adhkar"; T.set = "tasbih"; }
+  commit();
+  toast(W.deleted(name));
+};

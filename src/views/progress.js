@@ -1,5 +1,5 @@
 /*
- * The Progress tab (#v-progress): chapters Reflections · Week · Charts · Provisions · Make-ups, each only when its
+ * The Progress tab (#v-progress): chapters Reflections · Goals (views/goals.js) · Week · Charts · Provisions · Make-ups, each only when its
  * feature is on (features.progressChapters). The same chapter component as Today (views/chapters.js).
  * - Reflections: what's going well, one thing to work on, and the day's reflection (src/reflections.js).
  * - Week: sub-tabs Days · Streaks · Congregation · Sunnah · Good deeds (views/subtabs.js). Days: three numbers and a
@@ -30,6 +30,7 @@ import { subOf, subIsFirst, resetSubs, onSubTab, subTabsHTML, subPanel } from ".
 import { readingSeries, goalOf } from "../quran-goal.js";
 import { QGOAL, TOUR } from "../strings.js";
 import { firstTip } from "./tour.js";
+import { goalsChapter, resetGoalsView } from "./goals.js";
 
 /* ---------- state: the week shown, and the Charts period ---------- */
 const V = { week: 0, month: 0, year: 0, r: "month", qu: "pages" };
@@ -466,12 +467,14 @@ function deedRates(P) {
 /* =================================================================================================
    The view
    ================================================================================================= */
-const BUILD = { reflect: reflectChapter, week: weekChapter, charts: chartsChapter, provisions: provisionsChapter, makeups: makeupsChapter };
+const BUILD = { reflect: reflectChapter, goals: goalsChapter, week: weekChapter, charts: chartsChapter, provisions: provisionsChapter, makeups: makeupsChapter };
 /** The chapters with sub-tabs (views/subtabs.js groups of the same name). */
 const SUBS = ["week", "charts", "makeups"];
 const CH = makeChapters({ prefix: "pr", label: PROG.chaptersLabel, get: () => UI.progressCh, set: id => { const was = UI.progressCh; UI.progressCh = id; if (was && was !== id) left(was); } });
 const drawOne = c => { const p = CH.panel(c); if (p && BUILD[c]) setHTML(p, BUILD[c]()); };
 for (const g of SUBS) onSubTab(g, () => { if (UI.view === "progress") drawOne(g); });
+/** Redraw one chapter only (Goals: opening a goal, Weeks / Month), without the others. */
+A.prDraw = c => { if (UI.view === "progress") drawOne(c); };
 
 /*
  * Leaving a chapter puts it back on its first sub-tab. Never during the swipe: the chapter is redrawn once the track
@@ -508,7 +511,7 @@ function renderProgress(why) {
   const list = progressChapters(S);
   if (!list.length) { go(isOn(S, "makeups") ? "qada" : "home"); return; } // Progress was switched off
   // Back on the tab: every chapter starts on its first sub-tab (the redraw below is a full one)
-  if (away) { away = false; resetSubs(...SUBS); pending.clear(); why = null; }
+  if (away) { away = false; resetSubs(...SUBS); resetGoalsView(); pending.clear(); why = null; }
   const built = CH.ensure(el, list, PROG.chapters);
   setHTML(CH.top(), `<h1 class="zb-t">${esc(PROGRESS.title)}</h1>${avatarBtn()}`);
   // The 20 s clock tick: every chapter's charts cost a few hundred ms on a slow phone (and could land mid-swipe),

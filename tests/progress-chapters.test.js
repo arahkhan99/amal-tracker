@@ -10,16 +10,16 @@ const DAY = new Date(2026, 10, 17);
 const fresh = () => { const S = store.defaultState(DAY); S.profile.onboarded = true; return S; };
 
 describe("Progress chapters follow the features", () => {
-  it("everything on except provisions (off by default): Reflections · Week · Charts · Make-ups", () => {
-    expect(F.progressChapters(fresh())).toEqual(["reflect", "week", "charts", "makeups"]);
+  it("everything on except provisions (off by default): Reflections · Goals · Week · Charts · Make-ups", () => {
+    expect(F.progressChapters(fresh())).toEqual(["reflect", "goals", "week", "charts", "makeups"]);
   });
   it("provisions on: Provisions sits before Make-ups", () => {
     const S = fresh(); S.settings.provisions.on = true;
-    expect(F.progressChapters(S)).toEqual(["reflect", "week", "charts", "provisions", "makeups"]);
+    expect(F.progressChapters(S)).toEqual(["reflect", "goals", "week", "charts", "provisions", "makeups"]);
   });
   it("make-ups off: no Make-ups chapter", () => {
     const S = fresh(); F.setFeature(S, "makeups", false);
-    expect(F.progressChapters(S)).toEqual(["reflect", "week", "charts"]);
+    expect(F.progressChapters(S)).toEqual(["reflect", "goals", "week", "charts"]);
   });
   it("Progress off: no chapters (Make-ups is its own page then)", () => {
     const S = fresh(); S.settings.provisions.on = true; F.setFeature(S, "progress", false);

@@ -8,6 +8,7 @@ import { TOOLS_UI, FEEDBACK } from "../../strings.js";
 import { FLAG_SVG } from "../../feedback.js";
 import { TT } from "./strings-tools.js";
 import { doneBar } from "./donebar.js";
+import { offerReaderGoal } from "../goals.js";
 import { listMushafs, getMushaf, getSurahs, getPage, getPageTranslation, getQuranCredits, loadMushafFont, pageForJuz, pageForSurah, juzForPage, manzilForPage, DEFAULT_MUSHAF } from "../../tools/quran-data.js";
 import { readerPages, stepSpread, spreadFirst, TABLET_QUERY, SPREAD_QUERY } from "../../tools/quran-spread.js";
 import { tick as hTick } from "../../haptics.js";
@@ -219,7 +220,7 @@ export function quranAfter() {
   if (el) awake(true);
   if (el && !entered) { entered = true; if (!askNight(st) && n > 1 && cameFromHub) toast(TT.continuing(n)); cameFromHub = false; }
 }
-export function quranLeave() { trackStop(); entered = false; if (lock) awake(false); statusBar(true); }
+export function quranLeave() { const was = entered; trackStop(); entered = false; if (lock) awake(false); statusBar(true); if (was) offerReaderGoal(); } // read today, no Qurʾān goal: "Make it a goal" (views/goals.js, at most once a week)
 
 /* ---------- full screen (7 Dec 2026) ---------- */
 let entered = false, cameFromHub = false, enterFrom = 0, lock = null;

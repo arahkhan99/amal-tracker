@@ -72,9 +72,10 @@ describe("Read → For today", () => {
 });
 
 describe("Read → Qurʾān: the goal card", () => {
-  it("no goal: Set a goal and I read…", () => {
+  it("no goal: Make this a daily goal (the personal-goals sheet, views/goals.js) and I read…", () => {
     const h = R.quran(NOWD);
-    expect(h).toContain("A.qgSet()");
+    expect(h).toContain("A.qgGoal()");
+    expect(h).toContain("Make this a daily goal");
     expect(h).toContain(esc(Q.cardNone));
   });
   it("a plan: today's pages, pages to go, and the finish date", () => {

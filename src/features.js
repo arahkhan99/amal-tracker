@@ -76,13 +76,13 @@ export function readOn(S) { return (isOn(S, "tools") && visibleTools(S).length >
 /** Whether the Progress tab shows: Progress itself, or Make-ups (then the tab opens Make-ups). */
 export function progressOn(S) { return isOn(S, "progress") || isOn(S, "makeups"); }
 /**
- * The Progress tab's chapters, in order: Reflections · Week · Charts (Progress itself), Provisions (only when
+ * The Progress tab's chapters, in order: Reflections · Goals · Week · Charts (Progress itself), Provisions (only when
  * settings.provisions.on) and Make-ups (the makeups feature). Empty when Progress is off: then Make-ups is its
  * own page (the tab opens it) and provisions show only through their sheet.
  */
 export function progressChapters(S) {
   if (!isOn(S, "progress")) return [];
-  const out = ["reflect", "week", "charts"];
+  const out = ["reflect", "goals", "week", "charts"]; // Goals: personal goals (views/goals.js), beside Reflections
   if (S?.settings?.provisions?.on) out.push("provisions");
   if (isOn(S, "makeups")) out.push("makeups");
   return out;

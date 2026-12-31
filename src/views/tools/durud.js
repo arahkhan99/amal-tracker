@@ -6,6 +6,9 @@ import { commit } from "../../app.js";
 import { TT } from "./strings-tools.js";
 import { doneBar } from "./donebar.js";
 import { markRead } from "../../reading.js";
+import { goalsOn } from "../../goals.js";
+import { goalFor } from "../goals.js";
+import { GOALS } from "../../strings.js";
 
 /** The day a reading counts for: Thursday after Maghrib already belongs to Friday. */
 export function durudKey(now = NOW()) {
@@ -36,7 +39,14 @@ export function durudView() {
   return `${head({ title: TT.durudTitle, ar: TT.durudAr, sub: DURUD_META.compiler.replace(" Kandhlawi", "") })}
     <div class="tl-card tl-dtop"><div class="tl-kick"><span>${TT.durudToday}</span><b>${TT.durudOf(n)}</b></div><div class="tl-bar g"><i style="width:${Math.round(100 * n / DURUD.length)}%"></i></div>${cta}</div>
     <div class="tl-fri${fri ? " on" : ""}"><span class="tl-frib">${I.flower}</span><div><b>${esc(DURUD_META.recommendation.replace(/\.$/, ""))}</b><small>${fri ? "Jumuʿah: send abundant durūd" : TT.durudSub}</small></div>${info("durud")}</div>
-    <div class="tl-card tl-dlist">${rows}</div>${doneBar("durud") ? `<div class="rd-gap"></div>${doneBar("durud")}` : `<div class="space"></div>`}`;
+    ${goalLink()}<div class="tl-card tl-dlist">${rows}</div>${doneBar("durud") ? `<div class="rd-gap"></div>${doneBar("durud")}` : `<div class="space"></div>`}`;
+}
+
+/** "Make this a daily goal" (personal goals, views/goals.js) while no goal counts the forty durūd: it opens the set-goal
+ *  sheet set to every day (Fridays only, or any days, is one tap there). */
+function goalLink() {
+  if (!goalsOn(S) || goalFor(S, "read", { id: "durud" })) return "";
+  return `<button type="button" class="tl-goal" data-f="durud-goal" onclick="A.openSetGoal({source:'read',id:'durud',dw:null,from:'durud'})">${GOALS.makeDaily}</button>`;
 }
 
 /* ---------- reader ---------- */

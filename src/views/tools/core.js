@@ -114,7 +114,7 @@ export const wordCount = s => (s || "").split(/\s+/).filter(Boolean).length;
 
 /* ---------- the readers' header: the time-of-day band (band.js) with "‹ Read", the title, Aa, and extras ---------- */
 /** Where Back goes from this screen (as tools/index.js A.tlBack): its name for the "‹ …" link. */
-const UP = { adhkar: "hub", durud: "hub", hizb: "hub", quran: "hub", durudRead: "durud", hizbRead: "hizb", picker: "quran", manzil: "hub", afterSalah: "hub" };
+const UP = { tasbih: "adhkar", adhkar: "hub", durud: "hub", hizb: "hub", quran: "hub", durudRead: "durud", hizbRead: "hizb", picker: "quran", manzil: "hub", afterSalah: "hub" };
 export function backName() {
   const up = T.entry === T.screen ? "hub" : UP[T.screen];
   return up === "durud" ? TT.durudTitle : up === "hizb" ? (TT.toolName?.hizb || "Hizb al-Aʿzam") : up === "quran" ? TT.mushafTitle : up === "hub" ? NAV.tools : NAV.home;

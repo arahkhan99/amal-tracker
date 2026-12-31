@@ -10,6 +10,7 @@ import * as store from "../store.js";
 import { startedPrayers } from "../times.js";
 import { DOW, MON, parseKey, esc } from "../util.js";
 import { WEIGHTS, CURRENT } from "../points.js";
+import { doneName } from "../tasbih.js";
 import { pvOn, homeChipOn, offerDue, pvSummary, turnOn, turnOff, dismissOffer, checkLevelUp, trackerDay } from "../provisions.js";
 import { progressChapters } from "../features.js";
 import { PROVISIONS as P, PRAYER_NAME, COMMON, READ } from "../strings.js";
@@ -167,8 +168,9 @@ A.pvDay = key => {
     if (x.kind === "fard") return tr2(PRAYER_NAME[x.id] || x.id, x.remember ? P.st.excusedRem : P.st[x.status] || "", x.n);
     if (x.kind === "witr") return tr2(P.witr, P.witrSt[x.status] || "", x.n);
     const name = x.kind === "deeds" ? P.deeds : x.kind === "sunnah" ? P.sunnah : P.makeups;
-    // the readings that count as good deeds are named ("2 done · Sūrat al-Mulk")
-    return tr2(name, P.nDone(x.count) + (x.reads?.length ? ` · ${x.reads.map(id => READ.item[id] || id).join(", ")}` : ""), x.n);
+    // the readings and tasbīḥ sets that count as good deeds are named ("2 done · Sūrat al-Mulk, Tasbīḥ Fāṭimah")
+    const named = [...(x.reads || []).map(id => READ.item[id] || id), ...(x.tasbih || []).map(id => doneName(S, id))];
+    return tr2(name, P.nDone(x.count) + (named.length ? ` · ${named.join(", ")}` : ""), x.n);
   };
   const rows = d.parts.length ? d.parts.map(line).join("") : `<div class="pv-tr"><span class="l">${esc(P.none)}</span></div>`;
   openSheet(`<div class="pv-sh pv-brk"><div class="sheet-head"><h3>${esc(title)}</h3><button type="button" class="link-btn" onclick="A.closeSheet()">${esc(COMMON.done)}</button></div>

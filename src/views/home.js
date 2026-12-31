@@ -25,6 +25,7 @@ import { homeChip as pvChip, homeOffer as pvOffer } from "./provisions.js";
 import { otherOptions, logPrayer, snapshotDays, restoreSnapshot, guideLineDue, makeUpNowOn, makeupsLine, todayRows, todayFocus, rowState, tapHintDue, markTapHint, naflTimes, deedsLine, deedGroups, dailyChoices, setDaily, bandAt, heroOf, tapNext } from "../today.js";
 import { goalStatus } from "../quran-goal.js";
 import { goalLine } from "./quran-goal.js";
+import { goalsDeedsGroup, goalsDeedsFoot } from "./goals.js";
 import { NAFL_ADDON } from "../rules/madhhab.js";
 import { qiblaDegrees } from "./qibla-page.js";
 import { registerReset, setHTML } from "./chapters.js";
@@ -542,7 +543,9 @@ function chosenSheet(g, key, label, pct, group) {
   const reading = pick(g.reading), deeds = pick(g.deeds), nafl = pick(g.nafl);
   const nf = nafl.length ? `<div class="lsec nfh"><span>${esc(NAFL.title)}</span>${xi("nafl")}</div><div class="drows">${nafl.map(it => deedRow(it, key, from)).join("")}</div>` : "";
   const edit = `<button type="button" class="addd${g.of ? "" : " first"}" data-f="choose-daily" onclick="A.dailyChoose('${key}','')">${ic("plus", "")}<span>${esc(TODAY.dailyEdit)}</span></button>`;
-  const body = g.of ? `${group(TODAY.groupReading, reading)}${group(TODAY.groupDeeds, deeds)}${nf}${edit}` : `<p class="note2 gde" data-f="deeds-empty">${esc(TODAY.deedsEmpty)}</p>${edit}`;
+  // personal goals due today, with their amounts, on top (views/goals.js; Progress → Goals holds the list and calendars)
+  const goals = goalsDeedsGroup(key), gfoot = goals ? goalsDeedsFoot(key) : "";
+  const body = g.of ? `${goals}${group(TODAY.groupReading, reading)}${group(TODAY.groupDeeds, deeds)}${nf}${edit}${gfoot}` : `${goals}<p class="note2 gde" data-f="deeds-empty">${esc(TODAY.deedsEmpty)}</p>${edit}${gfoot}`;
   return `<div class="sh gd"><div class="lhd"><div><h3>${esc(TODAY.goodDeeds)}</h3><p class="sub">${esc(g.of ? TODAY.deedsDaily(label, g.done, g.of) : label)}</p></div><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
     ${g.of ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}
     ${body}

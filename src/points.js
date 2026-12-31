@@ -18,6 +18,10 @@
  * - Readings done in Read (Hizb, al-Mulk, al-Kahf, the Manzil; readsByDay) count as good deeds, one each a
  *   day, inside the same daily cap. Al-Mulk, al-Kahf and the Manzil are recitation, so they count nothing on
  *   an excused day (Read leaves them off that day's list too); the Hizb is duʿāʾ and still counts.
+ * - Tasbīḥ sets finished in the counter (src/tasbih.js setsDone: Tasbīḥ Fāṭimah, each of the three tasbīḥāt at 100,
+ *   Lā ilāha illallāh at 100, a custom tasbīḥ at target × rounds) count as good deeds, one each a day, inside the
+ *   same daily cap, on excused days too (dhikr). Owner's decision of 31 Dec 2026, still to be confirmed by the scholar.
+ *   Their counts live in the day record (day.tb), so they are part of the history like everything else.
  * - Days before S.createdKey and days after `today` count as nothing.
  * - Today: an excused prayer (and its remembrance) counts only once its time has begun. The caller passes
  *   `started`, today's prayers already begun (times.startedPrayers), since this file never reads the clock.
@@ -26,6 +30,7 @@
 import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
 import { statusOf, toolReads, DAY_READS } from "./store.js";
 import { madhhabOf, itemById, sunnahAllowed, NAFL_ADDON_IDS } from "./rules/madhhab.js";
+import { setsDone } from "./tasbih.js";
 
 /** Versioned weights. The scholar tunes a new version (v2, ...); everything is recalculated from history. */
 export const WEIGHTS = {
@@ -86,10 +91,11 @@ export function levelFor(total) {
  * Provisions for one day record: { total, parts: [{ id, kind, n, ... }] } (drives the day breakdown).
  * opts: { w (weights object, default CURRENT), homeFull (sisters' rule), makeups (completed that day),
  *         reads (readings done that day, from readsByDay: they join the good deeds and their cap),
+ *         tasbih (tasbīḥ sets finished that day, from tasbih.setsDone: they join the good deeds and their cap too),
  *         madhhab (for sunnah item lookup, default Hanafi), started (for today: the prayers whose time has
  *         begun; an excused prayer not in it counts nothing yet. Omit for a past day: all have begun) }
  */
-export function dayProvisions(day, { w = WEIGHTS[CURRENT], homeFull = false, makeups = 0, reads, madhhab, started } = {}) {
+export function dayProvisions(day, { w = WEIGHTS[CURRENT], homeFull = false, makeups = 0, reads, tasbih, madhhab, started } = {}) {
   const parts = [];
   let nafl = [];
   if (day) {
@@ -117,10 +123,11 @@ export function dayProvisions(day, { w = WEIGHTS[CURRENT], homeFull = false, mak
     const sun = logged.length - nafl.length;
     if (sun) parts.push({ id: "sunnah", kind: "sunnah", count: sun, n: Math.min(sun * w.sunnah.each, w.sunnah.cap) });
   }
-  // good deeds, the nafl add-on and the readings (a day with only a reading may have no day record), one cap
+  // good deeds, the nafl add-on, the readings (a day with only a reading may have no day record) and the tasbīḥ sets, one cap
   const rd = countedReads(day, reads);
-  const deeds = Object.values(day?.amal || {}).filter(a => a?.done).length + rd.length + nafl.length;
-  if (deeds) parts.push({ id: "deeds", kind: "deeds", count: deeds, n: Math.min(deeds * w.deeds.each, w.deeds.cap), ...(rd.length ? { reads: rd } : {}), ...(nafl.length ? { nafl } : {}) });
+  const tb = Array.isArray(tasbih) ? [...new Set(tasbih)] : [];
+  const deeds = Object.values(day?.amal || {}).filter(a => a?.done).length + rd.length + nafl.length + tb.length;
+  if (deeds) parts.push({ id: "deeds", kind: "deeds", count: deeds, n: Math.min(deeds * w.deeds.each, w.deeds.cap), ...(rd.length ? { reads: rd } : {}), ...(nafl.length ? { nafl } : {}), ...(tb.length ? { tasbih: tb } : {}) });
   if (makeups > 0) parts.push({ id: "makeups", kind: "makeups", count: makeups, n: Math.min(makeups * w.makeups.each, w.makeups.cap) });
   return { total: parts.reduce((a, b) => a + b.n, 0), parts };
 }
@@ -184,7 +191,7 @@ export function provisions(S, { version, from, to, today, started, homeFull } = 
   let total = 0, daysLogged = 0, since = null;
   for (const key of [...new Set([...Object.keys(S.days || {}), ...Object.keys(made), ...Object.keys(reads)])].sort()) {
     if (key < created || (today && key > today) || (from && key < from) || (to && key > to)) continue;
-    const t = dayProvisions(S.days?.[key], { w, homeFull: hf, makeups: made[key] || 0, reads: reads[key], madhhab, started: key === today ? started : undefined }).total;
+    const t = dayProvisions(S.days?.[key], { w, homeFull: hf, makeups: made[key] || 0, reads: reads[key], tasbih: setsDone(S, key), madhhab, started: key === today ? started : undefined }).total;
     byDay[key] = t;
     total += t;
     if (t > 0) { daysLogged++; since ||= key; }
@@ -199,7 +206,7 @@ export function dayBreakdown(S, key, { today, version, started } = {}) {
   const w = weightsFor(version || set.weights);
   if (key < (S.createdKey || "") || (today && key > today)) return { total: 0, parts: [] };
   const made = makeupsByDay(S, { today, cap: w.makeups.cap }).byDay[key] || 0;
-  return dayProvisions(S.days?.[key], { w, homeFull: !!set.homeFull, makeups: made, reads: readsByDay(S)[key], madhhab: madhhabOf(S), started: key === today ? started : undefined });
+  return dayProvisions(S.days?.[key], { w, homeFull: !!set.homeFull, makeups: made, reads: readsByDay(S)[key], tasbih: setsDone(S, key), madhhab: madhhabOf(S), started: key === today ? started : undefined });
 }
 
 /**

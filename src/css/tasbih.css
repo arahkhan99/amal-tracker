@@ -1,0 +1,219 @@
+/* Tasbīḥ counter (views/tools/tasbih.js; mockups design-review/mockups2/redesign/tasbih-layouts + tasbih-beads):
+   the list and carry-on card (E1, E2), the counter (L1) and Night (L4), the bead styles (B1 dots, B3 wood), the
+   round-end / set-done / lock / undo states, and its three sheets. Theme tokens only (css/theme.css), light and dark;
+   motion only where it helps and none with Reduce motion. */
+:root{
+  --tb-on:#0F3D2E; --tb-off:#B5AA8F; --tb-cur:#1B5A43; --tb-sep:#8C826B; --tb-thread:#CFC3A6;
+  --tb-pad:color-mix(in srgb,var(--ink) 4%,transparent);
+  --tb-wd-a:#E6C38C; --tb-wd-b:#A47643; --tb-wd-c:#52361A;   /* wood, counted */
+  --tb-wp-a:#FCF8F0; --tb-wp-b:#EDE3D0; --tb-wp-c:#CDBC9C;   /* wood, still to count: pale */
+  --tb-jd-a:#7DB698; --tb-jd-b:#2B6E52; --tb-jd-c:#0D3828;   /* the separators and the imām's bead */
+  --tb-tassel:#0F3D2E; --tb-shadow:rgba(0,0,0,.16);
+}
+:root[data-theme=dark]{
+  --tb-on:#8FB39C; --tb-off:#5A6E63; --tb-cur:#D6B868; --tb-sep:#738479; --tb-thread:#3A4D42;
+  --tb-wd-a:#F0D19C; --tb-wd-b:#B58A52; --tb-wd-c:#6A4820;
+  --tb-wp-a:#56604F; --tb-wp-b:#3E4A3F; --tb-wp-c:#28322B;
+  --tb-jd-a:#CFE7D6; --tb-jd-b:#7FB096; --tb-jd-c:#3A6754;
+  --tb-tassel:#8FB39C; --tb-shadow:rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]):not([data-theme=dark]){
+    --tb-on:#8FB39C; --tb-off:#5A6E63; --tb-cur:#D6B868; --tb-sep:#738479; --tb-thread:#3A4D42;
+    --tb-wd-a:#F0D19C; --tb-wd-b:#B58A52; --tb-wd-c:#6A4820; --tb-wp-a:#56604F; --tb-wp-b:#3E4A3F; --tb-wp-c:#28322B;
+    --tb-jd-a:#CFE7D6; --tb-jd-b:#7FB096; --tb-jd-c:#3A6754; --tb-tassel:#8FB39C; --tb-shadow:rgba(0,0,0,.35);
+  }
+}
+
+/* ---------- the ring ---------- */
+.tb-rsvg{overflow:visible}
+.tb-rsvg .on{fill:var(--tb-on)}
+.tb-rsvg .off{fill:none;stroke:var(--tb-off)}
+.tb-rsvg .off.cur{stroke:var(--tb-cur);stroke-width:2.6px}
+.tb-rsvg .sp{fill:none;stroke:var(--tb-sep);stroke-width:1.4px}
+.tb-rsvg .th{fill:none;stroke:var(--tb-thread)}
+.tb-rsvg .ts{fill:none;stroke:var(--tb-tassel);stroke-linecap:round}
+.tb-rsvg .tk{fill:var(--tb-tassel)}
+.tb-rsvg .sh{fill:var(--tb-shadow)}
+.tb-rsvg .cr{fill:none;stroke:var(--tb-cur);stroke-width:2px}
+.tb-rsvg .pop{transform-box:fill-box;transform-origin:center;animation:tb-pop .22s cubic-bezier(.3,.7,.4,1)}
+@keyframes tb-pop{from{transform:scale(1.5);opacity:.5}}
+
+/* ---------- E1: the list ---------- */
+.tb-list{padding:8px 16px 0}
+.tb-sec{font-size:var(--t-foot);font-weight:600;color:var(--mute);margin:20px 16px 8px}
+.tb-list .tb-card + .tb-cfoot + .tb-sec{margin-top:8px}
+.tb-row .t b{font-weight:600}
+.tb-mk{width:34px;height:34px;flex:none;display:grid;place-items:center;margin:0 4px 0 2px}
+.tb-mk svg{width:34px;height:34px}
+.tb-mk .tr{fill:none;stroke:var(--track);stroke-width:3.5}
+.tb-mk .fl{fill:none;stroke:var(--acc2);stroke-width:3.5;stroke-linecap:round}
+.tb-mk.on{border-radius:50%;background:var(--acc);color:var(--on-acc)}
+.tb-mk.on svg{width:18px;height:18px}
+.tb-addi{width:40px;height:40px;flex:none;border-radius:12px;background:var(--soft);color:var(--on-soft);display:grid;place-items:center}
+.tb-addi svg{width:20px;height:20px}
+.tb-add{min-height:64px}
+.tb-add .t b{color:var(--link);font-weight:600}
+.tb-foot{font-size:var(--t-foot);color:var(--mute);margin:14px 16px 0;line-height:1.45}
+
+/* ---------- E2: the carry-on card ---------- */
+.tb-card{display:flex;align-items:center;gap:8px;padding:12px 16px 12px 14px}
+.tb-go{flex:1;min-width:0;display:flex;align-items:center;gap:16px;text-align:left;color:var(--ink);min-height:72px;border-radius:var(--r-s)}
+.tb-mini{position:relative;width:64px;height:64px;flex:none}
+.tb-mini svg{position:absolute;inset:0;width:100%;height:100%}
+.tb-mini b{position:absolute;inset:0;display:grid;place-items:center;font-size:20px;font-weight:600;color:var(--ink)}
+.tb-go .t{min-width:0;display:flex;flex-direction:column}
+.tb-go .t small{font-size:var(--t-foot);font-weight:600;color:var(--mute)}
+.tb-go .t b{font-size:var(--t-head);font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+.tb-go .t span{font-size:var(--t-foot);color:var(--mute);margin-top:2px}
+.tb-chg{flex:none;height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--card-line);background:transparent;font-size:var(--t-foot);font-weight:600;color:var(--ink)}
+.tb-cfoot{font-size:var(--t-foot);color:var(--mute);margin:8px 16px 14px}
+.rd-list ~ .tb-card,.tb-cfoot + .zt-card{margin-top:0}
+
+/* ---------- the counter: fills the screen, nothing scrolls ---------- */
+#v-tools.on[data-screen=tasbih]{display:flex;flex-direction:column}
+#v-tools[data-screen=tasbih] .tl-root{flex:1;display:flex;flex-direction:column}
+.tb-cnt{flex:1;display:flex;flex-direction:column;min-height:100%;position:relative;background:var(--bg);color:var(--ink);
+  padding:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 6px) 0 max(12px,calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 6px));
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.tb-in{flex:1;display:flex;flex-direction:column;min-height:0}
+.tb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tb-top{display:flex;align-items:center;gap:2px;height:56px;padding:0 8px;flex:none}
+.tb-ib{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--ink);flex:none}
+.tb-ib svg{width:22px;height:22px}
+.tb-ib.on{background:var(--soft);color:var(--on-soft)}
+.tb-ttl{flex:1;min-width:0;height:44px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:var(--t-head);font-weight:600;color:var(--ink);padding:0 4px}
+.tb-ttl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-ttl svg{width:16px;height:16px;flex:none;color:var(--mute)}
+/* the dhikr */
+.tb-dk{flex:none;text-align:center;padding:12px 24px 0}
+.tb-lab{font-size:var(--t-foot);font-weight:600;color:var(--mute);margin:-6px 0 10px}
+.tb-ar{font:400 calc(40px * var(--ar-scale))/1.5 var(--serif);color:var(--ink)}
+.tb-ar.long{font-size:calc(25px * var(--ar-scale));line-height:1.75}
+.tb-tr{font-size:var(--t-sub);font-weight:500;margin-top:2px}
+.tb-en{font-size:var(--t-foot);color:var(--mute);margin-top:2px}
+.tb-big{font:400 36px/1.2 var(--serif);color:var(--ink);padding:14px 0 6px}
+.tb-steps{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 16px;margin-top:12px;font-size:var(--t-foot);color:var(--mute)}
+.tb-steps > *{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-height:36px;color:inherit;font-size:inherit}
+.tb-steps i{width:9px;height:9px;border-radius:5px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 35%,transparent);flex:none}
+.tb-steps .now{color:var(--ink);font-weight:600}
+.tb-steps .now i{background:var(--tb-on);box-shadow:none}
+.tb-steps svg{width:13px;height:13px;color:var(--tb-on);flex:none}
+.tb-steps button:not(.now){text-decoration:underline dotted color-mix(in srgb,var(--ink) 30%,transparent);text-underline-offset:4px}
+/* the tap pad: the whole lower part */
+.tb-pad{flex:1;position:relative;margin:14px 12px 0;border-radius:36px;background:var(--tb-pad);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:300px;touch-action:manipulation;cursor:pointer;outline-offset:-4px}
+/* the ring: 330 at most; views/tools/tasbih.js fitRing narrows it to the pad's height left above the Undo row */
+.tb-ring{position:relative;width:min(80vw,330px);aspect-ratio:1;margin:-36px 0 0}
+.tb-ring > svg{position:absolute;inset:0;width:100%;height:100%}
+.tb-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1;pointer-events:none}
+.tb-num b{font:300 96px/1 var(--sans);letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
+.tb-num b.sm{font-size:66px}
+.tb-num b.f{font-size:36px;font-weight:600;letter-spacing:0}
+.tb-num small{font-size:var(--t-sub);color:var(--mute);margin-top:8px;padding:0 40px}
+.tb-ok{width:44px;height:44px;border-radius:22px;background:var(--tb-on);color:var(--bg);display:grid;place-items:center;margin:0 auto 10px}
+.tb-ok svg{width:22px;height:22px}
+.tb-hint{position:absolute;left:0;right:0;bottom:28px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:var(--t-foot);color:var(--faint);pointer-events:none;padding:0 80px;text-align:center}
+.tb-hint svg{width:16px;height:16px;flex:none}
+.tb-undo{position:absolute;left:18px;bottom:14px;width:56px;height:56px;border-radius:28px;display:grid;place-items:center;color:var(--mute);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.tb-undo svg{width:21px;height:21px}
+.tb-cnt.flash .tb-ring .on{fill:var(--tb-on)}
+/* the undo toast (a double tap) */
+.tb-toast{position:absolute;left:12px;right:12px;bottom:84px;min-height:52px;border-radius:26px;background:var(--toast-bg);color:var(--toast-ink);display:flex;align-items:center;gap:10px;padding:6px 6px 6px 20px;font-size:var(--t-sub);box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:3}
+.tb-toast button{margin-left:auto;min-height:40px;border-radius:20px;padding:0 16px;font-weight:650;color:var(--toast-acc);background:color-mix(in srgb,var(--toast-ink) 12%,transparent);white-space:nowrap}
+/* pocket lock: taps do nothing until a press and hold */
+.tb-cnt.locked .tb-ring > svg{opacity:.32}
+.tb-cnt.locked .tb-num b{opacity:.4}
+.tb-cnt.locked .tb-num small{opacity:.6}
+.tb-cnt.locked .tb-pad{cursor:default}
+.tb-lockw{position:absolute;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.tb-lockw b{font-size:var(--t-sub);font-weight:600;margin-top:8px}
+.tb-lockw small{font-size:var(--t-foot);color:var(--mute);margin-top:2px}
+.tb-hold{position:relative;width:72px;height:72px;border-radius:36px;display:grid;place-items:center;color:var(--ink);touch-action:none}
+.tb-hold > svg:first-child{position:absolute;inset:2px;width:68px;height:68px}
+.tb-hold > svg:last-child{width:24px;height:24px}
+.tb-hold .tr{fill:none;stroke:var(--track);stroke-width:3}
+.tb-hold .pr{fill:none;stroke:var(--acc2);stroke-width:3;stroke-linecap:round}
+.tb-hold.holding .pr{stroke-dashoffset:0;transition:stroke-dashoffset .9s linear}
+/* the set is done */
+.tb-dbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px;animation:tb-rise .45s cubic-bezier(.32,.72,0,1)}
+@keyframes tb-rise{from{opacity:0;transform:translateY(14px)}}
+.tb-dring{position:relative;width:200px;height:200px}
+.tb-dring > svg{position:absolute;inset:0;width:100%;height:100%}
+.tb-dok{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:var(--tb-on);color:var(--bg);display:grid;place-items:center}
+.tb-dok svg{width:34px;height:34px}
+.tb-dbody h2{font:400 32px/1.15 var(--serif);margin-top:40px;color:var(--ink)}
+.tb-dsh{font-size:var(--t-sub);color:var(--mute);margin-top:8px}
+.tb-dline{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:28px;font-size:var(--t-sub)}
+.tb-dline svg{width:18px;height:18px;flex:none;color:var(--acc2)}
+.tb-golink{margin-top:8px;min-height:44px;padding:0 12px;font-size:var(--t-sub);font-weight:600;color:var(--link)}
+.tb-dbtns{display:flex;gap:12px;padding:0 24px 12px;flex:none}
+.tb-btn{flex:1;min-height:54px;border-radius:27px;font-size:var(--t-body);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.tb-btn svg{width:20px;height:20px}
+.tb-btn.pri{background:var(--acc);color:var(--on-acc)}
+.tb-btn.soft{background:var(--soft);color:var(--on-soft)}
+/* Night (L4): always dark and very dim, whatever the app's theme; the whole screen taps */
+.tb-cnt.night{background:#050907;--n-a:#5C786A;--n-b:#3B5145;--n-t:#121C17;--n-f:#35513F;--toast-bg:#121C17;--toast-ink:#7E978A;--toast-acc:#9DB4A6}
+/* the status-bar cover and the phone behind: .phone.tb-night is set by the counter while Night shows (no :has()) */
+.phone.tb-night::before{--sb-bg:#050907}
+.phone.tb-night{background:#050907}
+.tb-nx{position:absolute;left:10px;top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 10px);color:var(--n-b);z-index:2}
+.tb-npad{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer;outline-offset:-6px;border-radius:24px}
+.tb-nw{text-align:center;margin-top:-40px}
+.tb-nn{display:block;font:200 148px/1 var(--sans);letter-spacing:-.05em;color:var(--n-a);font-variant-numeric:tabular-nums}
+.tb-nw p{font-size:var(--t-sub);color:var(--n-b);margin-top:14px}
+.tb-nl{display:block;width:168px;height:2px;border-radius:1px;background:var(--n-t);margin:22px auto 0;overflow:hidden}
+.tb-nl u{display:block;height:100%;background:var(--n-f)}
+.tb-nh{position:absolute;left:0;right:0;bottom:36px;text-align:center;font-size:var(--t-foot);color:var(--n-b);pointer-events:none}
+.tb-cnt.night .tb-toast{box-shadow:none}
+
+@media (prefers-reduced-motion:reduce){
+  .tb-rsvg .pop,.tb-dbody{animation:none}
+  .tb-hold.holding .pr{transition:none}
+}
+
+/* ---------- sheets: Change dhikr, Counter, Custom tasbīḥ ---------- */
+.tb-sh .tb-lsec{display:block;font-size:var(--t-foot);font-weight:600;color:var(--mute);margin:20px 16px 8px}
+.tb-sh .tb-lsec span{font-weight:400}
+.tb-sh .z-lhd + .tb-lsec{margin-top:16px}
+.tb-grp{background:var(--group);border-radius:var(--r-m);overflow:hidden;margin-top:12px}
+:root:not([data-theme=dark]) .tb-grp{background:var(--bg)}
+.tb-sh .tb-lsec + .tb-grp,.tb-sh .tb-lsec + .tb-stys{margin-top:0}
+.tb-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;text-align:left;color:var(--ink);position:relative;background:transparent}
+.tb-opt + .tb-opt::before{content:"";position:absolute;top:0;left:16px;right:0;height:var(--hair,1px);background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.tb-opt .t{flex:1;min-width:0}
+.tb-opt b{display:block;font-size:var(--t-body);font-weight:400;line-height:1.3}
+.tb-opt small{display:block;font-size:var(--t-foot);color:var(--mute);margin-top:2px;line-height:1.35}
+.tb-opt.dis b,.tb-opt.dis small{color:var(--mute)}
+.tb-opt .switch[disabled]{opacity:.5}
+.tb-tick{width:22px;height:22px;flex:none;color:var(--acc2)}
+:root[data-theme=dark] .tb-tick{color:var(--acc)}
+.tb-tick svg{width:20px;height:20px}
+.tb-addl{color:var(--link)}
+.tb-addl svg{width:18px;height:18px;flex:none}
+.tb-addl b{font-weight:600}
+.tb-val{font-size:var(--t-body);color:var(--mute)}
+.tb-stys{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tb-sty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0 10px;border-radius:16px;background:var(--group);font-size:var(--t-foot);font-weight:600;color:var(--mute)}
+:root:not([data-theme=dark]) .tb-sty{background:var(--bg)}
+.tb-sty.on{box-shadow:inset 0 0 0 2px var(--acc);color:var(--ink)}
+.tb-sring{position:relative;width:96px;height:96px}
+.tb-sring svg{position:absolute;inset:0;width:100%;height:100%}
+.tb-sring b{position:absolute;inset:0;display:grid;place-items:center;font:400 22px/1 var(--serif);color:var(--ink)}
+.tb-sty.on .tb-sring b{padding-top:0}
+.tb-field{display:block;width:100%;padding:13px 16px;border-radius:var(--r-m);border:0;background:color-mix(in srgb,var(--ink) 6%,transparent);font:inherit;font-size:var(--t-body);color:var(--ink);-webkit-user-select:text;user-select:text}
+.tb-field::placeholder{color:var(--faint)}
+.tb-ta{min-height:72px;resize:none;font:400 22px/1.6 var(--serif)}
+.tb-ta::placeholder{font:400 var(--t-body)/1.6 var(--sans)}
+.tb-chips{display:flex;gap:6px;flex-wrap:wrap}
+.tb-chips button{min-height:44px;padding:0 14px;border-radius:22px;font-size:var(--t-sub);font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.tb-chips button.on{background:var(--acc);color:var(--on-acc)}
+.tb-chips + .tb-grp{margin-top:12px}
+.tb-rv{font-size:var(--t-body);color:var(--mute);margin-right:2px}
+.tb-stp{display:flex;flex:none;border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.tb-stp button{width:46px;height:38px;display:grid;place-items:center;font-size:20px;line-height:1;color:var(--ink);text-align:center}
+.tb-stp button + button{border-left:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+.tb-stp button[disabled]{opacity:.35}
+.tb-save{display:flex;width:100%;margin-top:18px}
+.tb-del{display:block;margin:10px auto 0;min-height:44px;padding:0 16px;color:var(--miss);font-weight:600;font-size:var(--t-sub)}
+.tb-sh .tb-foot{margin:12px 16px 0}

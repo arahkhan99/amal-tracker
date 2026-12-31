@@ -12,6 +12,7 @@ import { doneBar } from "./donebar.js";
 import { readerHead } from "./core.js";
 import { bandBar } from "../../band.js";
 import { itemDayKey } from "../../reading.js";
+import { tasbihListView, TB_ICON } from "./tasbih.js";
 
 /* ---------- which set is open ---------- */
 export function autoSet(now = NOW()) {
@@ -122,9 +123,13 @@ const foldHtml = (it, st, set) => `<button type="button" class="tl-fold" onclick
 const expanded = new Set();
 let pending = [];
 
+/** The band's chips: Morning · Evening · Tasbīḥ (the tasbīḥ counter's list, views/tools/tasbih.js). */
+const setChips = set => `<div class="tl-segw zb-chips" role="tablist">${[["morning", I.sun, TT.morning], ["evening", I.moon, TT.evening], ["tasbih", TB_ICON, TT.tb.chip]].map(([id, icon, label]) => `<button role="tab" aria-selected="${set === id}" class="${set === id ? "on" : ""}" onclick="A.tlSet('${id}')">${icon} ${label}</button>`).join("")}</div>`;
+
 export function adhkarView() {
   const now = NOW();
   const set = T.set || autoSet(now);
+  if (set === "tasbih") { pending = []; return tasbihListView(setChips(set)); }
   const pr = prefs();
   const st = setState(set);
   const pg = progress(set);
@@ -147,7 +152,7 @@ export function adhkarView() {
   const evHint = set === "morning" && !pg.complete ? "" : "";
   // the band (band.js): "‹ Read", the title and Aa; the set (Morning · Evening) as chips; the time line; the progress
   return `${readerHead({ title, aa: "adhkar", cls: "tl-rd", lead: `${isAuto ? `<span class="tl-autob">${TT.auto}</span> ` : ""}${esc(auto)}`,
-    extra: `<div class="tl-segw zb-chips" role="tablist"><button role="tab" aria-selected="${set === "morning"}" class="${set === "morning" ? "on" : ""}" onclick="A.tlSet('morning')">${I.sun} ${TT.morning}</button><button role="tab" aria-selected="${set === "evening"}" class="${set === "evening" ? "on" : ""}" onclick="A.tlSet('evening')">${I.moon} ${TT.evening}</button></div>${bandBar(100 * pg.said / pg.total, `<b>${pg.complete ? pg.n : first + 1} of ${pg.n}</b> · ${pg.said}/${pg.total} said`)}` })}
+    extra: `${setChips(set)}${bandBar(100 * pg.said / pg.total, `<b>${pg.complete ? pg.n : first + 1} of ${pg.n}</b> · ${pg.said}/${pg.total} said`)}` })}
     <div class="tl-list">${toolTip("adhkar")}${doneCard}${cards}</div>${bar ? `<div class="rd-gap"></div>${bar}` : `<div class="space"></div>`}`;
 }
 

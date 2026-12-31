@@ -14,6 +14,7 @@ import { hizbView, hizbReadView, hizbReadAfter, hizbReadLeave, loadHizb } from "
 import { pickerView, quranView, quranAfter, quranLeave, quranPage } from "./quran.js";
 import { manzilView, manzilAfter } from "./manzil.js";
 import { afterSalahView, afterSalahAfter } from "./after-salah.js";
+import { tasbihView, tasbihAfter, tasbihLeave } from "./tasbih.js";
 import { renderRead, leaveRead } from "../read.js";
 import { navRegister } from "../../nav.js";
 
@@ -22,8 +23,9 @@ for (const [k, v] of Object.entries(TT.toolName)) if (!TOOL_NAME[k]) TOOL_NAME[k
 for (const [k, v] of Object.entries(TT.toolSub)) if (!TOOL_SUB[k]) TOOL_SUB[k] = v;
 
 const TOOLS = ["adhkar", "afterSalah", "hizb", "durud", "manzil", "quran"];
-const TOOL_OF = { adhkar: "adhkar", durud: "durud", durudRead: "durud", hizb: "hizb", hizbRead: "hizb", quran: "quran", picker: "quran", manzil: "manzil", afterSalah: "afterSalah" };
-const PARENT = { adhkar: "hub", durud: "hub", hizb: "hub", quran: "hub", durudRead: "durud", hizbRead: "hizb", picker: "quran", manzil: "hub", afterSalah: "hub", hub: null };
+// the tasbīḥ counter (screen "tasbih") belongs to the Adhkār tool: hidden with it, Back goes to Adhkār → Tasbīḥ
+const TOOL_OF = { tasbih: "adhkar", adhkar: "adhkar", durud: "durud", durudRead: "durud", hizb: "hizb", hizbRead: "hizb", quran: "quran", picker: "quran", manzil: "manzil", afterSalah: "afterSalah" };
+const PARENT = { tasbih: "adhkar", adhkar: "hub", durud: "hub", hizb: "hub", quran: "hub", durudRead: "durud", hizbRead: "hizb", picker: "quran", manzil: "hub", afterSalah: "hub", hub: null };
 
 /* ---------- drawing ---------- */
 let last = { screen: null, n: null, m: null };
@@ -39,6 +41,7 @@ function screenHtml(screen) {
     case "quran": return quranView();
     case "manzil": return manzilView();
     case "afterSalah": return afterSalahView();
+    case "tasbih": return tasbihView();
     default: return "";
   }
 }
@@ -55,6 +58,7 @@ function draw() {
   if (hide !== !!UI.navHidden) { UI.navHidden = hide; A.syncNav?.(); } // the bar comes back on the front page
   if (last.screen === "hizbRead") hizbReadLeave();
   if (last.screen === "quran" && screen !== "quran") quranLeave();
+  if (last.screen === "tasbih" && screen !== "tasbih") tasbihLeave();
   root.dataset.screen = screen;
   root.dataset.sz = String(prefs().size);
   if (screen === "hub") {
@@ -80,9 +84,11 @@ function draw() {
   syncFloatTip(screen === "quran");
   if (screen === "manzil") manzilAfter();
   if (screen === "afterSalah") afterSalahAfter();
+  if (screen === "tasbih") tasbihAfter();
 }
 function leave() {
   hizbReadLeave(); quranLeave(); syncFloatTip(false);
+  if (last.screen === "tasbih") tasbihLeave();
   const root = $("#v-tools");
   if (root && last.screen === "hub") leaveRead(root);
   last = { screen: null };
@@ -104,7 +110,8 @@ A.tlBack = () => {
   // a reader opened straight from Read (For today, the Qurʾān chapter) goes back to Read
   const up = T.entry === T.screen ? "hub" : PARENT[T.screen];
   if (!up) { A.go("home"); return; }
-  T.set = null; T.asPrayer = null; T.asKey = null; T.entry = null;
+  const toTasbih = T.screen === "tasbih" && up === "adhkar"; // the counter goes back to Adhkār's Tasbīḥ list
+  T.set = toTasbih ? "tasbih" : null; T.asPrayer = null; T.asKey = null; T.entry = null;
   if (up === "hub" || T.screen !== "picker") T.readItem = null;
   open(up);
 };

@@ -853,7 +853,7 @@ export const PROGRESS_L = {
 
 /** views/progress.js (redesign): the Progress tab's chapters, and the Make-ups chapter (views/qada.js). */
 export const PROG = {
-  chapters: { reflect: "Reflections", week: "Week", charts: "Charts", provisions: "Provisions", makeups: "Make-ups" },
+  chapters: { reflect: "Reflections", goals: "Goals", week: "Week", charts: "Charts", provisions: "Provisions", makeups: "Make-ups" },
   chaptersLabel: "Progress chapters",
   // Reflections
   reflectSub: "The last 7 days",
@@ -1667,4 +1667,191 @@ export const VOICE = {
   none: (p, t) => `There’s nothing to log right now. ${p} begins at ${t}.`,
   stale: "Open Zad once so it can bring its prayer times up to date.",
   notSetUp: "Open Zad to finish setting it up first.",
+};
+
+/* ---------- personal goals (Dec 2026; src/goals.js, src/views/goals.js) ----------
+   Gentle words only: no streaks, no badges, never "missed" or "lost". Excused days are "not counted". Lowering a goal is
+   offered as warmly as raising it. The privacy line is said once, on the Goals list. */
+const gN = (n, u) => `${typeof n === "number" ? (Number.isInteger(n) ? n.toLocaleString("en") : n.toFixed(1)) : n}${u ? ` ${u}` : ""}`;
+const G_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const G_DAYS_PL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+const G_MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const gAnd = a => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
+/** "Sat 2 January". */
+const gShort = k => { const [y, m, d] = k.split("-").map(Number); return `${G_DAYS[new Date(y, m - 1, d).getDay()].slice(0, 3)} ${d} ${G_MON[m - 1]}`; };
+export const GOALS = {
+  chapter: "Goals",
+  daily: "Daily", weekly: "Weekly", newGoal: "New goal",
+  privacy: "Your goals aren’t shared with anyone.", // the owner's mockup line overstated privacy, which the privacy audit (C9, tests/privacy-fixes) bars: the backup is in the cloud
+  dayName: G_DAYS, monthName: G_MON, shortDate: gShort,
+  // what a goal counts
+  tasbih: "Tasbīḥ",
+  fivePrayers: "Five prayers",
+  fiveGoal: lvl => (lvl === "cong" ? "Five prayers in congregation" : lvl === "prayed" ? "All five prayers" : "All five prayers on time"),
+  prayerGoal: (p, lvl) => (lvl === "cong" ? `${p} in congregation` : lvl === "prayed" ? p : `${p} on time`),
+  src: {
+    sunnah: "Sunnah prayers", witr: "Witr", nafl: "Nafl prayer", quran: "Qurʾān", durud40: "The forty durūd", read: "A reading",
+    adhkar: "Morning and evening adhkār", deed: "A good deed", durud: "Durūd", makeupPrayers: "Make-up prayers", makeupFasts: "Make-up fasts",
+    fast: "Fasts", mutalaah: "Muṭālaʿah", custom: "Custom goal",
+  },
+  unit: { pages: "pages", juz: "juzʾ", min: "min", prayers: "prayers", sunnah: "sunnah", days: "days", nights: "nights" },
+  // targets
+  perDay: (n, u) => `${gN(n, u)} a day`,
+  perWeek: (n, u) => `${gN(n, u || (n === 1 ? "time" : "times"))} a week`,
+  everyDay: "Every day",
+  daysList: dw => gAnd(dw.map(d => G_DAYS_PL[d])),
+  stretchN: s => `stretch ${gN(s)}`,
+  stretchReached: s => `stretch ${gN(s)} reached`,
+  goodWeek: (need, of) => `a good week is ${need} of ${of}`,
+  // today's line
+  ofN: (v, n, u) => `${gN(v)} of ${gN(n, u)}`,
+  done: "Done", notYet: "Not yet today",
+  pausedUntil: to => (to ? `Paused until ${gShort(to)}` : "Paused until you resume"),
+  notCountedToday: "Not counted today",
+  notToday: "Not one of its days",
+  thisWeek: "This week",
+  // where it was set (the Progress list)
+  from: {
+    reader: "set in the reader", durud: "set in Durūd", tasbih: "set in Tasbīḥ", progress: "", suggest: "", manual: "you add it",
+    auto: { prayers: "from your prayer log", sunnah: "from your sunnah ticks", witr: "from your prayer log", nafl: "from your nafl ticks", quran: "counted in the reader", read: "from Read", adhkar: "from Read", deed: "from your good deeds", durud: "from the durūd count", tasbih: "from the Tasbīḥ counter", makeup: "from Make-ups" },
+  },
+  // the list
+  calendar: "Calendar", calendarSub: "Met, exceeded and not met, day by day",
+  setWhere: (line, where) => (where ? `${line} · ${where}` : line),
+  introTitle: "Goals you set for yourself",
+  introBody: "Pick something you already do and give it a number: pages of Qurʾān, Fajr on time, a count of durūd. Zad fills most of them in from what you log.",
+  chooseGoal: "Choose a goal",
+  // A small start
+  smallStart: "A small start", smallStartSub: "From your last 7 days",
+  accept: "Accept", change: "Change", chooseOwn: "Choose my own",
+  smallFoot: "One is plenty to begin. These use only what is on this phone.",
+  suggestions: "Suggestions",
+  suggestFoot: "At most one suggestion a goal a month. Lowering a goal is as good a choice as raising it.",
+  sg: {
+    fajr: (p, lvl, k, m) => `You prayed ${p}${lvl === "cong" ? " in congregation" : " on time"} ${k} of the last ${m} days.`,
+    quran: (lo, hi) => (lo === hi ? `You read about ${lo} ${lo === 1 ? "page" : "pages"} of Qurʾān on most days.` : `You read ${lo} to ${hi} pages of Qurʾān on most days.`),
+    counted: (name, d, n) => `You counted ${name} on ${d} days, about ${n.toLocaleString("en")} each time.`,
+    prayed: (name, d, m) => `You prayed ${name} on ${d} of the last ${m} days.`,
+    read: (name, d, m) => `You read the ${name.toLowerCase()} on ${d} of the last ${m} days.`,
+    daysWeek: (n, how, nights = false) => `${how === "keep" ? "Keep" : "Try"} ${n} ${nights ? (n === 1 ? "night" : "nights") : (n === 1 ? "day" : "days")} a week?`,
+    perDay: (n, u) => `${gN(n, u)} a day?`,
+    keepDay: n => `Keep ${n.toLocaleString("en")} a day?`,
+    threeWeeks: n => `Three weeks in a row at ${n} or more.`,
+    readyWeek: n => `Ready for ${n} a week?`,
+    wentPast: (n, u) => `Most days these three weeks went past ${gN(n, u)}.`,
+    readyDay: (n, u) => `Ready for ${gN(n, u)} a day?`,
+    shortWeeks: (name, n, u) => `${name} was short of ${gN(n, u)} most weeks this month.`,
+    shortDays: (name, n, u) => `${name} was short of ${gN(n, u)} most days this month.`,
+    tryWhile: n => `Try ${n.toLocaleString("en")} for a while?`,
+    makeIt: n => `Make it ${n.toLocaleString("en")}`,
+    keep: n => `Keep ${n.toLocaleString("en")}`,
+  },
+  // templates
+  newSub: "Pick one, then set the numbers.",
+  groups: { prayer: "Prayer", quran: "Qurʾān and remembrance", study: "Fasting and study", own: "Your own" },
+  tpl: {
+    five: ["All five prayers on time", "Daily · from your prayer log"],
+    fajrCong: ["Fajr in congregation", "Daily · from your prayer log"],
+    onePrayer: ["A prayer on time", "Pick the prayer · from your prayer log"],
+    sunnah: ["Sunnah prayers", "Daily · from your sunnah ticks"],
+    witr: ["Witr", "Daily · from your prayer log"],
+    ishraq: ["Ishrāq", "Daily or days a week"],
+    duha: ["Duhā", "Daily or days a week"],
+    awwabin: ["Awwābīn", "Daily or days a week"],
+    tahajjud: ["Tahajjud", "Nights a week"],
+    quran: ["Qurʾān pages", "A day or a week · counted in the reader"],
+    durud: ["Durūd", "A count a day · from the durūd count"],
+    durud40: ["The forty durūd", "Every Friday, or the days you choose"],
+    adhkar: ["Morning and evening adhkār", "Daily"],
+    tasbih: ["Tasbīḥ", "A count a day · from the Tasbīḥ counter"],
+    reading: ["A reading", "Sūrat al-Mulk, al-Kahf, the Manzil …"],
+    fast: ["Fasts", "A week · Mondays and Thursdays, or any"],
+    mutalaah: ["Muṭālaʿah", "Study pages or minutes a day"],
+    makeup: ["Make-up prayers", "A day · from Make-ups"],
+    custom: ["Custom goal", "Any number and unit, daily or weekly"],
+  },
+  // the set-goal sheet
+  desc: {
+    prayers: "Counted from your prayer log. Nothing to add by hand.",
+    sunnah: "Counted from the sunnah you tick on Today.",
+    witr: "Counted from your prayer log.",
+    nafl: "Counted from the nafl prayers you tick in Good deeds.",
+    quran: "Pages in the Zad reader count by themselves. Reading elsewhere? Add it with “I read…”.",
+    read: "Counted when you tick it in Read or finish it in the reader.",
+    adhkar: "Counted when you tick them in Read or Good deeds.",
+    deed: "Counted when you tick it in Good deeds.",
+    durud: "Counted from the durūd count in Good deeds and the Tasbīḥ counter.",
+    tasbih: "Counted by the Tasbīḥ counter.",
+    makeup: "Counted from the make-ups you mark in Make-ups.",
+    fast: "Tick it on Today’s Good deeds, or later from the calendar. A make-up fast counts too.",
+    mutalaah: "Add your study on Today’s Good deeds, or later from the calendar.",
+    custom: "Name it, choose a unit, and add it on Today’s Good deeds.",
+  },
+  per: { day: "Daily", week: "Weekly" },
+  pattern: { every: "Every day", days: "Days of the week", week: "Times a week" },
+  dayLetters: ["S", "M", "T", "W", "T", "F", "S"],
+  target: "Target", prayerLabel: "Prayer", levelLabel: "How", readingLabel: "Reading", unitLabel: "Unit", whichLabel: "Which",
+  lvl: { ontime: "On time", cong: "Congregation", prayed: "Prayed" },
+  which: { both: "Both", morning: "Morning", evening: "Evening" },
+  qUnit: { pages: "Pages", juz: "Juzʾ", min: "Minutes" },
+  aDay: "a day", aWeek: "a week", ofFive: "of the five, a day",
+  goodWeekNote: "A good week is 5 of 7. Days that aren’t counted are left out.",
+  allDaysNote: "A good week is every one of these days. Days that aren’t counted are left out.",
+  stretch: "Stretch", stretchSub: "A higher mark for good days. Never required.", stretchTarget: "Stretch target",
+  counted: "Counted", auto: "Fills in by itself", manual: "You add it",
+  autoHint: "Zad counts it from what you already log.", manualHint: "Add it on Today’s Good deeds, or later from the calendar.",
+  excusedLabel: "Excused days not counted", excusedSub: "Never shown as missed",
+  excusedNote: "On excused days this goal is paused and the day shows as not counted.",
+  reminder: "Reminder", reminderOff: "Off", reminderClear: "No reminder",
+  pauseRow: "Pause this goal",
+  nameLabel: "Name", namePh: "e.g. Memorise a line", unitPh: "e.g. lines",
+  finishQuran: "Finish the Qurʾān instead…",
+  addGoal: "Add goal", saveGoal: "Save", removeGoal: "Remove goal",
+  added: name => `${name}: goal added`, saved: "Goal saved",
+  removed: "Goal removed. Its past days stay in your history.",
+  stepAria: (d, what) => `${d > 0 ? "Add" : "Take away"} ${Math.abs(d)}${what ? ` ${what}` : ""}`,
+  // the goal page
+  back: "Goals", more: "More",
+  view: { weeks: "Weeks", month: "Month" },
+  weeksMet: (k, n) => [String(k), `of the last ${n === 1 ? "week" : `${n} weeks`} met`],
+  weekSoFar: (v, n) => [String(v), `of ${n} this week so far`],
+  weekRange: (a, b) => `${a} – ${b}`,
+  nOf: (a, b) => `${gN(a)} of ${gN(b)}`,
+  slipMore: (d, more, need) => `${d} slipped. That’s all right: ${more === 1 ? "one more day" : `${more} more days`} this week makes ${need}.`,
+  slipFine: d => `${d} slipped, and this is still a good week.`,
+  slipFresh: d => `${d} slipped. That’s all right: a fresh week starts on Sunday.`,
+  legend: { ex: "Exceeded", met: "Met", short: "Not met", nc: "Not counted", done: "Done that day", open: "This week" },
+  metOrEx: "Met or exceeded", leftOut: "Not counted days are left out", exceeded: "Exceeded", daysN: n => `${n} ${n === 1 ? "day" : "days"}`,
+  weekCol: "Week",
+  weeklyNow: (left, need, unit) => (left <= 0 ? "This week’s goal is met." : `${gN(left, unit)} more to reach ${gN(need)}. No pressure: the week ends on Saturday.`),
+  weeksMetN: "Weeks met, last 12",
+  ncWeekNote: "A week with days not counted asks for less.",
+  prevMonth: "Earlier month", nextMonth: "Later month",
+  dayAria: (d, what) => `${d}: ${what}`,
+  // the day sheet
+  daySub: (met, of, ex) => `${met} of ${of} daily ${of === 1 ? "goal" : "goals"} met${ex ? ` · ${ex} exceeded` : ""}`,
+  dayNone: "No goals counted this day.",
+  weekSoFarSec: "This week so far",
+  changeDay: "Change", addRead: "Add “I read…”",
+  // entering numbers by hand
+  manualTitle: "Add to your goals", manualSave: "Save",
+  manualNone: "None of your goals that day are added by hand.",
+  addStep: (n, u) => `${gN(n, u)}`, countBtn: "Count",
+  addedN: (name, v) => `${name}: ${v}`,
+  // the menu and pause
+  changeGoal: "Change goal", pause: "Pause", resume: "Resume", resumed: "Goal resumed",
+  pauseTitle: name => `Pause ${name}`,
+  pauseLead: "Travel, exams, a busy week. Paused days are left out of every count.",
+  pauseWeek: "For a week", pauseUntilDate: "Until a date…", pauseOpen: "Until I resume",
+  until: d => `Until ${gShort(d)}`,
+  pauseBtn: "Pause", paused: "Goal paused",
+  pauseFoot: "To stop for good: ••• → Remove goal. Its past days stay in your history.",
+  // the Good deeds sheet
+  inDeeds: "Goals", deedsFoot: "Goals and their calendar are in Progress → Goals.",
+  // reminders (src/notify.js)
+  remBody: t => `Your goal: ${t}.`,
+  // where the deed is done
+  makeDaily: "Make this a daily goal",
+  readerOffer: n => `You read ${n} ${n === 1 ? "page" : "pages"} today`,
+  makeGoal: "Make it a goal",
 };

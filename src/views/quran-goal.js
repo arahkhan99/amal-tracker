@@ -12,7 +12,9 @@
 import { S, A, NOW, todayKey, commit, openSheet, closeSheet, toast } from "../app.js";
 import * as store from "../store.js";
 import { esc, dkey, parseKey, addDays, DOW, MON3, fmt12 } from "../util.js";
-import { QGOAL as Q, COMMON } from "../strings.js";
+import { QGOAL as Q, COMMON, GOALS } from "../strings.js";
+import { goalsOn } from "../goals.js";
+import { openSetGoal } from "./goals.js";
 import { goalOf, goalStatus, setGoal, khatmGoal, planStatus, pagesIn, mushafOf, manualEntries, dayReading, addManual, editManual, removeManual, eidEve, ramadanRange, ramadanGoal, UNITS } from "../quran-goal.js";
 import { setReadDone, isReadDone } from "../reading.js";
 import { hijriParts } from "../hijri.js";
@@ -42,7 +44,7 @@ export function goalCard(now = NOW()) {
   const st = goalStatus(S, now), key = dkey(now), ex = store.isExcusedDay(S, key);
   if (!st) {
     return `<div class="zt-card pad qg-card"><p class="rd-kick">${esc(Q.cardKick)}</p><p class="qg-none">${esc(Q.cardNone)}</p>
-      <div class="qg-acts"><button type="button" class="zt-btn sec" data-f="qg-set" onclick="A.qgSet()">${esc(Q.setGoal)}</button>${ex ? "" : `<button type="button" class="zt-btn soft" data-f="qg-read" onclick="A.qgRead()">${esc(Q.iRead)}</button>`}</div></div>`;
+      <div class="qg-acts"><button type="button" class="zt-btn sec" data-f="qg-set" onclick="A.qgGoal()">${esc(goalsOn(S) ? GOALS.makeDaily : Q.setGoal)}</button>${ex ? "" : `<button type="button" class="zt-btn soft" data-f="qg-read" onclick="A.qgRead()">${esc(Q.iRead)}</button>`}</div></div>`;
   }
   const g = st.goal, r = dayReading(S, key, g.total || pagesIn(mushafOf(S)));
   let big, sub = [];
@@ -68,7 +70,7 @@ export function goalCard(now = NOW()) {
   if (ex) sub.push(Q.listenCounts);
   const man = manualEntries(S, key);
   const today = ex ? "" : `<p class="qg-src">${esc(Q.inApp(r.autoPages, r.autoMin))}${man.length ? ` · ${esc(Q.added(man.map(m => Q.unitN(m.unit, m.n)).join(", ")))}` : ""}</p>`;
-  return `<div class="zt-card pad qg-card"><div class="qg-hd"><p class="rd-kick">${esc(Q.cardKick)} · ${esc(Q.goalName(g))}</p><button type="button" class="zt-link qg-edit" data-f="qg-edit" onclick="A.qgSet()">${esc(COMMON.edit)}</button></div>
+  return `<div class="zt-card pad qg-card"><div class="qg-hd"><p class="rd-kick">${esc(Q.cardKick)} · ${esc(Q.goalName(g))}</p><button type="button" class="zt-link qg-edit" data-f="qg-edit" onclick="A.qgGoal()">${esc(COMMON.edit)}</button></div>
     <p class="qg-big${st.paused && !(st.per === "week" && !st.weekPaused) ? " pz" : ""}">${esc(big)}</p>${st.paused && st.per !== "week" ? "" : goalBar(st, "lg")}
     ${sub.length ? `<p class="qg-sub">${sub.map(esc).join(" · ")}</p>` : ""}${today}
     ${ex ? "" : `<div class="qg-acts"><button type="button" class="zt-btn sec" data-f="qg-read" onclick="A.qgRead()">${esc(Q.iRead)}</button></div>`}</div>`;
@@ -82,6 +84,12 @@ export function goalSummary(g = goalOf(S), now = NOW()) {
   if (p.complete) return Q.planDone;
   return p.scheduled ? Q.startsFinish(dayMon(p.startKey), dayMon(p.finishKey)) : Q.finishShort(dayMon(p.finishKey));
 }
+
+/**
+ * The card's Set / Edit: with personal goals on, the Goals set-goal sheet (the same reader goal through setGoal, plus a
+ * stretch, a reminder and Progress → Goals; "Finish the Qurʾān" stays the planner below). Otherwise the sheet below.
+ */
+A.qgGoal = () => { if (goalsOn(S) && goalOf(S)?.type !== "khatm") openSetGoal({ source: "quran", from: "reader" }); else A.qgSet(); };
 
 /* ---------- the set-goal sheet ---------- */
 const PRESET = { day: { pages: [2, 5, 10, 20], juz: [0.5, 1, 2, 3], min: [10, 15, 20, 30] }, week: { pages: [14, 35, 70, 140], juz: [1, 2, 4, 7], min: [60, 90, 120, 210] } };
@@ -124,7 +132,7 @@ A.qgSave = () => {
 A.qgClear = () => {
   const was = S.settings.quranGoal;
   setGoal(S, null); closeSheet(); commit();
-  toast(Q.cleared, { undo: () => { S.settings.quranGoal = was; commit(); } });
+  toast(Q.cleared, { undo: () => { setGoal(S, was); commit(); } }); // through setGoal, so Progress → Goals gets it back too
 };
 
 /* ---------- the planner ---------- */

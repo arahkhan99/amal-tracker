@@ -4,6 +4,8 @@
  * - logged(): a prayer was logged. On time / made up: a light tap; congregation: a firmer one; the fifth prayer of
  *   the day prayed: a gentle "success". Missed and Clear: nothing.
  * - tick() / done(): a dhikr counter step, and reaching its count. tick(true) is the Qibla lining up.
+ * - twice(): the tasbīḥ counter's end of a round (src/views/tools/tasbih.js): two firm pulses, stronger than done(),
+ *   so a round's end can be felt without looking.
  * On the web only the counters fall back to a short vibration (what they did before); everything else is silent.
  * Every call is fire-and-forget: a missing plugin or a refused call never gets in the way of the tap itself.
  */
@@ -48,4 +50,9 @@ export function tick(ms = 10) {
 /** A counter reached its count. */
 export function done(ms = 25) {
   if (isNative()) success(); else buzz(ms);
+}
+
+/** The end of a tasbīḥ round: two firm pulses. */
+export function twice() {
+  if (isNative()) { impact("Heavy"); setTimeout(() => impact("Heavy"), 150); } else buzz([45, 90, 45]);
 }

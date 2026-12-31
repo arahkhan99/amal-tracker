@@ -59,6 +59,7 @@ import { onRender } from "./app.js";
 import { APP_VERSION } from "./views/settings.js";
 // Tablet and iPad layout (768px+); imported last so it comes after every view's CSS, tools.css included
 import "./css/sheets.css";
+import "./css/goals.css"; // personal goals (views/goals.js)
 import "./css/polish.css"; // the polish pass (25 Nov 2026): type scale, radii, iOS-style sheets, grouped Settings
 import "./css/tablet.css";
 import "./css/nav.css"; // screens slide in and out, tabs cross-fade, the edge swipe, row swipes (nav.js, row-swipe.js)

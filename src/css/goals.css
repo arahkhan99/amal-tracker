@@ -1,0 +1,216 @@
+/*
+ * Personal goals (src/views/goals.js): Progress → Goals, a goal's Weeks and Month, the day sheet, the set-goal sheet and
+ * the Goals group of the Good deeds sheet (whose classes the sheet prefixes with z-: .z-gl-row …).
+ * From design-review/mockups2/redesign/goals (kit.css: goal marks, rings, rows) in the OG Calm tokens (css/theme.css).
+ * Marks differ by shape first (filled disc, disc in a gold ring, ring with an arc, dotted ring), colour second.
+ */
+:root{ --m-met:#0F3D2E; --m-met-ink:#E5C55C; --m-ex-ring:#A9821A; --m-arc:#1B5A43; --m-empty:#BFB49A; --m-nc:#A79F8B; }
+:root[data-theme=dark]{ --m-met:#D6B868; --m-met-ink:#13281F; --m-ex-ring:#E8D28E; --m-arc:#8FB39C; --m-empty:#566A5F; --m-nc:#6F7F76; }
+@media (prefers-color-scheme:dark){ :root:not([data-theme=light]):not([data-theme=dark]){ --m-met:#D6B868; --m-met-ink:#13281F; --m-ex-ring:#E8D28E; --m-arc:#8FB39C; --m-empty:#566A5F; --m-nc:#6F7F76; } }
+
+.gm,.z-gm{display:block;flex:none}
+.gm-sp,.z-gm-sp{display:block;flex:none}
+
+/* ---------- section heads and cards (Progress → Goals) ---------- */
+.gl-sech{display:flex;align-items:baseline;gap:10px;margin:6px 4px 12px;flex-wrap:wrap}
+.gl-sech ~ .gl-sech,.gl-card + .gl-sech,.gl-cap + .gl-sech{margin-top:28px}
+.gl-sech h2{font-size:var(--t-body);font-weight:700;color:var(--ink);margin:0}
+.gl-sech small{font-size:var(--t-sub);color:var(--mute)}
+.gl-new{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:var(--t-sub);font-weight:600;color:var(--link);min-height:44px;margin-top:-12px;margin-bottom:-12px}
+.gl-new svg{width:17px;height:17px;stroke-width:2.4}
+.gl-card{background:var(--card);border-radius:var(--r-m);border:1px solid var(--card-line);overflow:hidden;width:100%;flex:none}
+/* the chapter is a flex column: nothing here may shrink */
+#pr-ch-goals > *{flex-shrink:0}
+.gl-card + .gl-card{margin-top:12px}
+.gl-cap{font-size:var(--t-foot);color:var(--mute);line-height:1.45;margin:12px 8px 0}
+
+/* a goal row: ring · name and line · this week's marks (daily) or % (weekly) */
+.gl-row,.z-gl-row{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 16px;position:relative;width:100%;text-align:left;color:var(--ink)}
+.gl-row + .gl-row::before,.z-gl-row + .z-gl-row::before{content:"";position:absolute;top:0;left:66px;right:0;height:var(--hair,.5px);background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.gl-row.gl-hd{min-height:30px;padding:10px 16px 0}
+.gl-row.gl-hd + .gl-row::before{left:16px}
+.gl-row .t,.z-gl-row .z-t{flex:1;min-width:0}
+.gl-row .t b,.z-gl-row .z-t b{display:block;font-size:var(--t-sub);font-weight:600;line-height:1.25;color:var(--ink)}
+.gl-row .t small,.z-gl-row .z-t small{display:block;font-size:var(--t-foot);color:var(--mute);line-height:1.35;margin-top:2px}
+.gl-row.pz .t b{color:var(--mute)}
+.gl-ringsp{width:40px;flex:none}
+.gl-strip{display:flex;gap:4px;align-items:center;flex:none}
+.gl-strip i{width:15px;text-align:center;font-style:normal;font-size:var(--t-cap);font-weight:600;color:var(--mute)}
+.gl-strip i.t{color:var(--gold-dot)}
+.gl-strip .gm-sp{width:15px;height:15px}
+.gl-pct{font-size:var(--t-sub);color:var(--mute);flex:none}
+
+/* the progress ring with the goal's icon */
+.gl-ring,.z-gl-ring{position:relative;display:inline-grid;place-items:center;flex:none}
+.gl-ring > svg:first-child,.z-gl-ring > svg:first-child{position:absolute;inset:0}
+.gl-ri,.z-gl-ri{position:relative;width:42%;height:42%;stroke:var(--acc2);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.gl-ri.pz,.z-gl-ri.z-pz{stroke:var(--mute);width:38%;height:38%}
+.gl-ring.pz svg circle,.z-gl-ring.z-pz svg circle{stroke:var(--mute)}
+
+/* an icon tile */
+.gl-tile{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--neutral);color:var(--acc2);flex:none}
+.gl-tile svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:root[data-theme=dark] .gl-tile{color:var(--acc)}
+
+/* A small start (C3) and the raise / lower cards */
+.gl-card.pad0{padding:0}
+.gl-sg,.gl-adj{display:flex;gap:14px;padding:16px;position:relative;align-items:flex-start}
+.gl-sg + .gl-sg::before{content:"";position:absolute;top:0;left:66px;right:0;height:var(--hair,.5px);background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.gl-sg .t,.gl-adj .t{flex:1;min-width:0}
+.gl-sg p,.gl-adj p{font-size:var(--t-sub);color:var(--mute);line-height:1.45;margin:0}
+.gl-sg b,.gl-adj b{display:block;font-size:var(--t-body);font-weight:600;color:var(--ink);margin-top:4px}
+.gl-acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.gl-btn{min-height:44px;padding:0 20px;border-radius:22px;font-size:var(--t-sub);font-weight:600}
+.gl-btn.pri{background:var(--acc);color:var(--on-acc)}
+.gl-btn.soft{background:var(--soft);color:var(--on-soft)}
+.gl-btn.ghost{color:var(--link)}
+.gl-foot2{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 0}
+.zt-link.mute{color:var(--mute);font-weight:600}
+.gl-intro{padding:22px 20px 20px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.gl-intro h2{font:400 var(--t-title2)/1.2 var(--serif);color:var(--ink);margin:6px 0 0}
+.gl-intro p{font-size:var(--t-sub);color:var(--mute);line-height:1.5;margin:0 0 8px}
+
+/* ---------- one goal's page ---------- */
+.gl-ph{margin:0 0 6px 4px}
+.gl-back{margin:-10px 0 0 -6px}
+.gl-pt{display:flex;align-items:center;gap:10px}
+.gl-pt .zt-title,#pr-ch-goals .gl-pt h1{flex:1;min-width:0;font:400 36px/1.15 var(--serif);color:var(--ink);margin:4px 0 0;letter-spacing:0;text-transform:none}
+.gl-more{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--neutral);color:var(--ink);flex:none}
+.gl-more svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round}
+.gl-pills{display:flex;gap:8px;margin:14px 0 4px}
+.gl-pills button{min-height:40px;padding:0 18px;border-radius:20px;font-size:var(--t-sub);font-weight:600;color:var(--mute);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 18%,transparent)}
+.gl-pills button.on{background:var(--neutral);color:var(--ink);box-shadow:none}
+.gl-big{display:flex;align-items:baseline;gap:10px;margin:18px 4px 14px}
+.gl-big b{font-size:52px;font-weight:700;line-height:1;letter-spacing:-.02em;color:var(--ink)}
+.gl-big span{font-size:var(--t-sub);color:var(--mute)}
+.gl-kind{display:flex;gap:12px;align-items:flex-start;background:var(--soft);color:var(--on-soft);border-radius:var(--r-m);padding:14px 16px;margin:0 0 14px}
+.gl-kind svg{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.gl-kind p{margin:0;font-size:var(--t-sub);line-height:1.45;color:var(--ink)}
+/* the Weeks rows */
+.gl-wr{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 16px;border-top:var(--hair,.5px) solid color-mix(in srgb,var(--ink) 11%,transparent)}
+.gl-wr.gl-hd{min-height:34px;border-top:0;padding-bottom:2px}
+.gl-wr .l{flex:1;min-width:0;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gl-wr.cur .l{color:var(--ink);font-weight:700}
+.gl-wr .gl-strip{gap:2px}
+.gl-wr .gl-strip i{width:17px}
+.gl-wr .gl-strip .gm-sp{width:17px;height:17px}
+.gl-wr .n{min-width:40px;text-align:right;font-size:var(--t-sub);color:var(--mute);white-space:nowrap}
+/* the Month calendar */
+.gl-mnav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px}
+.gl-mnav h2{font:400 var(--t-title2)/1.2 var(--serif);color:var(--ink);margin:0}
+.gl-mnav .zt-ib svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gl-cal{margin:0 0 6px}
+.gl-wd{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:4px}
+.gl-cal.wk .gl-wd{grid-template-columns:repeat(7,1fr) 76px}
+.gl-wd .wd{text-align:center;font-size:var(--t-foot);font-weight:600;color:var(--mute);padding:4px 0}
+.gl-wd .wd.wk{text-align:right;padding-right:6px}
+.gl-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px}
+.gl-grid .c,.gl-mrow .c{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 4px;border-radius:12px;min-height:62px;color:var(--ink)}
+.gl-grid .c b,.gl-mrow .c b{font-size:var(--t-body);font-weight:500;line-height:1}
+.gl-grid .c.fut b,.gl-mrow .c.fut b{color:var(--faint);opacity:.7}
+.gl-grid .c.t b,.gl-mrow .c.t b{color:var(--gold-dot);font-weight:700}
+.gl-grid .c .gm-sp,.gl-mrow .c .gm-sp{width:24px;height:24px}
+.gl-grid button.c:active,.gl-mrow button.c:active{background:var(--neutral)}
+.gl-mrow{display:grid;grid-template-columns:repeat(7,1fr) 76px;align-items:center;border-top:var(--hair,.5px) solid color-mix(in srgb,var(--ink) 11%,transparent);border-radius:0}
+.gl-mrow.cur{background:var(--neutral);border-radius:14px;border-top-color:transparent}
+.gl-mrow.cur + .gl-mrow{border-top-color:transparent}
+.gl-mrow .c{min-height:56px}
+.gl-mrow .c .gm{width:14px;height:14px}
+.gl-mrow .wkc{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding-right:6px;font-size:var(--t-foot);color:var(--mute);white-space:nowrap}
+.gl-legend{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:var(--t-foot);color:var(--mute);margin:14px 4px 16px}
+.gl-legend > span{display:inline-flex;align-items:center;gap:7px}
+.gl-sum{padding:0}
+.gl-sum .r{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px}
+.gl-sum .r + .r{border-top:var(--hair,.5px) solid color-mix(in srgb,var(--ink) 11%,transparent)}
+.gl-sum .t{flex:1;min-width:0}
+.gl-sum .t b{display:block;font-size:var(--t-body);font-weight:500;color:var(--ink)}
+.gl-sum .t small{display:block;font-size:var(--t-foot);color:var(--mute);margin-top:2px;line-height:1.4}
+.gl-sum .v{font-size:var(--t-body);color:var(--mute);white-space:nowrap}
+.gl-sum .v b{font-size:var(--t-title2);font-weight:700;color:var(--ink)}
+
+/* ---------- sheets ---------- */
+.gl-sh .z-lhd h3{overflow-wrap:anywhere}
+.gl-lsec{font-size:var(--t-foot);font-weight:600;color:var(--mute);margin:22px 16px 8px}
+.gl-grp{background:var(--bg);border-radius:var(--r-m);overflow:hidden}
+:root[data-theme=dark] .gl-grp{background:var(--card)}
+.gl-drow,.gl-trow,.gl-mrow2,.gl-mrow3,.gl-srow,.gl-opt,.gl-tg{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;position:relative;width:100%;text-align:left;color:var(--ink)}
+.gl-grp > * + *::before{content:"";position:absolute;top:0;left:16px;right:0;height:var(--hair,.5px);background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.gl-drow + .gl-drow::before{left:56px}
+.gl-trow + .gl-trow::before{left:66px}
+.gl-drow .t,.gl-trow .t,.gl-mrow2 .t,.gl-srow .t,.gl-opt .t{flex:1;min-width:0}
+.gl-drow .t b,.gl-trow .t b,.gl-mrow2 .t b,.gl-opt .t b{display:block;font-size:var(--t-body);font-weight:600;line-height:1.25}
+.gl-srow .t b{display:block;font-size:var(--t-body);font-weight:500;line-height:1.25}
+.gl-drow .t small,.gl-trow .t small,.gl-mrow2 .t small,.gl-srow .t small,.gl-opt .t small{display:block;font-size:var(--t-foot);color:var(--mute);line-height:1.35;margin-top:2px}
+.gl-chev{width:15px!important;height:15px!important;stroke:color-mix(in srgb,var(--ink) 35%,transparent)!important;fill:none;stroke-width:2.4!important;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.gl-mrow3 > svg:first-child,.gl-pzi{width:20px;height:20px;stroke:var(--acc2);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:root[data-theme=dark] .gl-mrow3 > svg:first-child,:root[data-theme=dark] .gl-pzi{stroke:var(--acc)}
+.gl-mrow3 span{flex:1;font-size:var(--t-body);font-weight:500}
+.gl-ok{width:20px;height:20px;stroke:var(--acc2);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:root[data-theme=dark] .gl-ok{stroke:var(--acc)}
+.gl-dbtns{display:flex;gap:10px;margin-top:18px}
+.gl-dbtn{flex:1;min-height:52px!important;border-radius:26px!important;font-size:var(--t-body)!important;background:var(--soft)!important;color:var(--on-soft)!important;gap:8px}
+.gl-dbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.gl-center{text-align:center}
+.gl-big-btn{min-height:54px!important;border-radius:27px!important;font-size:var(--t-head)!important}
+
+/* the set-goal sheet */
+.gl-shback{display:inline-flex;align-items:center;gap:2px;font-size:var(--t-sub);font-weight:600;color:var(--link);min-height:36px;margin:-4px 0 0 -6px}
+.gl-shback svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.gl-lab,.gl-sh p.gl-lab{font-size:var(--t-foot);font-weight:600;color:var(--mute);margin:24px 16px 8px}
+.gl-gap{height:18px}
+.gl-hint{font-size:var(--t-foot);color:var(--mute);margin:8px 8px 0;line-height:1.45}
+.gl-seg{display:flex;border-radius:var(--r-s);padding:2px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.gl-seg button{flex:1;min-height:40px;text-align:center;padding:6px 4px;border-radius:8px;font-size:var(--t-foot);font-weight:600;color:var(--mute)}
+.gl-seg button.on{background:var(--card);color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.10),0 0 0 .5px rgba(0,0,0,.05)}
+:root[data-theme=dark] .gl-seg button.on{background:#3A4C42}
+.gl-chips{display:flex;flex-wrap:wrap;gap:8px}
+.gl-chips button{min-height:38px;padding:0 14px;border-radius:19px;font-size:var(--t-sub);font-weight:500;color:var(--ink);background:var(--neutral)}
+.gl-chips button.on{background:var(--acc);color:var(--on-acc);font-weight:600}
+.gl-dws{display:flex;justify-content:space-between;gap:6px;margin-top:14px}
+.gl-dws button{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:var(--t-sub);font-weight:600;color:var(--mute);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.gl-dws button.on{background:var(--acc);color:var(--on-acc)}
+.gl-tg{min-height:72px}
+.gl-tn{flex:1;display:flex;align-items:baseline;gap:10px;min-width:0}
+.gl-tn input{min-width:1.6ch;max-width:6ch;border:0;background:none;font-size:42px;font-weight:700;color:var(--ink);padding:0;font-family:var(--sans);-moz-appearance:textfield;appearance:textfield}
+.gl-tn input::-webkit-inner-spin-button,.gl-tn input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.gl-tn span{font-size:var(--t-body);font-weight:600;color:var(--ink)}
+.gl-stp{display:flex;flex:none}
+.gl-stp button{width:46px;height:38px;display:grid;place-items:center;font-size:22px;color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.gl-stp button:first-child{border-radius:var(--r-s) 0 0 var(--r-s)}
+.gl-stp button:last-child{border-radius:0 var(--r-s) var(--r-s) 0;border-left:var(--hair,.5px) solid color-mix(in srgb,var(--ink) 18%,transparent)}
+.gl-stp input{width:64px;border:0;text-align:center;font-size:var(--t-body);font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.gl-stp input + button{border-radius:0 var(--r-s) var(--r-s) 0}
+.gl-stp.sm button{width:40px;height:34px}
+.gl-sv{display:flex;align-items:baseline;gap:6px;font-size:var(--t-body);color:var(--mute)}
+.gl-sv input{width:4.5ch;border:0;background:none;text-align:right;font-size:var(--t-body);color:var(--mute);padding:0;font-family:var(--sans)}
+.gl-sw{width:51px;height:31px;border-radius:16px;background:var(--switch-off);position:relative;flex:none}
+.gl-sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.18);transition:left .18s}
+.gl-sw.on{background:var(--acc)}
+:root[data-theme=dark] .gl-sw.on{background:#4F8A6C}
+.gl-sw.on::after{left:22px}
+@media (prefers-reduced-motion:reduce){ .gl-sw::after{transition:none} }
+.gl-extras{margin-top:22px}
+.gl-ncm{flex:none;display:grid;place-items:center}
+.gl-time{border:0;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:var(--r-s);padding:8px 10px;font:inherit;font-size:var(--t-sub);color:var(--ink);min-height:40px}
+.gl-x{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--mute);flex:none}
+.gl-x svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+.gl-val{font-size:var(--t-body);color:var(--mute)}
+.gl-plan{display:block;margin:10px auto 0;font-size:var(--t-sub)}
+.gl-foot{margin-top:18px}
+.gl-fields .z-field:first-child{margin-top:4px}
+.gl-opt.on .t b{color:var(--ink)}
+
+/* hand entry */
+.gl-mrow2 .gl-stp input{border-radius:0}
+
+/* ---------- the Good deeds sheet's Goals group (prefixed by the sheet: z-) ---------- */
+.z-glgrp .z-gl-row{padding:10px 0;min-height:64px}
+.z-glgrp .z-gl-row + .z-gl-row::before{left:52px}
+.z-glw{font-size:var(--t-foot);color:var(--mute);flex:none}
+.z-glmk{flex:none;display:grid;place-items:center;min-width:44px;min-height:44px}
+.z-gladd{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:20px;background:var(--soft);color:var(--on-soft);font-weight:600;font-size:var(--t-sub);flex:none;white-space:nowrap}
+.z-gladd svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+.z-glfoot{margin:16px 6px 0!important}
+
+/* the durūd reader's "Make this a daily goal" */
+.tl-goal{display:block;margin:4px auto 12px;min-height:44px;padding:0 16px;font-size:var(--t-sub);font-weight:600;color:var(--link)}

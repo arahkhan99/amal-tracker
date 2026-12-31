@@ -2,6 +2,8 @@ import { PRAYERS, dkey, ymKey, roundCoord, parseKey, addDays } from "./util.js";
 import { DEED_NAME, DEED_HINT } from "./strings.js";
 import { DEFAULT_MADHHAB, MADHHABS, asrMethod, madhhabOf, witrInQada, sunnahFor, sunnahAllowed, itemById, chipLabel, tierLabel, witrLabel, witrRule, DAY_NAFL } from "./rules/madhhab.js";
 import { defaultFeatures, normalizeFeatures } from "./features.js";
+import { mergeTb, tbChanged } from "./tasbih.js";
+import { normalizeGoals, mergeGoals, mergeDayG, dayGChanged } from "./goals-data.js";
 
 const KEY = "amal-tracker-v1";
 /** Data version. 2 = madhhab, new statuses, sunnah logging, Witr, excused days, feature modules (Nov 2026). */
@@ -142,6 +144,7 @@ export function normalize(s, now = new Date()) {
   out.amalList = Array.isArray(s.amalList) ? s.amalList.map(migrateAmal) : d.amalList;
   out.days = s.days || {};
   out.excusedMode = s.excusedMode?.since ? s.excusedMode : null;
+  if (s.goals !== undefined) out.goals = normalizeGoals(s.goals); // personal goals (src/goals-data.js): only once there are some
   out.version = VERSION;
   // Every counted reading the readers' own history holds goes into the day log too (backfillReads; on load, a restored
   // backup and a cloud copy taken in a merge), so a sync can trim that history without changing a count. Idempotent;
@@ -311,6 +314,8 @@ export function applyGender(S, g, { todayKey: key, excusedPrayers = [], undoHome
  *   remember?: { Fajr: true, ... }     // remembrance at prayer time, only on excused prayers (setRemember)
  *   reads?: { hizb: true, mulk: true, kahf: true, manzil: true, yasinAm: true, yasinPm: true, durud: true } // readings done in Read and the readers (setRead, backfillReads; points.readsByDay)
  *   quran?: { pages: ["indopak15:12"], sec: { [phone]: s }, manual: [{ id, unit, n, at, e } | { id, del }] } // Qurʾān goal reading (src/quran-goal.js, mergeQuranDay)
+ *   tb?: { "fatimah.subhan": 33, ... }, tbu?: ms  // tasbīḥ counts of the day by unit, and when they changed (src/tasbih.js, mergeTb)
+ *   g?: { [goalId]: n }, gu?: ms       // personal goals' numbers entered by hand, and when they changed (src/goals-data.js, mergeDayG)
  *   first?: ms                        // when the user first logged anything for this day; set once (markLogged)
  *   u: ms                              // last edit, for cloud merges
  * }
@@ -794,7 +799,7 @@ export function lastDetail(S, id, beforeKey, strict = true) {
 /* ---------- cloud merge ---------- */
 /**
  * Combine this phone's state with the cloud copy. Each day keeps whichever side edited it last
- * (day.u), except that day.first keeps the earlier stamp of the two, day.quran and day.reads join both copies (reads:
+ * (day.u), except that day.first keeps the earlier stamp of the two, day.quran and day.reads join both copies, day.tb by its own stamp (src/tasbih.js mergeTb), day.g (goal numbers) by its own (src/goals-data.js mergeDayG), personal goals one by one (mergeGoals) (reads:
  * minus the ones unticked since, clearedReads) and settings.provisions.best the higher; tool progress (S.tools) is combined by mergeTools; everything else (profile, settings incl.
  * features, amal list, qada, excusedMode) comes from the side saved last. A side that hasn't finished
  * onboarding never overrides one that has.
@@ -853,8 +858,22 @@ function mergeCore(local, remote) {
       const r = joinReads(a?.reads, b?.reads, gone[k]);
       if (readKeys(r) !== readKeys(d.reads)) d = withReads(d, r);
     }
+    // day.tb (tasbīḥ counts, src/tasbih.js): joined by their own stamp (tbu), so the other phone's later edit of the day
+    // never drops a count and an Undo isn't undone by the cloud's older count; a changed day's u goes one step on (as reads)
+    if (isObj(d) && (a?.tb || b?.tb) && a !== b) {
+      const m = mergeTb(a, b);
+      if (tbChanged(d, m)) d = { ...d, tb: m.tb, tbu: m.tbu, u: (Number(d.u) || 0) + 1 };
+    }
+    // day.g (numbers entered by hand for personal goals, src/goals-data.js): joined by their own stamp (gu), like day.tb
+    if (isObj(d) && (a?.g || b?.g) && a !== b) {
+      const m = mergeDayG(a, b);
+      if (dayGChanged(d, m)) d = { ...d, g: m.g, gu: m.gu, u: (Number(d.u) || 0) + 1 };
+    }
     out.days[k] = d;
   }
+  // Personal goals (src/goals-data.js): each goal by its own u, so a change on one phone never undoes another's
+  const goals = mergeGoals(local.goals, remote.goals);
+  if (goals) out.goals = goals;
   // Levels never go down: keep the higher best level shown on either phone
   const bestOf = x => x?.settings?.provisions?.best || 1;
   if (out.settings?.provisions) out.settings.provisions.best = Math.max(bestOf(local), bestOf(remote), out.settings.provisions.best || 1);

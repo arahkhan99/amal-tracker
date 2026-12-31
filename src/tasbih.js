@@ -1,0 +1,359 @@
+/*
+ * Tasbīḥ counter: the model (31 Dec 2026). Design chosen by the owner from design-review/mockups2/redesign/
+ * tasbih-layouts and tasbih-beads: entries E1 (a Tasbīḥ chip in Adhkār) + E2 (the carry-on card on Read → Adhkār),
+ * counter L1 (bead ring, tap pad) with L4 (Night), bead styles B1 (simple dots) and B3 (wood misbaḥa).
+ * The views are views/tools/tasbih.js; Provisions count finished sets through setsDone (points.js); the cloud merge
+ * joins two phones' counts with mergeTb (store.mergeCore). The widgets and the notification "+1" (to come) should
+ * use snapshot() to show and tap() / undo() to count, exactly as the counter does, and nothing else.
+ *
+ * Pure: no DOM, no storage, no clock (callers pass `now`). Functions that count change S in place, like the store's
+ * setters; the caller saves (store.save / commit).
+ *
+ * ---------------------------------------------------------------------------------------------------------------
+ * WHAT IS COUNTED
+ *   A tasbīḥ ("def") is a list of steps said in order. Each step is one dhikr (a "unit"), said `target` times a round
+ *   for `rounds` rounds (presets: one round). One pass through every step is a "set".
+ *     fatimah  Tasbīḥ Fāṭimah      fatimah.subhan 33 → fatimah.hamd 33 → fatimah.takbir 34
+ *     three    The three tasbīḥāt  three.kalimah 100 → three.durud 100 → three.istighfar 100
+ *     tahlil   Lā ilāha illallāh   tahlil 100
+ *     c-<id>   a custom tasbīḥ     one step; target 33 | 100 | 500 | 1000 | null (null: a free count, no end); rounds
+ *   The Arabic, transliteration and translation are not here: src/tools/data/tasbih.js, by unit.
+ *
+ * WHERE THE COUNTS LIVE (the day log, so they sync with it and stay small)
+ *   S.days[key].tb  = { "<unit>": n }   that day's count of each unit: small integers, only units counted that day.
+ *                                       A unit undone back to 0 stays, as 0, so a merge can't bring its count back.
+ *   S.days[key].tbu = ms                when tb last changed: tb's own clock for the merge (day.u moves too, so an
+ *                                       older app version, which merges whole days by u, still takes the new counts).
+ *   Counts add up over the day: a second Tasbīḥ Fāṭimah takes fatimah.subhan to 66, and so on. Where the counter is
+ *   (which step, how far) is worked out from the counts alone (positionOf), so the counter, the list, a widget and
+ *   another phone all agree without a stored position. The only stored place is settings.tasbih.last.
+ *
+ * THE DAY A COUNT BELONGS TO: dayKey(S, now). The calendar day, except that before Fajr it is the day before: the
+ *   rule of the night readings (reading.itemDayKey). The tasbīḥ after a late ʿIshāʾ stays with that evening, and a
+ *   counter in use at midnight doesn't drop back to 0 half way through a round.
+ *
+ * MERGE (mergeTb, called by store.mergeCore for each day): tb has its own stamp (tbu). Of two copies of a day's tb,
+ *   the one with the later tbu wins for every unit both have; a unit only one copy has is kept (counting on two
+ *   phones offline: neither phone's dhikr is lost); with equal stamps the higher count per unit. Not "max per unit"
+ *   always: Undo lowers a count, and the cloud still holds the count from before the Undo, which max would put back.
+ *   Two phones counting the same unit offline on the same day: the later phone's count of that unit wins (counts
+ *   can't be summed without a count per phone, which isn't worth its size).
+ *
+ * SETTINGS: S.settings.tasbih (synced with the other settings; settingsOf fills the defaults)
+ *   { custom: [{ id, name, ar?, target, rounds, goal?, del? }],  // del: deleted, kept (no text) so history still counts
+ *     style: "dots" | "wood", night: bool, vibrate: "every" | "round" | "off", sound: bool, keepAwake: bool,
+ *     hideName: bool,                                          // widgets / notifications show "Tasbīḥ 21/33"
+ *     last: { id, step } | null }                              // the counter last used; step: a step chosen by hand
+ *
+ * PROVISIONS (setsDone; owner agreed 31 Dec 2026 — STILL NEEDS THE SCHOLAR'S OK):
+ *   a finished set is one good deed, inside the good deeds' daily cap (points.js, deeds cap 10): Tasbīḥ Fāṭimah = 1;
+ *   each of the three tasbīḥāt at 100 = 1 each; Lā ilāha illallāh at 100 = 1; a custom tasbīḥ = 1 once target ×
+ *   rounds is reached (a free count never counts). Partial counts don't count; the same set twice a day counts once.
+ *   Counts on excused days too (dhikr). The after-ṣalāh tasbīḥ stays in After ṣalāh and is not counted here.
+ * ---------------------------------------------------------------------------------------------------------------
+ */
+import { timesFor } from "./times.js";
+import { dkey, addDays } from "./util.js";
+
+/** The presets, in list order. counts: "set" (the whole set is one good deed) or "step" (each step is one). */
+export const PRESETS = [
+  { id: "fatimah", name: "Tasbīḥ Fāṭimah", counts: "set", steps: [
+    { unit: "fatimah.subhan", name: "Subḥānallāh", target: 33, rounds: 1 },
+    { unit: "fatimah.hamd", name: "Alhamdulillāh", target: 33, rounds: 1 },
+    { unit: "fatimah.takbir", name: "Allāhu akbar", target: 34, rounds: 1 },
+  ] },
+  { id: "three", name: "The three tasbīḥāt", counts: "step", steps: [
+    { unit: "three.kalimah", name: "Third kalimah", target: 100, rounds: 1 },
+    { unit: "three.durud", name: "Durūd", target: 100, rounds: 1 },
+    { unit: "three.istighfar", name: "Istighfār", target: 100, rounds: 1 },
+  ] },
+  { id: "tahlil", name: "Lā ilāha illallāh", counts: "set", steps: [
+    { unit: "tahlil", name: "Lā ilāha illallāh", target: 100, rounds: 1 },
+  ] },
+];
+export const PRESET_IDS = PRESETS.map(p => p.id);
+/** Every preset unit key. */
+export const PRESET_UNITS = PRESETS.flatMap(p => p.steps.map(s => s.unit));
+/** The targets a custom tasbīḥ can have (null: no target, a free count). */
+export const TARGETS = [33, 100, 500, 1000, null];
+export const MAX_ROUNDS = 99, MAX_CUSTOM = 30, NAME_MAX = 60, AR_MAX = 400;
+/** The generic name widgets and notifications use when settings.tasbih.hideName is on. */
+export const GENERIC_NAME = "Tasbīḥ";
+
+/* ---------- settings ---------- */
+export const DEFAULT_SETTINGS = Object.freeze({ custom: [], style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, last: null });
+const STYLES = ["dots", "wood"], VIBRATE = ["every", "round", "off"];
+const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+const isId = v => typeof v === "string" && /^[a-z0-9]{1,16}$/.test(v);
+
+function cleanCustom(c) {
+  if (!isObj(c) || !isId(c.id)) return null;
+  const target = TARGETS.includes(c.target) ? c.target : null;
+  const out = { id: c.id, name: String(c.name || "").trim().slice(0, NAME_MAX) || GENERIC_NAME, target, rounds: target ? Math.min(MAX_ROUNDS, Math.max(1, Math.floor(c.rounds) || 1)) : 1 };
+  if (typeof c.ar === "string" && c.ar.trim()) out.ar = c.ar.trim().slice(0, AR_MAX);
+  if (c.goal) out.goal = true;
+  if (c.del) { out.del = 1; delete out.ar; }
+  return out;
+}
+/** settings.tasbih with every default filled in and anything malformed dropped (a copy; S is not changed). */
+export function settingsOf(S) {
+  const r = isObj(S?.settings?.tasbih) ? S.settings.tasbih : {};
+  const seen = new Set();
+  const custom = (Array.isArray(r.custom) ? r.custom : []).map(cleanCustom).filter(c => c && !seen.has(c.id) && seen.add(c.id));
+  const last = isObj(r.last) && typeof r.last.id === "string" ? { id: r.last.id, step: Number.isInteger(r.last.step) && r.last.step >= 0 ? r.last.step : null } : null;
+  return {
+    custom,
+    style: STYLES.includes(r.style) ? r.style : DEFAULT_SETTINGS.style,
+    night: r.night === true,
+    vibrate: VIBRATE.includes(r.vibrate) ? r.vibrate : DEFAULT_SETTINGS.vibrate,
+    sound: r.sound === true,
+    keepAwake: r.keepAwake !== false,
+    hideName: r.hideName === true,
+    last,
+  };
+}
+/** Change settings.tasbih (merged into the current, cleaned). Caller saves. */
+export function setSettings(S, patch) {
+  S.settings ||= {};
+  const next = { ...settingsOf(S), ...patch };
+  S.settings.tasbih = settingsOf({ settings: { tasbih: next } });
+  return S.settings.tasbih;
+}
+
+/* ---------- the tasbīḥāt ---------- */
+/** A custom tasbīḥ as a def (one step). */
+export function customDef(c) {
+  const id = `c-${c.id}`;
+  return { id, name: c.name, ar: c.ar || null, custom: true, free: !c.target, goal: !!c.goal, del: !!c.del, counts: "set",
+    steps: [{ unit: id, name: c.name, target: c.target || null, rounds: c.target ? c.rounds : 1 }] };
+}
+/** The custom tasbīḥāt still in use (not deleted), as defs. */
+export const customDefs = S => settingsOf(S).custom.filter(c => !c.del).map(customDef);
+/** Every tasbīḥ the list shows: the presets, then the person's own. */
+export const allDefs = S => [...PRESETS, ...customDefs(S)];
+/** A tasbīḥ by id ("fatimah", "c-k3f9"), deleted customs included (history); null if unknown. */
+export function defOf(S, id) {
+  const p = PRESETS.find(x => x.id === id);
+  if (p) return p;
+  if (typeof id !== "string" || !id.startsWith("c-")) return null;
+  const c = settingsOf(S).custom.find(x => `c-${x.id}` === id);
+  return c ? customDef(c) : null;
+}
+/** "33 · 33 · 34", "100 · 100 · 100", "1,000 × 3", "No target". */
+export function shape(def) {
+  if (def.free) return null;
+  if (def.steps.length > 1) return def.steps.map(s => fmt(s.target)).join(" · ");
+  const s = def.steps[0];
+  return s.rounds > 1 ? `${fmt(s.target)} × ${s.rounds}` : fmt(s.target);
+}
+export const fmt = n => (n == null ? "" : Number(n).toLocaleString("en-US"));
+
+/* ---------- the day ---------- */
+/** The day a count at `now` belongs to, given that day's Fajr (Date): before Fajr, the day before. */
+export function dayKeyAt(now, fajr) {
+  return fajr && now < fajr ? dkey(addDays(now, -1)) : dkey(now);
+}
+/** The day a count at `now` belongs to (see the header): before Fajr it is the day before. */
+export function dayKey(S, now = new Date()) {
+  let fajr = null;
+  try { fajr = timesFor(now, S?.settings || {}).Fajr; } catch { /* no times: the calendar day */ }
+  return dayKeyAt(now, fajr);
+}
+
+/* ---------- counts ---------- */
+const cleanCount = v => (Number.isFinite(v) && v > 0 ? Math.min(1e7, Math.floor(v)) : 0);
+/** A day's counts { unit: n } (a cleaned copy; {} when none). */
+export function countsFor(S, key) {
+  const tb = S?.days?.[key]?.tb, out = {};
+  if (isObj(tb)) for (const [u, v] of Object.entries(tb)) if (typeof u === "string" && Number.isFinite(v)) out[u] = cleanCount(v);
+  return out;
+}
+/**
+ * Add `delta` (+1 a tap, −1 an Undo) to a unit's count for day `key`. Never below 0; an Undo of a unit with no count
+ * changes nothing (and creates no day record). Stamps tbu and u. Returns the new count. Caller saves.
+ */
+export function addCount(S, unit, delta, key, now = Date.now()) {
+  if (typeof unit !== "string" || !unit || !Number.isFinite(delta) || !delta) return countsFor(S, key)[unit] || 0;
+  S.days ||= {};
+  const had = countsFor(S, key)[unit];
+  if (delta < 0 && !had) return 0;
+  const day = (S.days[key] ||= { prayers: {}, amal: {}, note: "" });
+  const n = Math.max(0, (had || 0) + Math.trunc(delta));
+  day.tb = { ...(isObj(day.tb) ? day.tb : {}), [unit]: n };
+  day.tbu = now;
+  day.u = now;
+  return n;
+}
+
+/**
+ * Where a tasbīḥ stands, from the day's counts:
+ * { sets (whole sets finished today), step (index now), n (count in this step), total (this step's target × rounds),
+ *   target (a round), round (rounds finished in this step), rounds, inRound (count in this round), stepsDone
+ *   (steps finished in the set under way), free }.
+ * prefer: a step chosen by hand (the three tasbīḥāt can be said in any order); used while it isn't finished.
+ */
+export function positionOf(def, counts = {}, prefer = null) {
+  const c = def.steps.map(s => cleanCount(counts[s.unit]));
+  if (def.free) return { sets: 0, step: 0, n: c[0], total: null, target: null, round: 0, rounds: 1, inRound: c[0], stepsDone: 0, free: true };
+  const T = def.steps.map(s => s.target * s.rounds);
+  const sets = Math.min(...c.map((x, i) => Math.floor(x / T[i])));
+  const open = i => c[i] < (sets + 1) * T[i];
+  let step = Number.isInteger(prefer) && prefer >= 0 && prefer < c.length && open(prefer) ? prefer : c.findIndex((x, i) => open(i));
+  if (step < 0) step = 0;
+  const s = def.steps[step], n = c[step] - sets * T[step];
+  return { sets, step, n, total: T[step], target: s.target, round: Math.floor(n / s.target), rounds: s.rounds, inRound: n % s.target,
+    stepsDone: c.filter((x, i) => !open(i)).length, free: false };
+}
+/** How far the set under way is, 0..1 (for the list's little ring); 1 once a set is finished today. */
+export function fraction(def, counts) {
+  if (def.free) return 0;
+  const p = positionOf(def, counts);
+  if (p.sets > 0) return 1;
+  let said = 0, all = 0;
+  def.steps.forEach(s => { const t = s.target * s.rounds; all += t; said += Math.min(cleanCount(counts[s.unit]), t); });
+  return all ? said / all : 0;
+}
+
+/**
+ * One tap on tasbīḥ `id` (the counter's pad; later a widget or the notification's "+1"): adds 1 to the unit of the
+ * step under way. opts: { key (default dayKey), now (ms), prefer (a step chosen by hand) }.
+ * Returns { unit, count, before, after, event } or null (unknown tasbīḥ). event:
+ *   "tick" an ordinary bead · "round" a round of a step finished · "step" a step finished (the next one starts) ·
+ *   "set" the whole set finished.
+ */
+export function tap(S, id, { key, now = Date.now(), prefer = null } = {}) {
+  const def = defOf(S, id); if (!def) return null;
+  key ||= dayKey(S, new Date(now));
+  const before = positionOf(def, countsFor(S, key), prefer);
+  const unit = def.steps[before.step].unit;
+  const count = addCount(S, unit, 1, key, now);
+  const after = positionOf(def, countsFor(S, key), prefer);
+  let event = "tick";
+  if (!def.free) {
+    if (after.sets > before.sets) event = "set";
+    else if (before.n + 1 >= before.total) event = "step";
+    else if ((before.inRound + 1) % before.target === 0) event = "round";
+  }
+  return { unit, count, before, after, event };
+}
+/**
+ * Undo the last bead of tasbīḥ `id`: −1 on `unit` when given (the unit last tapped, if the caller knows it), else on
+ * the step under way, else the step before it (a step just finished). Returns { unit, from, to } or null.
+ */
+export function undo(S, id, { key, now = Date.now(), prefer = null, unit = null } = {}) {
+  const def = defOf(S, id); if (!def) return null;
+  key ||= dayKey(S, new Date(now));
+  const counts = countsFor(S, key);
+  if (!unit || !def.steps.some(s => s.unit === unit) || !counts[unit]) {
+    const p = positionOf(def, counts, prefer), k = def.steps.length;
+    unit = null;
+    for (let back = 0; back <= k && !unit; back++) {
+      const i = (p.step - back + k * 2) % k, u = def.steps[i].unit;
+      if (back === 0 ? p.n > 0 : counts[u] > 0) unit = u;
+    }
+    if (!unit) return null;
+  }
+  const from = counts[unit] || 0;
+  const to = addCount(S, unit, -1, key, now);
+  return { unit, from, to };
+}
+
+/* ---------- Provisions ---------- */
+/**
+ * The finished sets that count as good deeds on day `key` (see the header; scholar to confirm), each at most once:
+ * "fatimah", "three.kalimah", "three.durud", "three.istighfar", "tahlil", "c-<id>". Deleted custom tasbīḥāt still
+ * count on the days they were said. Pure.
+ */
+export function setsDone(S, key) {
+  const c = countsFor(S, key), out = [];
+  if (!Object.keys(c).length) return out;
+  for (const p of PRESETS) {
+    const done = s => (c[s.unit] || 0) >= s.target * s.rounds;
+    if (p.counts === "step") { for (const s of p.steps) if (done(s)) out.push(s.unit); }
+    else if (p.steps.every(done)) out.push(p.id);
+  }
+  for (const cu of settingsOf(S).custom) {
+    if (!cu.target) continue;
+    const u = `c-${cu.id}`;
+    if ((c[u] || 0) >= cu.target * cu.rounds) out.push(u);
+  }
+  return out;
+}
+
+/** The name of a setsDone id: "Tasbīḥ Fāṭimah", "Durūd" (a step of the three tasbīḥāt), a custom tasbīḥ's name. */
+export function doneName(S, id) {
+  const p = PRESETS.find(x => x.id === id);
+  if (p) return p.name;
+  const st = PRESETS.flatMap(x => x.steps).find(s => s.unit === id);
+  if (st) return st.name;
+  return defOf(S, id)?.name || GENERIC_NAME;
+}
+
+/* ---------- merge ---------- */
+const canon = tb => JSON.stringify(Object.keys(tb || {}).sort().map(k => [k, tb[k]]));
+/**
+ * Two copies of a day's counts joined (see the header): { tb, tbu }, or null when neither copy has any. Symmetric:
+ * mergeTb(a, b) and mergeTb(b, a) give the same, so two phones merging the same copies agree.
+ */
+export function mergeTb(a, b) {
+  const ta = isObj(a?.tb) ? a.tb : null, tb = isObj(b?.tb) ? b.tb : null;
+  if (!ta && !tb) return null;
+  const ua = Number(a?.tbu) || 0, ub = Number(b?.tbu) || 0, out = {};
+  for (const u of [...new Set([...Object.keys(ta || {}), ...Object.keys(tb || {})])].sort()) {
+    const x = ta && u in ta ? cleanCount(ta[u]) : null, y = tb && u in tb ? cleanCount(tb[u]) : null;
+    out[u] = x == null ? y : y == null ? x : ua > ub ? x : ub > ua ? y : Math.max(x, y);
+  }
+  return { tb: out, tbu: Math.max(ua, ub) };
+}
+/** Whether a merged { tb, tbu } differs from what day `d` holds. */
+export const tbChanged = (d, m) => !!m && (canon(m.tb) !== canon(isObj(d?.tb) ? d.tb : null) || m.tbu !== (Number(d?.tbu) || 0));
+
+/* ---------- custom tasbīḥāt ---------- */
+const newId = () => (Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).replace(/[^a-z0-9]/g, "");
+/** Add a custom tasbīḥ; returns its def id ("c-…"), or null when the list is full. Caller saves. */
+export function addCustom(S, { name, ar, target, rounds, goal } = {}, id = newId()) {
+  const st = settingsOf(S);
+  if (st.custom.filter(c => !c.del).length >= MAX_CUSTOM) return null;
+  const c = cleanCustom({ id, name, ar, target, rounds, goal });
+  if (!c || st.custom.some(x => x.id === c.id)) return null;
+  setSettings(S, { custom: [...st.custom, c] });
+  return `c-${c.id}`;
+}
+/** Change a custom tasbīḥ (by def id). A changed target or rounds re-counts its earlier days too (pure function). */
+export function updateCustom(S, defId, patch) {
+  const st = settingsOf(S);
+  const custom = st.custom.map(c => (`c-${c.id}` === defId && !c.del ? cleanCustom({ ...c, ...patch, id: c.id }) : c));
+  setSettings(S, { custom });
+  return custom.some(c => `c-${c.id}` === defId);
+}
+/** Delete a custom tasbīḥ: hidden everywhere, kept (name, target, rounds) so the days it was said still count. */
+export function deleteCustom(S, defId) {
+  const st = settingsOf(S);
+  const last = st.last?.id === defId ? null : st.last;
+  setSettings(S, { custom: st.custom.map(c => (`c-${c.id}` === defId ? cleanCustom({ ...c, del: 1 }) : c)), last });
+}
+
+/* ---------- the place, and what a widget shows ---------- */
+/** The tasbīḥ to carry on with: settings.tasbih.last if it still exists, else Tasbīḥ Fāṭimah. */
+export function lastOf(S) {
+  const l = settingsOf(S).last, def = l && defOf(S, l.id);
+  return def && !def.del ? { id: def.id, step: l.step } : { id: "fatimah", step: null, none: !l };
+}
+/** Remember the counter in use (and a step chosen by hand, or null). Caller saves. */
+export const setLast = (S, id, step = null) => setSettings(S, { last: { id, step: Number.isInteger(step) ? step : null } });
+
+/**
+ * What a widget or the notification shows for the counter in use (the place in settings.tasbih.last):
+ * { id, key, name, dhikr, step, steps, count, target, round, rounds, n, total, sets, free, hidden }.
+ * count / target: this round ("21" of "33"; target null for a free count). With settings.tasbih.hideName on, name
+ * is GENERIC_NAME and dhikr is null, so nothing outside the app says which dhikr it is.
+ */
+export function snapshot(S, now = new Date(), { key } = {}) {
+  const st = settingsOf(S), l = lastOf(S), def = defOf(S, l.id);
+  key ||= dayKey(S, now);
+  const p = positionOf(def, countsFor(S, key), l.step);
+  const hidden = st.hideName;
+  return { id: def.id, key, name: hidden ? GENERIC_NAME : def.name, dhikr: hidden ? null : def.steps[p.step].name,
+    step: p.step, steps: def.steps.length, count: p.inRound, target: p.target, round: p.round, rounds: p.rounds,
+    n: p.n, total: p.total, sets: p.sets, free: !!def.free, hidden };
+}

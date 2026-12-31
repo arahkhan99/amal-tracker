@@ -9,7 +9,8 @@
  *   With a Qurʾān goal (views/quran-goal.js) the recitation row shows its progress ("3 of 5 pages today" and a bar),
  *   opens the reader when tapped, and has "I read…" for reading in your own mushaf.
  * - Qurʾān: continue reading, the reading goal's card, al-Kahf, al-Mulk, Manzil, all sūrahs and juzʾ.
- * - Adhkār: morning, evening, after ṣalāh, Hizb al-Aʿzam, durūd, and tips.
+ * - Adhkār: the tasbīḥ counter's carry-on card (views/tools/tasbih.js), morning, evening, after ṣalāh, Hizb al-Aʿzam,
+ *   durūd, and tips.
  * Each item follows Settings → Features (tools); a chapter with nothing in it is left out.
  */
 import { S, A, NOW, todayKey, esc, I, T, open, redraw, openSheet, toast, COMMON } from "./tools/core.js";
@@ -31,6 +32,7 @@ import { DURUD } from "../tools/data/durud.js";
 import { loadHizb, manzilToday } from "./tools/hizb.js";
 import { goalLine, goalBar, goalCard } from "./quran-goal.js";
 import { goalStatus } from "../quran-goal.js";
+import { tasbihCard } from "./tools/tasbih.js";
 
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -336,7 +338,8 @@ function adhkarCh(now) {
   if (toolVisible(S, "afterSalah")) rows.push(linkRow("afterSalah", READ.afterSalah, READ.afterSalahSub, "A.toolsOpen('afterSalah')"));
   if (toolVisible(S, "hizb")) rows.push(linkRow("hizb", READ.item.hizb, READ.hizbRowSub(manzilToday(now)), "A.toolsOpen('hizb')", { done: isReadDone(S, "hizb", now) }));
   if (toolVisible(S, "durud")) { const dd = isReadDone(S, "durud", now); rows.push(linkRow("durud", READ.durudRow, READ.durudRowSub, "A.toolsOpen('durud')", { done: dd, sub2: extraLine("durud", now, dd) })); }
-  return `${rows.length ? `<div class="zt-card list rd-list">${rows.join("")}</div>` : ""}
+  // the tasbīḥ counter's carry-on card first (E2; views/tools/tasbih.js; "" with the Adhkār tool hidden)
+  return `${tasbihCard()}${rows.length ? `<div class="zt-card list rd-list">${rows.join("")}</div>` : ""}
     <div class="zt-card list rd-list"><button type="button" class="rd-row link" onclick="A.readTips()">${tile("info")}<span class="t"><b>${esc(READ.tips)}</b><small>${esc(READ.tipsSub)}</small></span>${chev}</button></div>`;
 }
 A.readTips = () => openSheet(`<h3>${esc(READ.tips)}</h3><div class="rd-tips">${[GUIDE.tipAdhkar, GUIDE.tipQuran, GUIDE.tipHizb].map(h => `<p>${h}</p>`).join("")}<p>${esc(READ.tipTicks)}</p></div><div class="cta"><button class="btn primary" onclick="A.closeSheet()">${esc(COMMON.gotIt)}</button></div>`);
