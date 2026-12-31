@@ -5,7 +5,7 @@ Every word comes from the 1930 print: Wikisource for the base of 6–7, otherwis
 
 **Counts.** 3269 āyāt (all of 6–38) now come from the 1930 text; 829 of them differ from the Tanzil text Zad shipped before (the rest are identical). Surahs 6–7 start from Wikisource; 34 of their āyāt were corrected against the scan. Decisions: 1479 places where the OCR readings and the reference disagreed; 629 were OCR errors (the other readings and the reference agree), 84 footnote marks, 11 pieces of page furniture (footnote text, page numbers, printer's signature marks) caught in the body; the rest are listed below. Diacritics added by the name list in section 8: 119 words (more are set in the tables, and 6–7 already had them from Wikisource).
 
-**Unresolved: none.** Two places where scan 1 is damaged or cut off in the gutter (20:46 "Fear"; 22:5–11, first letters of lines) were read from copy 2. **For the lead to confirm:** the 4 corrected misprints in section 3 (the print could instead be followed literally).
+**Unresolved: none.** Two places where scan 1 is damaged or cut off in the gutter (20:46 "Fear"; 22:5–11, first letters of lines) were read from copy 2. **Confirmed by the lead (25 Dec 2026):** keep the 4 corrected misprints in section 3, and capitalise the 3 words in section 3a.
 
 ## 1. 1930 wording that differs from Tanzil (sūrahs 8–38)
 Rows where both copies read the same and Tanzil differs were all looked at on the scan (sheets in the scratchpad); "God"/"god" for Tanzil's "Allah" is the known Tanzil edit.
@@ -359,6 +359,12 @@ Wikisource's new transcription of 6 copies Tanzil's edited wording in places (e.
 - 17:33: the print has "Lo! he will he helped."; corrected to "be helped"
 - 29:43: the print has "similtudes"; corrected to "similitudes"
 - 33:30: the print has "com-/miteth"; corrected to "committeth"
+
+## 3a. Capitalised at the lead's request (25 Dec 2026)
+Words on āyah cards that the 1930 print sets in lower case where Pickthall elsewhere capitalises the same word:
+- 14:7: print "lo! my punishment"; now "My" (the print has "My punishment" at 7:156 and 13:32)
+- 15:99: print "the inevitable"; now "Inevitable" (as Tanzil's edited text)
+- 33:43: print "He it is who"; now "Who" (the print has "He it is Who" 23 times in 6–38, "who" 11)
 
 ## 4. Verse numbering in the print
 The text follows Kufi āyah boundaries; the printed numbers differ here: 6:73 = printed 73 + 74 (print has 166 verses); 10:1 = printed 1 ("Alif. Lâm. Râ.") + 2 (110); 18:18 = printed 18 + 19 (111); 36:34–35 = printed 34 (82; so 36:35 starts mid-sentence, lower case "that they may eat…", as printed); 38:1 = printed 1 ("Ṣad.") + 2 (89). Everywhere else the numbers match.

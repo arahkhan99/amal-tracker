@@ -28,9 +28,9 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Until the very end
 - **Theme:** Steadfastness and consistency
 - **Arabic:** وَاعْبُدْ رَبَّكَ حَتّٰي يَاْتِيَكَ الْيَقِيْنُ ۝٩٩ࣖ
-- **Text:** And serve thy Lord till the inevitable cometh unto thee.
+- **Text:** And serve thy Lord till the Inevitable cometh unto thee.
 - **Source:** Qurʾān 15:99 (Al-Hijr, "The Rock")
-- **Note:** "the inevitable" renders al-yaqīn, usually understood as death; the reviewer may want to confirm the wording suits a card.
+- **Note:** "the Inevitable" renders al-yaqīn, usually understood as death; the reviewer may want to confirm the wording suits a card.
 
 ### A04
 - **Title:** Remember Me
@@ -57,7 +57,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Thanks brings more
 - **Theme:** Gratitude
 - **Arabic:** وَاِذْ تَاَذَّنَ رَبُّكُمْ لَىِٕنْ شَكَرْتُمْ لَاَزِيْدَنَّكُمْ وَلَىِٕنْ كَفَرْتُمْ اِنَّ عَذَابِيْ لَشَدِيْدٌ ۝٧
-- **Text:** And when your Lord proclaimed: If ye give thanks, I will give you more; but if ye are thankless, lo! my punishment is dire.
+- **Text:** And when your Lord proclaimed: If ye give thanks, I will give you more; but if ye are thankless, lo! My punishment is dire.
 - **Source:** Qurʾān 14:7 (Ibrāhīm, "Abraham")
 - **Note:** Ends with a warning to the thankless; kept because the āyah is mainly about gratitude.
 
@@ -166,7 +166,7 @@ Themes (count): Provision for the Ākhirah 6 · Hope in Allah’s mercy 6 · Ste
 - **Title:** Remember Him much
 - **Theme:** Dhikr
 - **Arabic:** يٰٓاَيُّهَا الَّذِيْنَ اٰمَنُوا اذْكُرُوا اللّٰهَ ذِكْرًا كَثِيْرًا ۝٤١ۙ وَّسَبِّحُوْهُ بُكْرَةً وَّاَصِيْلًا ۝٤٢ هُوَ الَّذِيْ يُصَلِّيْ عَلَيْكُمْ وَمَلٰ࢜ىِٕكَتُهٗ لِيُخْرِجَكُمْ مِّنَ الظُّلُمٰتِ اِلَي النُّوْرِؕ وَكَانَ بِالْمُو͏ٔ͏ْمِنِيْنَ رَحِيْمًا ۝٤٣
-- **Text:** O ye who believe! Remember Allah with much remembrance. And glorify Him early and late. He it is who blesseth you, and His angels (bless you), that He may bring you forth from darkness unto light; and He is Merciful to the believers.
+- **Text:** O ye who believe! Remember Allah with much remembrance. And glorify Him early and late. He it is Who blesseth you, and His angels (bless you), that He may bring you forth from darkness unto light; and He is Merciful to the believers.
 - **Source:** Qurʾān 33:41–43 (Al-Ahzāb, "The Clans")
 
 ### A23
