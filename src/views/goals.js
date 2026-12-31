@@ -444,7 +444,7 @@ function maxOf() {
   if (D.pattern === "week" && GL.isBinary(g)) return 7;
   if (D.src === "prayers" && !D.p?.p) return 5;
   if (D.src === "adhkar") return D.p?.which ? 1 : 2;
-  if (D.src === "tasbih" && GL.TB_SETS[D.p?.unit]) return GL.TB_SETS[D.p.unit].per - 1; // sets a day (goals-data.SET_UNITS)
+  if (D.src === "tasbih" && GL.TB_SETS[D.p?.unit]) return GL.TB_SETS[D.p.unit].per - 1; // sets a day (33: plenty)
   return 1e5;
 }
 function fixDraft() {

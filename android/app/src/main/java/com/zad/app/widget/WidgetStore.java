@@ -20,7 +20,8 @@ import org.json.JSONObject;
  * - "tasbihQueue": the tasbīḥ +1 / Undo / ⇄ from the tasbīḥ widget and the counting notification (src/tasbih-widget.js):
  *   { id, kind: "tb", def, unit, delta: 1|-1, day, at, src } or { id, kind: "tbsel", def, step: null, at, src }. A queue
  *   of its own (a long count can't push prayer logs out); getPending returns it as `tasbih`, clearPending clears ids
- *   from both. Storing a snapshot drops the ids its tasbih.merged lists (the app has counted them), in the same step.
+ *   from both. Storing a snapshot drops the ids its tasbih.merged lists (the app has counted them), in the same step,
+ *   under the lock a tap reads the snapshot and the queue in (appendTb). At most MAX_TB entries: then a tap is refused.
  * - "tasbihStopped": when the counting notification was last stopped (Stop, swiped away, or a set finished outside
  *   the app); it shows again once the app counts after that (TasbihModel notify).
  * (Up to Dec 2026 a "lastTap" entry drove a "ʿAsr logged ✓ · Undo" step; nothing reads it any more.)
@@ -31,8 +32,12 @@ public final class WidgetStore {
     public static final String KEY_PENDING = "pendingLogs";
     public static final String KEY_TB = "tasbihQueue";
     static final String KEY_TB_STOPPED = "tasbihStopped";
-    /** A long count with the app never opened keeps its newest entries (several sets of 1,000 fit). */
-    static final int MAX_TB = 3000;
+    /**
+     * The most entries the tasbīḥ queue holds (src/tasbih-widget.js TB_QUEUE_MAX, iOS TasbihQueue.maxEntries: keep them
+     * the same). About 1.6 MB of JSON when full (ten sets of 1,000 without opening Zad). Once full a tap is refused, and
+     * the widget and notification say "Open Zad to keep counting": a counted tap is never dropped.
+     */
+    static final int MAX_TB = 10000;
     /** A runaway queue (the app never opened for months) keeps its newest entries. */
     static final int MAX_PENDING = 500;
     private static final Object LOCK = new Object();
@@ -168,22 +173,29 @@ public final class WidgetStore {
         }
     }
 
-    /** Works out the entry to queue from the queue as it is (under the lock), or null for none. */
-    interface TbDecide { JSONObject decide(JSONArray queue); }
+    /**
+     * Works out the entry to queue from the snapshot JSON (may be null) and the queue, both as they are under the lock,
+     * or null for none.
+     */
+    interface TbDecide { JSONObject decide(String snapshotJson, JSONArray queue); }
 
-    /** Locked read-modify-write of the tasbīḥ queue; returns the entry appended, or null. */
+    /** Whether the tasbīḥ queue is full (MAX_TB): a tap is then refused (tbQueueFull in src/tasbih-widget.js). */
+    static boolean tbFull(JSONArray queue) { return queue != null && queue.length() >= MAX_TB; }
+
+    /**
+     * Locked read-modify-write of the tasbīḥ queue; returns the entry appended, or null (none, or the queue full).
+     * The snapshot is read inside the same lock as the queue: write() stores a snapshot and drops its merged ids from
+     * the queue under this lock, so the pair `decide` sees always belongs together (never an old snapshot with a queue
+     * already trimmed, which would count a tap twice over or on the wrong step).
+     */
     static JSONObject appendTb(Context c, TbDecide d) {
         synchronized (LOCK) {
             JSONArray all = tasbihQueue(c);
-            JSONObject e = d.decide(all);
+            if (tbFull(all)) return null; // never drop an older tap to make room: the widget says "Open Zad to keep counting"
+            JSONObject e = d.decide(read(c), all);
             if (e == null) return null;
             all.put(e);
-            JSONArray keep = all;
-            if (all.length() > MAX_TB) {
-                keep = new JSONArray();
-                for (int i = all.length() - MAX_TB; i < all.length(); i++) keep.put(all.opt(i));
-            }
-            prefs(c).edit().putString(KEY_TB, keep.toString()).commit();
+            prefs(c).edit().putString(KEY_TB, all.toString()).commit();
             return e;
         }
     }

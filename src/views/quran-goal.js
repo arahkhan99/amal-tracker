@@ -130,7 +130,7 @@ A.qgSave = () => {
   closeSheet(); commit(); toast(Q.saved);
 };
 A.qgClear = () => {
-  const was = S.settings.quranGoal;
+  const was = goalOf(S); // (the goal as both screens read it: goal "quran", src/quran-goal.js goalOf)
   setGoal(S, null); closeSheet(); commit();
   toast(Q.cleared, { undo: () => { setGoal(S, was); commit(); } }); // through setGoal, so Progress → Goals gets it back too
 };

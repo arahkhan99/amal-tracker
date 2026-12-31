@@ -36,8 +36,9 @@ import org.json.JSONObject;
  * (5, 10, 15, 20 or 30 min) is chosen in the app's Settings; each reminder carries the one it was made with
  * (extra.snooze.ms) and a button type titled with it ("zad-prayer-m-s15" says "Snooze 15 min"; every length's types are
  * registered at once), so a reminder made before a change of length still does what its button says, and so does its
- * snoozed copy, which keeps both. Since 31 Dec 2026 the log buttons (In congregation / On time on the prayer-time
- * reminder, On time on the before-it-ends one, and on their snoozed copies) don't open the app either: they are
+ * snoozed copy, which keeps both. Since 31 Dec 2026 the log buttons (Jamāʿah / On time on the prayer-time
+ * reminder, On time on the before-it-ends one, Jumuʿah / Prayed Zuhr on both on Jumuʿah, and on their snoozed copies;
+ * their titles come from the registered type, their ids are always congregation / ontime) don't open the app either: they are
  * broadcasts to LogActionReceiver, which queues the log, takes away the prayer's other reminders and redraws.
  *
  * The reminders are @capacitor/local-notifications alarms, and that plugin makes every notification button open the
@@ -117,7 +118,7 @@ public class ReminderSnooze extends BroadcastReceiver {
         }
     }
 
-    /** Whether a button type has a button handled here: Snooze, In congregation or On time. */
+    /** Whether a button type has a button handled here: Snooze, or a log one (congregation / ontime, whatever its title). */
     private static boolean hasOurButtons(NotificationStorage storage, String typeId) {
         if (typeId == null) return false;
         for (NotificationAction a : storage.getActionGroup(typeId)) if (SNOOZE_ACTION_ID.equals(a.getId()) || isLog(a.getId())) return true;

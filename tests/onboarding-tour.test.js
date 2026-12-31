@@ -224,7 +224,7 @@ describe("the tour on Today", () => {
     expect(el.innerHTML).toContain(TOUR.finP(10));
     // the reminder's own words and real buttons (notify.js), Snooze included
     expect(el.innerHTML).toContain(`<b class="ti">${NOTIFY.prayerTitle("ʿAsr")}</b><p class="bd">${NOTIFY.prayerBody("ʿAsr").replaceAll("'", "&#39;")}</p>`);
-    expect(el.innerHTML).toContain("<span>In congregation</span><span>On time</span><span>Snooze 10 min</span>");
+    expect(el.innerHTML).toContain("<span>Jamāʿah</span><span>On time</span><span>Snooze 10 min</span>"); // the notification bar's word (31 Dec 2026)
     expect(el.innerHTML).toContain("Press and hold the Zad icon for shortcuts.");
     expect(el.innerHTML).not.toContain("Siri"); // not an iPhone
     A.tourEnd();

@@ -3,6 +3,7 @@
 // Undo / ⇄), the merge of the native queue into S (once each, on its own day), hideName, the counting session, and
 // the pending.js pass that merges it with the prayer queue.
 import { describe, it, expect } from "vitest";
+import fs from "node:fs";
 import * as store from "../src/store.js";
 import * as tb from "../src/tasbih.js";
 import { timesFor } from "../src/times.js";
@@ -12,6 +13,7 @@ import { mergePendingLogs } from "../src/pending.js";
 import {
   buildTasbihSnapshot, tasbihWidgetModel, tbState, tbWindow, tbRing, tbTapEntry, tbUndoEntry, tbSwitchEntry, validTbEntry,
   applyTasbihQueue, loadTbSeen, saveTbSeen, getSession, setSession, markCounting, mergedIds, setMergedIds, TB_LABELS,
+  TB_DAYS, TB_QUEUE_MAX, TB_SEEN_MAX, tbFallback,
 } from "../src/tasbih-widget.js";
 
 // tests run in America/Chicago (vite.config.js), so the place is Chicago too
@@ -46,7 +48,11 @@ describe("the snapshot (snapshot.tasbih)", () => {
     expect(t.defs.map(d => d.id)).toEqual(["fatimah", "three", "tahlil", "c-k1"]);
     expect(t.defs[0].steps[0]).toEqual({ unit: "fatimah.subhan", name: "Subḥānallāh", target: 33, rounds: 1 });
     expect(t.defs[3]).toMatchObject({ name: "Istighfār after ʿIshāʾ", free: false, steps: [{ unit: "c-k1", target: 100, rounds: 3 }] });
-    expect(t.days.map(d => d.key)).toEqual(["2026-11-19", "2026-11-20", "2026-11-21"]);
+    // a week and a day (TB_DAYS), so nights counted without opening the app keep their real Fajr
+    expect(t.days.map(d => d.key)).toEqual(["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"]);
+    expect(t.days.length).toBe(TB_DAYS);
+    expect(t.days[7].until).toBe(fajr(new Date(2026, 10, 27)));
+    expect(JSON.stringify(t.days).length).toBeLessThan(800); // small: the whole widget snapshot stays under 7 kB (widgets.test.js)
     expect(t.days[0].counts).toEqual({ "three.durud": 1 });
     // each tasbīḥ day ends at the next morning's Fajr
     expect(t.days[0].until).toBe(fajr(new Date(2026, 10, 20)));
@@ -172,8 +178,45 @@ describe("what the widgets show (tasbihWidgetModel, the native ports' reference)
     expect(tasbihWidgetModel(snap, q, nextFajr - 1000).count).toBe(15);
     expect(tasbihWidgetModel(snap, q, nextFajr + 1000)).toMatchObject({ key: "2026-11-20", count: 0 });
     expect(widgetTaps(snap, q, 1, nextFajr + 2000).entry.day).toBe("2026-11-20");
-    const far = +new Date(2026, 10, 25, 12);
-    expect(tbWindow(snap, far)).toMatchObject({ key: "2026-11-25", stale: true });
+    const far = +new Date(2026, 11, 5, 12);
+    expect(tbWindow(snap, far)).toMatchObject({ key: "2026-12-05", stale: true, counts: {} });
+  });
+  it("past the snapshot's last day, a count before Fajr still goes to the day before (the last Fajr's time of day)", () => {
+    const S = fresh(), snap = buildTasbihSnapshot(S, NOON), q = [];
+    const lastFajr = new Date(snap.days[snap.days.length - 1].until); // Fajr on 27 Nov, the end of the last window
+    expect(lastFajr.getDate()).toBe(27);
+    const at = (d, h, m = 0) => +new Date(2026, 11, d, h, m);
+    // 3 am on 5 Dec, a week after the snapshot ran out: still the night of the 4th
+    expect(tbWindow(snap, at(5, 3))).toMatchObject({ key: "2026-12-04", stale: true });
+    expect(tbWindow(snap, at(5, 3)).until).toBe(+new Date(2026, 11, 5, lastFajr.getHours(), lastFajr.getMinutes(), lastFajr.getSeconds(), lastFajr.getMilliseconds()));
+    expect(widgetTaps(snap, q, 1, at(5, 3)).entry.day).toBe("2026-12-04");
+    // after that Fajr time: the calendar day, until the next morning's
+    expect(tbWindow(snap, at(5, 9))).toMatchObject({ key: "2026-12-05", stale: true });
+    expect(new Date(tbWindow(snap, at(5, 9)).until).getDate()).toBe(6);
+    expect(widgetTaps(snap, q, 1, at(5, 9)).entry.day).toBe("2026-12-05");
+    // each day counts on its own: 1 on the night of the 4th, 1 on the 5th
+    expect(tasbihWidgetModel(snap, q, at(5, 9) + 10).count).toBe(1);
+    // no window to go by (or no prayer times: days ending at midnight): the calendar day
+    expect(tbFallback([], at(5, 3))).toEqual({ key: "2026-12-05", until: Infinity });
+    expect(tbFallback([{ key: "2026-11-19", until: +new Date(2026, 10, 20) }], at(5, 3))).toMatchObject({ key: "2026-12-05" });
+  });
+  it("a full queue refuses the tap (Open Zad to keep counting) and never drops a counted one", () => {
+    const S = fresh(), snap = buildTasbihSnapshot(S, NOON);
+    const q = Array.from({ length: TB_QUEUE_MAX - 1 }, (_, i) => ({ id: `f${i}`, kind: "tb", def: "tahlil", unit: "tahlil", delta: 1, day: KEY, at: +NOON + i, src: "widget" }));
+    expect(tasbihWidgetModel(snap, q, +NOON + 1e6).full).toBe(false);
+    const last = tbTapEntry(snap, q, +NOON + 1e6, { id: "last" });
+    expect(last).not.toBeNull();
+    q.push(last.entry);
+    expect(q.length).toBe(TB_QUEUE_MAX);
+    const m = tasbihWidgetModel(snap, q, +NOON + 1e6 + 1);
+    expect(m.full).toBe(true);
+    expect(m.labels.full).toBe("Open Zad to keep counting");
+    for (const f of [tbTapEntry, tbUndoEntry, tbSwitchEntry]) expect(f(snap, q, +NOON + 1e6 + 2, { id: "x" })).toBeNull();
+    expect(q[0].id).toBe("f0"); // the oldest tap is still there
+    // a full queue is about 1.6 MB of JSON (TB_QUEUE_MAX's note), and the app can remember every id of it as merged
+    const real = Array.from({ length: 100 }, () => ({ id: crypto.randomUUID(), kind: "tb", def: "fatimah", unit: "fatimah.subhan", delta: 1, day: KEY, at: +NOON, src: "widget" }));
+    expect(JSON.stringify(real).length * TB_QUEUE_MAX / 100).toBeLessThan(1.8e6);
+    expect(TB_SEEN_MAX).toBeGreaterThan(TB_QUEUE_MAX);
   });
   it("entries the snapshot already has (merged) are not counted again", () => {
     const S = fresh(), snap = buildTasbihSnapshot(S, NOON), q = [];
@@ -334,5 +377,42 @@ describe("the counting session and the link", () => {
     expect(deepLink.tasbih()).toBe("zad://tasbih");
     expect(parseDeepLink("zad://tasbih")).toEqual({ kind: "tasbih" });
     expect(dkey(NOON)).toBe(KEY);
+  });
+});
+
+// The Java and Swift ports can't run here: these check, in their source, the review fixes of 31 Dec 2026 (the snapshot
+// read with the queue under one lock, a full queue refusing the tap, the fallback day). The iPhone side is unbuilt here.
+describe("the native ports follow the reference", () => {
+  const read = p => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  const store = read("android/app/src/main/java/com/zad/app/widget/WidgetStore.java");
+  const recv = read("android/app/src/main/java/com/zad/app/widget/TasbihActionReceiver.java");
+  const jm = read("android/app/src/main/java/com/zad/app/widget/TasbihModel.java");
+  const ju = read("android/app/src/main/java/com/zad/app/widget/TasbihUpdater.java");
+  const sm = read("ios/App/ZadWidget/TasbihModel.swift"), sw = read("ios/App/ZadWidget/TasbihWidget.swift");
+  it("a tap reads the snapshot inside the queue's lock (never an old snapshot with a trimmed queue)", () => {
+    expect(store).toMatch(/synchronized \(LOCK\) \{\s+JSONArray all = tasbihQueue\(c\);\s+if \(tbFull\(all\)\) return null;[^\n]*\n\s+JSONObject e = d\.decide\(read\(c\), all\);/);
+    expect(recv).not.toContain("TasbihModel.parse(WidgetStore.read(c))");
+    expect(recv).toContain("WidgetStore.appendTb(c, (json, q) -> {");
+    expect(sm).toMatch(/PendingStore\.withLock \{[^}]*var entries = raw\(\)\s+guard !isFull\(entries\), let tb = TasbihStore\.load\(\), let e = decide\(tb, entries\)/);
+    expect(sm).not.toMatch(/if let tb = TasbihStore\.load\(\) \{\s+added = TasbihQueue\.append/);
+  });
+  it("the same queue cap everywhere; full refuses (nothing dropped) and says Open Zad to keep counting", () => {
+    expect(store).toContain(`static final int MAX_TB = ${TB_QUEUE_MAX};`);
+    expect(sm).toContain(`static let maxEntries = ${TB_QUEUE_MAX}`);
+    expect(store).not.toMatch(/all\.length\(\) - MAX_TB/); // no oldest-first trimming
+    expect(sm).not.toContain("entries.suffix(maxEntries)");
+    expect(jm).toContain(`DEFAULT_LABELS.put("full", "${TB_LABELS.full}");`);
+    expect(sm).toContain(`"full": "${TB_LABELS.full}"`);
+    expect(jm).toContain("m.full = WidgetStore.tbFull(queue);");
+    expect(ju).toContain('String kicker = m.full ? m.snap.label("full") : m.kicker;');
+    expect(ju).toContain('String text = m.full ? m.snap.label("full") : m.kicker;');
+    expect(sm).toContain("full: TasbihQueue.isFull(queue), labels: L)");
+    expect(sw).toContain('if let k = m.full ? m.label("full") : m.kicker');
+  });
+  it("past the snapshot, the before-Fajr rule by the last Fajr's time of day", () => {
+    expect(jm).toMatch(/Window last = s\.days\.isEmpty\(\) \? null : s\.days\.get\(s\.days\.size\(\) - 1\);/);
+    expect(jm).toMatch(/if \(now < today\) \{[\s\S]*?y\.add\(Calendar\.DAY_OF_MONTH, -1\);/);
+    expect(sm).toContain("return fallback(days, nowMs)");
+    expect(sm).toMatch(/if nowMs < todayMs \{\s+let y = cal\.date\(byAdding: \.day, value: -1, to: now\) \?\? now/);
   });
 });

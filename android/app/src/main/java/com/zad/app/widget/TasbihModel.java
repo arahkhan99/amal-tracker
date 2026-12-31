@@ -1,6 +1,7 @@
 package com.zad.app.widget;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -69,12 +70,14 @@ final class TasbihModel {
         DEFAULT_LABELS.put("countOne", "Count one");
         DEFAULT_LABELS.put("undoOne", "Undo one");
         DEFAULT_LABELS.put("open", "Open Zad to use the counter");
+        DEFAULT_LABELS.put("full", "Open Zad to keep counting"); // the queue is full (WidgetStore.MAX_TB)
     }
 
     // ---------- the model's fields (tasbihWidgetModel) ----------
     String key, id, name, dhikr, kicker, countLabel, title, vibrate;
     int count, target, n, total, step, steps, round, rounds, sets;
-    boolean free, hidden, notify;
+    /** full: the queue is full, so taps are refused until the app merges it (the widget says label "full"). */
+    boolean free, hidden, notify, full;
     int ringN, ringOn;
     int[] ringSeps;
     double progress;
@@ -170,12 +173,39 @@ final class TasbihModel {
         return !unit.isEmpty() && unit.length() <= 40 && (delta == 1 || delta == -1) && e.optString("day", "").matches("\\d{4}-\\d{2}-\\d{2}");
     }
 
+    /** tbWindow: the first tasbīḥ day not over yet, else (stale, no counts) tbFallback. */
     static Window window(Snap s, long now) {
         for (Window w : s.days) if (now < w.until) return w;
         Window w = new Window();
-        w.key = WidgetModel.dayKey(now);
-        w.until = Long.MAX_VALUE;
         w.stale = true;
+        Window last = s.days.isEmpty() ? null : s.days.get(s.days.size() - 1);
+        if (last == null || last.until <= 0) {
+            w.key = WidgetModel.dayKey(now);
+            w.until = Long.MAX_VALUE;
+            return w;
+        }
+        // tbFallback: past the snapshot's last day, still before Fajr is the day before, with Fajr at the time of day of
+        // the last known one (the last window's end), so a count at 3 am never lands on the new calendar day
+        Calendar f = Calendar.getInstance();
+        f.setTimeInMillis(last.until);
+        Calendar fajr = Calendar.getInstance();
+        fajr.setTimeInMillis(now);
+        fajr.set(Calendar.HOUR_OF_DAY, f.get(Calendar.HOUR_OF_DAY));
+        fajr.set(Calendar.MINUTE, f.get(Calendar.MINUTE));
+        fajr.set(Calendar.SECOND, f.get(Calendar.SECOND));
+        fajr.set(Calendar.MILLISECOND, f.get(Calendar.MILLISECOND));
+        long today = fajr.getTimeInMillis();
+        if (now < today) {
+            Calendar y = Calendar.getInstance();
+            y.setTimeInMillis(now);
+            y.add(Calendar.DAY_OF_MONTH, -1);
+            w.key = WidgetModel.dayKey(y.getTimeInMillis());
+            w.until = today;
+        } else {
+            w.key = WidgetModel.dayKey(now);
+            fajr.add(Calendar.DAY_OF_MONTH, 1);
+            w.until = fajr.getTimeInMillis();
+        }
         return w;
     }
 
@@ -285,6 +315,7 @@ final class TasbihModel {
         m.progress = def.free ? 0 : (double) p.inRound / p.target;
         m.notify = s.notify && s.session > 0 && stoppedAt < s.session && st.key.equals(s.sessionKey);
         m.vibrate = "round".equals(s.vibrate) || "off".equals(s.vibrate) ? s.vibrate : "every";
+        m.full = WidgetStore.tbFull(queue);
         return m;
     }
 

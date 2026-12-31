@@ -103,19 +103,8 @@ function cleanGoal(id, x) {
   if (out.end !== undefined && !isKey(out.end)) delete out.end;
   if (out.rem !== undefined && !/^\d{2}:\d{2}$/.test(out.rem)) delete out.rem;
   if (out.p !== undefined && !isObj(out.p)) delete out.p;
-  if (out.src === "tasbih" && SET_UNITS[out.p?.unit]) out.t = out.t.map(e => setsTarget(e, SET_UNITS[out.p.unit]));
-  return out;
-}
-/**
- * Tasbīḥ Fāṭimah goals count whole sets (goals.TB_SETS; the number here is its last step, Allāhu akbar 34, from
- * src/tasbih.js PRESETS). A goal made before that kept the count (34 for one set): read it as sets (34 → 1). A set
- * target is never 34 or more (the set-goal sheet stops at 33), so this only ever changes an old count.
- */
-export const SET_UNITS = { "fatimah.takbir": 34 };
-function setsTarget(e, per) {
-  if (!(e.n >= per)) return e;
-  const out = { ...e, n: Math.max(1, Math.round(e.n / per)) };
-  if (out.s) { out.s = Math.round(out.s / per); if (!(out.s > out.n)) delete out.s; }
+  // (Tasbīḥ Fāṭimah goals are made in whole sets by the set-goal sheet, views/goals.js openSetGoal. Their targets are kept
+  // as stored: no build that made them in counts ever reached anyone, so nothing is converted on load or merge.)
   return out;
 }
 /**
@@ -310,7 +299,22 @@ export function dismissStart(S, key) { listOf(S); S.goals.nn = key; }
  * one Qurʾān goal: Progress → Goals shows it as goal id "quran", and both the reader's sheet and the Goals sheet change it
  * through quran-goal.setGoal, which calls noteQuran here so its dated targets are kept. A goal set before goals existed
  * (no entry yet) shows from S.createdKey with its current target (quranEntry), until it is next changed.
+ * ONE SOURCE: the goal entry keeps the reader's goal itself as p.q, and quran-goal.goalOf reads that (quranStored), not
+ * S.settings.quranGoal: the settings sync whole by S.updatedAt and the goal by its own u, so after two phones merge they
+ * could otherwise disagree. S.settings.quranGoal is still written (data from before, an older app version).
  */
+/**
+ * The reader's goal as stored (unchecked; quran-goal.goalOf checks it): goal "quran"'s p.q; null when that goal was
+ * removed (ended or deleted); else, no such goal or one made before p.q was kept, S.settings.quranGoal.
+ */
+export function quranStored(S) {
+  const g = goalsOf(S).quran;
+  if (isObj(g)) {
+    if (g.del || g.end) return null;
+    if (isObj(g.p?.q)) return g.p.q;
+  }
+  return isObj(S?.settings?.quranGoal) ? S.settings.quranGoal : null;
+}
 const QUNITS = ["pages", "juz", "min"];
 /** The target entry fields for a reader goal (a plan: its first pace in pages a day). */
 function quranSpec(q) {
@@ -344,8 +348,9 @@ export function noteQuran(S, prev, next, key, now = Date.now()) {
     if (v) { delete v.virtual; v.u = now; list.quran = v; cur = v; }
   }
   if (!sp) { if (cur && !(cur.end && cur.end <= key)) removeGoal(S, "quran", key, now); return; }
-  const fields = { n: sp.n, per: sp.per, un: sp.un, dw: null };
-  if (cur && !(cur.end && cur.end <= key)) { changeGoal(S, "quran", fields, key, now); return; }
-  addGoal(S, { id: "quran", src: "quran", p: { unit: sp.un }, ...fields, from: cur?.from || "reader" }, key, now);
+  // p.q: the reader's goal itself, so the goal (merged by its own u) is the one place both screens read (quranStored)
+  const fields = { n: sp.n, per: sp.per, un: sp.un, dw: null }, p = { unit: sp.un, q: JSON.parse(JSON.stringify(next)) };
+  if (cur && !(cur.end && cur.end <= key)) { changeGoal(S, "quran", { ...fields, p }, key, now); return; }
+  addGoal(S, { id: "quran", src: "quran", p, ...fields, from: cur?.from || "reader" }, key, now);
   if (list.quran) delete list.quran.end;
 }

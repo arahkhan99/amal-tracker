@@ -380,17 +380,21 @@ struct ActionArea: View {
     var body: some View {
         switch m.action {
         case .buttons:
-            if compact || m.sister {
-                LogButton(m: m, status: "ontime") {
-                    Pill(text: m.label("onTime"), icon: "checkmark", bg: pal.primaryBg, fg: pal.primaryInk, height: compact ? 38 : 44)
+            // Jamāʿah · On time (sisters: On time); on Jumuʿah Jumuʿah · Prayed Zuhr; the small one: On time, or on
+            // Jumuʿah Jumuʿah (WidgetModel.buttons)
+            let btns = m.buttons(jumuah: m.focusJumuah, solo: compact)
+            if btns.count == 1, let b = btns.first {
+                LogButton(m: m, status: b.status) {
+                    Pill(text: b.label, icon: b.status == "congregation" ? "person.2" : "checkmark", bg: pal.primaryBg, fg: pal.primaryInk,
+                         height: compact ? 38 : 44)
                 }
-            } else {
+            } else if btns.count == 2 {
                 HStack(spacing: 8) {
-                    LogButton(m: m, status: "congregation") {
-                        Pill(text: m.label("congregation"), icon: "person.2", bg: pal.primaryBg, fg: pal.primaryInk, height: 44)
+                    LogButton(m: m, status: btns[0].status) {
+                        Pill(text: btns[0].label, icon: "person.2", bg: pal.primaryBg, fg: pal.primaryInk, height: 44)
                     }
-                    LogButton(m: m, status: "ontime") {
-                        Pill(text: m.label("onTime"), icon: "checkmark", bg: pal.secondaryBg, fg: pal.secondaryInk, height: 44)
+                    LogButton(m: m, status: btns[1].status) {
+                        Pill(text: btns[1].label, icon: "checkmark", bg: pal.secondaryBg, fg: pal.secondaryInk, height: 44)
                     }
                 }
             }
@@ -722,15 +726,15 @@ struct PrayerRow: View {
     @ViewBuilder
     private var trailing: some View {
         if open && m.action == .buttons {
+            // Jamāʿah · On time (sisters: On time); on Jumuʿah Jumuʿah · Prayed Zuhr (WidgetModel.buttons)
+            let btns = m.buttons(jumuah: x.jumuah)
             HStack(spacing: 6) {
-                if !m.sister {
-                    LogButton(m: m, status: "congregation") {
-                        Pill(text: m.label("congregation"), bg: pal.primaryBg, fg: pal.primaryInk, height: 32, size: 14, expand: false)
+                ForEach(Array(btns.enumerated()), id: \.offset) { k, b in
+                    let first = k == 0
+                    LogButton(m: m, status: b.status) {
+                        Pill(text: b.label, bg: first ? pal.primaryBg : pal.secondaryBg,
+                             fg: first ? pal.primaryInk : pal.secondaryInk, height: 32, size: 14, expand: false)
                     }
-                }
-                LogButton(m: m, status: "ontime") {
-                    Pill(text: m.label("onTime"), bg: m.sister ? pal.primaryBg : pal.secondaryBg,
-                         fg: m.sister ? pal.primaryInk : pal.secondaryInk, height: 32, size: 14, expand: false)
                 }
             }
         } else if open && m.action == .remembrance {

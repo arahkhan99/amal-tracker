@@ -4,16 +4,22 @@ import { PRAYERS, dkey, addDays, fmt12 } from "./util.js";
 import { getDay, statusOf, amalForDay, genderOf } from "./store.js";
 import { timesFor, windowEnd, ishaBestBefore, madeUpDeadline } from "./times.js";
 import { seerahFor } from "./reflections.js";
-import { NOTIFY, prayerName } from "./strings.js";
+import { NOTIFY, PRAYER_NAME, prayerName } from "./strings.js";
 import { isOn } from "./features.js";
 import { goalReminders } from "./goals.js";
 
 const DAYS_AHEAD = 7;
+/** Whether prayer `p` on `date` shows as Jumuʿah (exactly prayerName's rule: Zuhr, a Friday, settings.jumuah on). */
+const isJumuahName = (p, date, jumuah) => prayerName(p, { date, jumuah }) === PRAYER_NAME.Jumuah;
 
 /*
  * One-tap buttons on the reminders. The prayer-time one ("ʿAsr time"): brothers (and "prefer not to say") get
- * In congregation and On time, sisters On time. The before-it-ends one ("ʿAsr window ends in 15 min", 24 Dec 2026):
- * On time for everyone (no In congregation near the end). A button logs through the pending-log rules (pending.js:
+ * Jamāʿah (logs in congregation; "In congregation" was too long on the notification bar, 31 Dec 2026) and On time,
+ * sisters On time. The before-it-ends one ("ʿAsr window ends in 15 min", 24 Dec 2026): On time for everyone (no
+ * Jamāʿah near the end). On Jumuʿah (Zuhr on a Friday with Jumuʿah on, the rule of prayerName and today.isJumuahRow;
+ * brothers by default, a sister only when she turned it on) both reminders get Jumuʿah (logs congregation) and Prayed
+ * Zuhr (logs on time), as the app's own Jumuʿah row (tap: congregation; "Prayed Zuhr instead" in its sheet), and
+ * Snooze while one fits (ACTION_TYPES.j / js). A button logs through the pending-log rules (pending.js:
  * not before the prayer began, day.first stamped, the same id never twice). An excused day has no reminders at all,
  * so no log buttons either (planNotifications).
  * Since 31 Dec 2026 a log button never opens the app: it logs quietly in the background, the way a widget does.
@@ -27,47 +33,58 @@ const DAYS_AHEAD = 7;
  * after a restart before the re-arm): it applies the log straight away and takes the prayer's other reminders still
  * showing (deliveredFor); the scheduled ones go with the reschedule the log triggers.
  */
-export const NOTIFY_ACTION = { congregation: "In congregation", ontime: "On time", snooze: NOTIFY.snoozeAction };
+export const NOTIFY_ACTION = {
+  congregation: NOTIFY.jamaahAction, ontime: NOTIFY.onTimeAction, snooze: NOTIFY.snoozeAction,
+  // on Jumuʿah: the same two statuses (congregation / ontime), their own titles
+  jumuah: NOTIFY.jumuahAction, prayedZuhr: NOTIFY.prayedZuhrAction,
+};
 export const ACTION_TYPES = {
-  m: "zad-prayer-m", // In congregation, On time
+  m: "zad-prayer-m", // Jamāʿah, On time
   f: "zad-prayer-f", // On time
-  ms: "zad-prayer-m-s", // In congregation, On time, Snooze 10 min (other lengths: snoozeTypes)
+  ms: "zad-prayer-m-s", // Jamāʿah, On time, Snooze 10 min (other lengths: snoozeTypes)
   fs: "zad-prayer-f-s", // On time, Snooze 10 min
   pre: "zad-pre", // the before-window-ends reminder: On time
   pres: "zad-pre-s", // the before-window-ends reminder: On time, Snooze 10 min (until 24 Dec 2026: Snooze only)
+  j: "zad-jumuah", // both Jumuʿah reminders (31 Dec 2026): Jumuʿah, Prayed Zuhr
+  js: "zad-jumuah-s", // both Jumuʿah reminders: Jumuʿah, Prayed Zuhr, Snooze 10 min
 };
 /**
- * The snooze types for a length: { ms, fs, pres }. Each length has its own ids, as the button's title is fixed when a
- * type is registered: 10 min keeps the original ids ("zad-prayer-m-s"), the others add the minutes ("zad-prayer-m-s15").
+ * The snooze types for a length: { ms, fs, pres, js }. Each length has its own ids, as the button's title is fixed when
+ * a type is registered: 10 min keeps the original ids ("zad-prayer-m-s"), the others add the minutes ("zad-prayer-m-s15").
  */
 export function snoozeTypes(min = SNOOZE.min) {
   const sfx = min === SNOOZE.min ? "" : String(min);
-  return { ms: ACTION_TYPES.ms + sfx, fs: ACTION_TYPES.fs + sfx, pres: ACTION_TYPES.pres + sfx };
+  return { ms: ACTION_TYPES.ms + sfx, fs: ACTION_TYPES.fs + sfx, pres: ACTION_TYPES.pres + sfx, js: ACTION_TYPES.js + sfx };
 }
 /**
- * Every type, all snooze lengths at once (18). Registering all of them up front means a change of length never has to
+ * Every type, all snooze lengths at once (24). Registering all of them up front means a change of length never has to
  * re-register: a reminder already posted or scheduled with the old length keeps its type, so its button still says
  * "Snooze 10 min" and does 10 min (extra.snooze.ms), and so does its snoozed copy. Registering only the current length
- * would take the buttons off those (iOS replaces the whole set of categories on each registration).
+ * would take the buttons off those (iOS replaces the whole set of categories on each registration). The Jumuʿah
+ * types are always in the set too, whatever the day, the setting or the gender, for the same reason.
  */
 export function actionTypes() {
   // No button opens the app (31 Dec 2026: the log buttons neither). iOS runs them in the background (ZadSnooze in
   // ZadWidgetsPlugin.swift: a log is queued for the app to merge); Android handles them natively
   // (widget/ReminderSnooze.java, LogActionReceiver.java). requiresAuthentication stays off: a log only queues.
-  const cong = { id: "congregation", title: NOTIFY_ACTION.congregation, foreground: false };
-  const ontime = { id: "ontime", title: NOTIFY_ACTION.ontime, foreground: false };
+  // The Jumuʿah buttons keep the ids congregation / ontime: only their titles differ (what is logged doesn't).
+  const btn = (id, title) => ({ id, title, foreground: false });
+  const cong = btn("congregation", NOTIFY_ACTION.congregation), ontime = btn("ontime", NOTIFY_ACTION.ontime);
+  const jum = btn("congregation", NOTIFY_ACTION.jumuah), zuhr = btn("ontime", NOTIFY_ACTION.prayedZuhr);
   const out = [
     { id: ACTION_TYPES.m, actions: [cong, ontime] },
     { id: ACTION_TYPES.f, actions: [ontime] },
     { id: ACTION_TYPES.pre, actions: [ontime] },
+    { id: ACTION_TYPES.j, actions: [jum, zuhr] },
   ];
   for (const min of SNOOZE_MINS) {
-    const snooze = { id: "snooze", title: NOTIFY_ACTION.snooze(min), foreground: false }, t = snoozeTypes(min);
-    out.push({ id: t.ms, actions: [cong, ontime, snooze] }, { id: t.fs, actions: [ontime, snooze] }, { id: t.pres, actions: [ontime, snooze] });
+    const snooze = btn("snooze", NOTIFY_ACTION.snooze(min)), t = snoozeTypes(min);
+    out.push({ id: t.ms, actions: [cong, ontime, snooze] }, { id: t.fs, actions: [ontime, snooze] }, { id: t.pres, actions: [ontime, snooze] },
+      { id: t.js, actions: [jum, zuhr, snooze] });
   }
   return out;
 }
-/** The action type for a prayer-time notification: sisters get On time only. */
+/** The action type for a prayer-time notification: sisters get On time only (Jumuʿah: pluginNotification, n.jumuah). */
 export const actionTypeFor = S => (genderOf(S) === "f" ? ACTION_TYPES.f : ACTION_TYPES.m);
 
 /*
@@ -80,7 +97,8 @@ export const actionTypeFor = S => (genderOf(S) === "f" ? ACTION_TYPES.f : ACTION
  * - a tap fires the new one at the earlier of now + the length and 5 min before the end; with under a minute left for
  *   that (tapped in the last ~6 minutes) it only puts the reminder away. The native code applies this at tap time
  *   from extra.snooze: { id, end, ms, margin, alt, title }, so the length is the one the reminder was made with; once
- *   no further snooze fits, the copy gets the buttons without Snooze (alt: the prayer-time ones, or On time alone).
+ *   no further snooze fits, the copy gets the buttons without Snooze (alt: the prayer-time ones, On time alone, or on
+ *   Jumuʿah Jumuʿah and Prayed Zuhr).
  * A new length reaches the reminders with the reschedule every settings change makes (and on a second phone with the
  * reschedule after the backup brings the setting over); see actionTypes for the ones already made.
  * The snoozed reminder has one id per prayer and day (snoozeId, 6000-6499; 6000-6999 reserved), so a second snooze
@@ -124,8 +142,9 @@ export function planNotifications(S, now = new Date()) {
       const name = prayerName(p, { date, jumuah });
       const end = windowEnd(date, p, st, t);
       // end / sid / min / snooze: the window's end, the snoozed copy's id, the snooze length, and whether Snooze is
-      // offered (canSnooze)
-      const snz = { end: end.getTime(), sid: snoozeId(dkey(date), p), min };
+      // offered (canSnooze). jumuah: Zuhr shows as Jumuʿah (prayerName's rule), so both reminders' buttons read
+      // Jumuʿah and Prayed Zuhr (pluginNotification), for everyone it shows for.
+      const snz = { end: end.getTime(), sid: snoozeId(dkey(date), p), min, ...(isJumuahName(p, date, jumuah) ? { jumuah: true } : {}) };
       if (st.prayerAlerts && t[p] > now && !logged) {
         // p / date: what the notification's buttons log (actionTypeFor)
         const log = { p, date: dkey(date) }, more = { log, ...snz, snooze: canSnooze(t[p], end, min) };
@@ -135,8 +154,8 @@ export function planNotifications(S, now = new Date()) {
       if (st.preQada && !logged) {
         const at = new Date(end.getTime() - st.leadMin * 60000);
         // prayer: which prayer it is about (reminderMap) and what its On time logs (the same for brothers and sisters:
-        // no In congregation near the end). Snoozed, its title counts the minutes left again ("ends in {m} min",
-        // filled in on the phone at the tap).
+        // no Jamāʿah near the end; on Jumuʿah, Jumuʿah and Prayed Zuhr). Snoozed, its title counts the minutes left
+        // again ("ends in {m} min", filled in on the phone at the tap).
         if (at > now) out.push({ id: 2000 + i * 10 + pi, at, title: NOTIFY.preTitle(name, st.leadMin), body: NOTIFY.preBody(name), prayer: { p, date: dkey(date) },
           ...snz, snooze: canSnooze(at, end, min), snoozeTitle: NOTIFY.preTitle(name, "{m}") });
       }
@@ -214,20 +233,24 @@ export function snoozesToKeep(pending, slots) {
 /**
  * What @capacitor/local-notifications schedules for a planned reminder (typeId: actionTypeFor(S)). Both prayer
  * reminders carry the prayer and day their buttons log (extra.p / extra.date); with Snooze, the snooze types of the
- * reminder's length (n.min, snoozeTypes).
+ * reminder's length (n.min, snoozeTypes). Jumuʿah (n.jumuah, either reminder, brother or sister): Jumuʿah and
+ * Prayed Zuhr, with Snooze while one fits, and the same two once none fits (alt).
  */
 export function pluginNotification(n, typeId, exact) {
   const out = { id: n.id, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true }, isExactNotification: exact, iconColor: "#0F3D2E" };
   const min = SNOOZE_MINS.includes(n.min) ? n.min : SNOOZE.min, st = snoozeTypes(min);
   let alt = null;
-  if (n.log) {
+  const k = n.log || n.prayer;
+  if (k) out.extra = { p: k.p, date: k.date };
+  if (k && n.jumuah) {
+    out.actionTypeId = n.snooze ? st.js : ACTION_TYPES.j;
+    alt = ACTION_TYPES.j;
+  } else if (n.log) {
     out.actionTypeId = n.snooze ? (typeId === ACTION_TYPES.f ? st.fs : st.ms) : typeId;
-    out.extra = { p: n.log.p, date: n.log.date };
     alt = typeId;
   } else if (n.prayer) {
     // the before-it-ends reminder: On time, and Snooze while one fits
     out.actionTypeId = n.snooze ? st.pres : ACTION_TYPES.pre;
-    out.extra = { p: n.prayer.p, date: n.prayer.date };
     alt = ACTION_TYPES.pre;
   }
   // alt: the buttons once no further snooze fits. title: the snoozed copy's title, "{m}" = minutes left.
@@ -313,7 +336,7 @@ async function doSchedule(S) {
   const exact = await exactAlarmsAllowed(LocalNotifications);
   await LocalNotifications.schedule({ notifications: list.map(n => pluginNotification(n, typeId, exact)) });
   // Android: the plugin's buttons always open the app, so the native side re-arms every reminder with buttons (Snooze,
-  // In congregation, On time) with ones that don't (widget/ReminderSnooze.java). Their look and tap stay the plugin's.
+  // Jamāʿah / Jumuʿah, On time / Prayed Zuhr) with ones that don't (widget/ReminderSnooze.java). Their look and tap stay the plugin's.
   if (platform === "android") {
     const ids = list.filter(armed).map(n => n.id);
     try { await loadWidgets(); await widgetsPlugin.armSnooze({ ids }); } catch (e) { console.warn("notify", e); } // older native build: the buttons open the app (onAction)

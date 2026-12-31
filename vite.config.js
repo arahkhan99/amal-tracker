@@ -52,5 +52,6 @@ export default defineConfig({
     }),
   ],
   // Tests use local-time dates for a Chicago sample day, so pin the zone (CI runs in UTC).
-  test: { environment: "node", env: { TZ: "America/Chicago" } },
+  // .claude/ holds helper worktrees (copies of the repo): their tests must not run twice.
+  test: { environment: "node", env: { TZ: "America/Chicago" }, exclude: ["**/node_modules/**", "**/dist/**", ".claude/**"] },
 });

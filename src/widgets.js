@@ -14,13 +14,16 @@
  *   days: [ // yesterday, today, and the next 2 days
  *     { date, hijri, names: {Fajr..Isha}, times: {Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha}, ishaBest,
  *       status: {Fajr: "congregation"|"ontime"|"madeup"|"missed"|"excused"|null, ...},
- *       sunnah: {Fajr: true|false|null, ...}, excused }
+ *       sunnah: {Fajr: true|false|null, ...}, excused,
+ *       jumuah (Zuhr shows as Jumuʿah that day: strings.prayerName's rule; its log buttons then read Jumuʿah and
+ *         Prayed Zuhr, logButtons) }
  *   ],
  *   makeups: number | null (null when the Make-ups module is off),
  *   deeds: { date, done, total, items: [{ name, done }] (first 6) } | null (Good Deeds module off),
  *   labels: { ... } English UI words, so the widgets don't hard-code them,
  *   // One-tap logging (all optional, still version 1; older readers ignore them):
- *   gender: "m" | "f" | null (null is treated as "m": Congregation and On time; "f": On time only),
+ *   gender: "m" | "f" | null (null is treated as "m": Jamāʿah and On time; "f": On time only; on Jumuʿah everyone it
+ *     shows for gets Jumuʿah and Prayed Zuhr: logButtons),
  *   excused: bool (today, when the snapshot was built, is an excused day; kept for older readers. The widgets read
  *     days[].excused, which is right for every day in the snapshot, including the days excused mode carries to),
  *   showTimesOnly: bool (no status, dots or buttons anywhere), ongoingNow: bool (Android "Now" notification),
@@ -45,7 +48,7 @@ import { hijriLabel } from "./hijri.js";
 import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
 import { isOn, toolVisible } from "./features.js";
 import { buildTasbihSnapshot } from "./tasbih-widget.js";
-import { prayerName, DEEDS, STATUS_EXTRA, HOME_X, TODAY, WITR_UI, SHORTCUTS, VOICE } from "./strings.js";
+import { prayerName, PRAYER_NAME, NOTIFY, DEEDS, STATUS_EXTRA, HOME_X, TODAY, WITR_UI, SHORTCUTS, VOICE } from "./strings.js";
 import { witrShown } from "./witr.js";
 
 export const SNAPSHOT_VERSION = 1;
@@ -71,7 +74,11 @@ export const WIDGET_LABELS = {
   stale: "Open Zad to update",
   // One-tap logging (widgets, tile, notifications). {p} is a prayer name, {t} a time.
   onTime: "On time",
-  congregation: "Congregation",
+  congregation: "Congregation", // a logged status (the large widget's rows); the button reads jamaah
+  // The log buttons (31 Dec 2026, the reminders' words: NOTIFY): Jamāʿah and On time; on Jumuʿah, Jumuʿah and Prayed Zuhr
+  jamaah: NOTIFY.jamaahAction,
+  jumuah: NOTIFY.jumuahAction,
+  prayedZuhr: NOTIFY.prayedZuhrAction,
   begins: "{p} begins {t}",
   beginsShort: "Begins {t}",
   remembrance: "Remembrance at prayer time",
@@ -148,7 +155,8 @@ export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged 
     const remember = {};
     for (const p of PRAYERS) if (store.remembered(day, p)) remember[p] = true;
     const excused = excusedOn(S, key);
-    return { date: key, hijri: hijriLabel(d), names, times, ishaBest: +ishaBestBefore(d, settings), status, sunnah, excused, remember, sunnahChips: chipsOfDay(S, key, excused, sunnahOn, off < 0 ? ["Isha"] : PRAYERS) };
+    return { date: key, hijri: hijriLabel(d), names, times, ishaBest: +ishaBestBefore(d, settings), status, sunnah, excused, remember,
+      sunnahChips: chipsOfDay(S, key, excused, sunnahOn, off < 0 ? ["Isha"] : PRAYERS), jumuah: names.Dhuhr === PRAYER_NAME.Jumuah };
   });
   let deeds = null;
   if (isOn(S, "deeds")) {
@@ -237,6 +245,21 @@ export function fmtTime(ms, use24 = false) {
 const fill = (s, p = "", t = "") => s.replace("{p}", p).replace("{t}", t);
 
 /**
+ * The one-tap log buttons of an open prayer, [{ status, label }], as the widgets and the Now notification show them
+ * (the reference for WidgetModel.java / WidgetModel.swift; the reminders' own: notify.js actionTypes). Brothers (and
+ * "prefer not to say"): Jamāʿah, On time; sisters: On time. On Jumuʿah (days[].jumuah, Zuhr) everyone it shows for:
+ * Jumuʿah (logs congregation) and Prayed Zuhr (logs on time), as the app's Jumuʿah row. solo: room for one button (the
+ * small widget, the narrowest large): On time, or on Jumuʿah Jumuʿah (the app's one tap logs congregation there).
+ * L: the labels (WIDGET_LABELS with the snapshot's).
+ */
+export function widgetButtons(L, { sister = false, jumuah = false, solo = false } = {}) {
+  const cong = { status: "congregation", label: L[jumuah ? "jumuah" : "jamaah"] };
+  const on = { status: "ontime", label: L[jumuah ? "prayedZuhr" : "onTime"] };
+  if (jumuah) return solo ? [cong] : [cong, on];
+  return solo || sister ? [on] : [cong, on];
+}
+
+/**
  * One day of the snapshot with the unmerged one-tap queue laid over it (as src/pending.js will apply it).
  * status: what's logged per prayer; remember: remembrance ticked.
  */
@@ -256,6 +279,7 @@ function dayView(d) {
     raw: d, date: d.date, excused: !!d.excused, status, remember, chips,
     time: p => d.times?.[p] || 0,
     name: p => d.names?.[p] || p,
+    jumuah: p => p === "Dhuhr" && !!d.jumuah,
     statusOf(p) { return this.status[p] || (this.excused ? "excused" : null); },
   };
 }
@@ -299,8 +323,9 @@ function overlay(byDate, pending) {
  *         ignoreTimesOnly: the full picture even with "Show times only" on }.
  *
  * mode:
- * - "now": a prayer's time is in and it's open. action "log" (Congregation / On time; sisters On time) or, on an
- *   excused day, "remember" (Remembrance at prayer time) until ticked.
+ * - "now": a prayer's time is in and it's open. action "log" (the buttons: Jamāʿah / On time; sisters On time; on
+ *   Jumuʿah Jumuʿah / Prayed Zuhr: widgetButtons) or, on an excused day, "remember" (Remembrance at prayer time)
+ *   until ticked.
  * - "next": nothing open; the next prayer, "Zuhr begins 11:50", no buttons. After a prayer's time ends, and as soon
  *   as it is logged (a one-tap log too: there is no "logged ✓ · Undo" step on the widgets, a mistaken tap is put
  *   right in the app), the widget moves straight on to the next prayer.
@@ -308,12 +333,13 @@ function overlay(byDate, pending) {
  * the next, so nothing about what's logged shows (action null).
  *
  * { date, hijri, mode, action,
- *   focus: { p, name, date, time, end }, focusTimeLabel, focusEndLabel,
+ *   focus: { p, name, date, time, end, jumuah }, focusTimeLabel, focusEndLabel,
+ *   buttons: [{ status, label }]                  // the log buttons (mode "now", action "log"; else []): widgetButtons
  *   countdownTo, countdown: "1h 24m", countdownLabel: "left · until 16:05" | "to middle of night · 23:10" | "Zuhr begins 11:50",
  *   next: { p, name, time, timeLabel } | null,   // the next prayer to begin (the Now notification's "Next Maghrib 16:05")
  *   logTarget: { p, date } | null,               // what a tap on the widget opens (null: the Today sheet)
  *   gender, sister, excusedToday, showTimesOnly, ongoingNow, lockDots,
- *   prayers: [{ p, name, time, timeLabel, state, sunnah, focus, begun }],
+ *   prayers: [{ p, name, time, timeLabel, state, sunnah, focus, begun, jumuah }],   // jumuah: Zuhr shows as Jumuʿah
  *   prayed, deeds, makeups, nextChange,          // nextChange: the next time the widget must redraw anyway
  *   sunnahOn, chips: { p, date, name, list: [{ id, label, witr, nafl, done }] } | null }
  * chips: what the widgets offer as one-tap sunnah chips (medium in the dots' place, large under the prayer's row):
@@ -367,11 +393,11 @@ export function widgetModel(snap, nowMs, { pending = [], use24 = false, ignoreTi
   let focus, countdownTo, countdownLabel;
   if (mode !== "next") {
     const best = cur.p === "Isha" && cur.day.raw.ishaBest && nowMs < cur.day.raw.ishaBest ? cur.day.raw.ishaBest : null;
-    focus = { p: cur.p, name: cur.day.name(cur.p), date: cur.day.date, time: cur.day.time(cur.p), end: cur.end };
+    focus = { p: cur.p, name: cur.day.name(cur.p), date: cur.day.date, time: cur.day.time(cur.p), end: cur.end, jumuah: cur.day.jumuah(cur.p) };
     countdownTo = best || cur.end;
     countdownLabel = best ? `${L.toMiddle} · ${fmt(best)}` : `${L.left} · ${L.until} ${fmt(cur.end)}`;
   } else {
-    focus = { p: next.p, name: next.day.name(next.p), date: next.day.date, time: next.day.time(next.p), end: 0 };
+    focus = { p: next.p, name: next.day.name(next.p), date: next.day.date, time: next.day.time(next.p), end: 0, jumuah: next.day.jumuah(next.p) };
     countdownTo = focus.time;
     countdownLabel = fill(L.begins, focus.name, fmt(focus.time));
   }
@@ -380,7 +406,7 @@ export function widgetModel(snap, nowMs, { pending = [], use24 = false, ignoreTi
     const s = today.statusOf(p), begun = t(p) <= nowMs;
     const inWindow = cur?.day === today && cur.p === p;
     const state = s || (inWindow ? "now" : begun ? "due" : "upcoming");
-    return { p, name: today.name(p), time: t(p), timeLabel: fmt(t(p)), state, sunnah: today.raw.sunnah?.[p] ?? null, focus: focus.date === today.date && focus.p === p, begun };
+    return { p, name: today.name(p), time: t(p), timeLabel: fmt(t(p)), state, sunnah: today.raw.sunnah?.[p] ?? null, focus: focus.date === today.date && focus.p === p, begun, jumuah: today.jumuah(p) };
   });
 
   // Redraw at the next boundary (any prayer start, sunrise, mid-night, midnight)
@@ -401,8 +427,9 @@ export function widgetModel(snap, nowMs, { pending = [], use24 = false, ignoreTi
 
   const deeds = snap.deeds ? (snap.deeds.date === today.date ? snap.deeds : { ...snap.deeds, done: 0, items: snap.deeds.items.map(x => ({ ...x, done: false })) }) : null;
   const gender = snap.gender === "m" || snap.gender === "f" ? snap.gender : null;
+  const buttons = mode === "now" && action === "log" ? widgetButtons(L, { sister: gender === "f", jumuah: focus.jumuah }) : [];
   return {
-    date: today.date, hijri: today.raw.hijri, mode, action, focus,
+    date: today.date, hijri: today.raw.hijri, mode, action, focus, buttons,
     focusTimeLabel: fmt(focus.time), focusEndLabel: focus.end ? fmt(focus.end) : null,
     countdownTo, countdown: fmtCountdown(countdownTo - nowMs), countdownLabel,
     next: next ? { p: next.p, name: next.day.name(next.p), time: next.day.time(next.p), timeLabel: fmt(next.day.time(next.p)) } : null,

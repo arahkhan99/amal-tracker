@@ -49,6 +49,9 @@ struct Snapshot: Decodable {
         let excused: Bool?
         let remember: [String: Bool?]?
         let sunnahChips: ChipMap?
+        /// Zuhr shows as Jumuʿah this day (Dec 2026; missing in an older snapshot: false). Its log buttons then read
+        /// Jumuʿah and Prayed Zuhr (WidgetModel.buttons).
+        let jumuah: Bool?
     }
     struct DeedItem: Decodable {
         let name: String
@@ -199,7 +202,7 @@ struct WidgetModel {
     /// in the app.
     enum Action: Equatable {
         case idle            // next mode, or Show times only: nothing to tap
-        case buttons         // the prayer's time is in and it isn't logged: Congregation / On time
+        case buttons         // the prayer's time is in and it isn't logged: Jamāʿah / On time (buttons(jumuah:))
         case remembrance     // excused day, the prayer's time is in: "Remembrance at prayer time"
     }
 
@@ -214,6 +217,7 @@ struct WidgetModel {
         let sunnah: Bool?
         let focus: Bool
         let queued: Bool // the state comes from a widget tap the app hasn't merged yet
+        var jumuah: Bool = false // Zuhr shown as Jumuʿah today (its buttons: Jumuʿah, Prayed Zuhr)
         var id: String { p }
         var isPrayed: Bool { ["congregation", "ontime", "madeup"].contains(state) }
         var begun: Bool { state != "upcoming" }
@@ -264,6 +268,18 @@ struct WidgetModel {
     var sunnahOn: Bool = false
     /// Today, or the day of the prayer whose time is in (last night's ʿIshāʾ before Fajr), is excused (buildLock).
     var excusedNow: Bool = false
+    /// The focus prayer shows as Jumuʿah (Zuhr on its day's days[].jumuah).
+    var focusJumuah: Bool = false
+
+    /// The one-tap log buttons of an open prayer (src/widgets.js widgetButtons): brothers (and "prefer not to say")
+    /// Jamāʿah, On time; sisters On time; on Jumuʿah everyone it shows for Jumuʿah (logs congregation) and Prayed Zuhr
+    /// (logs on time). solo: room for one button (the small widget): On time, or on Jumuʿah Jumuʿah.
+    func buttons(jumuah: Bool, solo: Bool = false) -> [(status: String, label: String)] {
+        let cong = (status: "congregation", label: label(jumuah ? "jumuah" : "jamaah"))
+        let on = (status: "ontime", label: label(jumuah ? "prayedZuhr" : "onTime"))
+        if jumuah { return solo ? [cong] : [cong, on] }
+        return solo || sister ? [on] : [cong, on]
+    }
 
     static let defaultLabels: [String: String] = [
         "next": "Next", "now": "Now", "left": "left", "until": "until", "toMiddle": "to middle of night",
@@ -271,6 +287,7 @@ struct WidgetModel {
         "makeupsOne": "{n} make-up left", "addDeed": "+ Add deed", "prayers": "prayers", "nextPrayer": "Next prayer",
         "stale": "Open Zad to update",
         "onTime": "On time", "congregation": "Congregation",
+        "jamaah": "Jamāʿah", "jumuah": "Jumuʿah", "prayedZuhr": "Prayed Zuhr",
         "begins": "{p} begins {t}", "beginsShort": "Begins {t}", "remembrance": "Remembrance at prayer time",
         "remembranceShort": "Remembrance", "notLogged": "Not logged", "madeup": "Made up", "missed": "Missed",
         "excused": "Excused", "logOnTime": "Log {p} · on time", "nothingOpen": "No prayer to log",
@@ -548,7 +565,7 @@ struct WidgetModel {
             }
             let sunnah: Bool? = today.sunnah?[p] ?? nil
             list.append(Prayer(p: p, name: today.names[p] ?? p, time: date(start), end: endMs.map(date), state: state,
-                               sunnah: sunnah, focus: focus, queued: fromQueue))
+                               sunnah: sunnah, focus: focus, queued: fromQueue, jumuah: p == "Dhuhr" && today.jumuah == true))
         }
 
         // The one-tap sunnah chips (src/widgets.js widgetModel `chips`)
@@ -593,7 +610,8 @@ struct WidgetModel {
             upNextName: next.map { $0.day.names[$0.p] ?? $0.p }, upNextTime: next.map { date(t($0.day, $0.p)) },
             chips: chips, chipsP: chipsAt?.p, chipsDate: chipsAt?.day.date,
             chipsName: chipsAt.map { $0.day.names[$0.p] ?? $0.p }, sunnahOn: snap.sunnahOn == true,
-            excusedNow: isExcused(today) || (cur.map { isExcused($0.day) } ?? false))
+            excusedNow: isExcused(today) || (cur.map { isExcused($0.day) } ?? false),
+            focusJumuah: focusP == "Dhuhr" && focusDay.jumuah == true)
     }
 
     /// The lock screen (accessory widgets): what build gives, except on an excused day (today, or last night's ʿIshāʾ

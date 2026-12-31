@@ -99,7 +99,7 @@ describe("sources: each counts from the log the app already keeps", () => {
     // one item for the set in the units a goal can count (the set-goal sheet's chips), by the set's name, in sets
     const units = GL.tasbihUnits(S);
     expect(units.filter(u => u.unit.startsWith("fatimah."))).toEqual([{ unit: "fatimah.takbir", name: "Tasbīḥ Fāṭimah", target: 1, sets: true }]);
-    expect(GL.TB_SETS["fatimah.takbir"].per).toBe(GD.SET_UNITS["fatimah.takbir"]); // goals-data keeps the same number
+    expect(GL.TB_SETS["fatimah.takbir"].per).toBe(34); // one set: its last step's count
     // whole sets only: two sets and a half-said third is 2 of 3 sets
     S.days[k(-1)] = { prayers: {}, amal: {}, note: "", tb: { "fatimah.subhan": 99, "fatimah.hamd": 80, "fatimah.takbir": 68 } };
     expect(res(S, fat, k(-1))).toMatchObject({ state: "short", v: 2, n: 3 });
@@ -107,11 +107,14 @@ describe("sources: each counts from the log the app already keeps", () => {
     expect(GL.progressText(S, { g: fat, res: res(S, fat, k(-1)) })).toBe("2 of 3 sets");
     S.days[k(-1)].tb["fatimah.takbir"] = 102;
     expect(res(S, fat, k(-1)).state).toBe("met");
-    // a goal kept from before (its count, 34 for one set) reads as one set
-    const old = GD.normalizeGoals({ list: { g1: { id: "g1", src: "tasbih", p: { unit: "fatimah.takbir" }, t: [{ f: "2026-12-01", n: 34, per: "day" }], u: 1 } } }).list.g1;
-    expect(old.t[0].n).toBe(1);
-    expect(GL.goalName(S, old)).toBe("Tasbīḥ Fāṭimah");
-    expect(GD.normalizeGoals({ list: { g1: old } }).list.g1.t[0].n).toBe(1); // and stays so
+    // targets are kept as stored on load and merge (no 34 → 1 rewriting: no build counting them otherwise was released)
+    for (const [n, s] of [[3, 5], [34, 40], [1139, 2000]]) {
+      const g = { id: "g1", src: "tasbih", p: { unit: "fatimah.takbir" }, t: [{ f: "2026-12-01", n, s, per: "day" }], u: 1 };
+      const once = GD.normalizeGoals({ list: { g1: g } }).list.g1;
+      expect(once.t[0]).toMatchObject({ n, s });
+      expect(GD.normalizeGoals({ list: { g1: once } }).list.g1.t[0]).toMatchObject({ n, s });
+      expect(GD.mergeGoals({ list: { g1: g } }, { list: {} }).list.g1.t[0]).toMatchObject({ n, s });
+    }
   });
   it("a Tasbīḥ unit (day.tb via tasbih.countsFor), make-ups (qada.dayLog), fasts and muṭālaʿah entered by hand", () => {
     const S = fresh();
@@ -399,6 +402,39 @@ describe("merge between phones", () => {
     GD.removeGoal(B, "gd", "2026-12-02", T); // made that day, nothing entered: deleted outright
     expect(store.mergeStates(A, B).goals.list.gd.del).toBe(T);
     expect(g).toBeTruthy();
+  });
+  it("the Qurʾān goal: the reader and Progress → Goals agree after two phones merge (settings newer on one, the goal on the other)", () => {
+    const A = base(), B = base();
+    const day1 = new Date(2026, 11, 10, 9), day2 = new Date(2026, 11, 12, 9);
+    Q.setGoal(A, { type: "pages", n: 5, per: "day" }, day1);
+    A.updatedAt = +day1;
+    B.settings = JSON.parse(JSON.stringify(A.settings)); B.goals = JSON.parse(JSON.stringify(A.goals)); B.updatedAt = A.updatedAt;
+    Q.setGoal(B, { type: "juz", n: 1, per: "week" }, day2); // B changes the goal later...
+    B.updatedAt = +day2;
+    A.settings.appearance = "dark"; A.updatedAt = +day2 + 5000; // ...then A changes another setting: A's settings are newer
+    const shown = S => {
+      const q = Q.goalOf(S), e = GD.currentTarget(GD.allGoals(S).find(g => g.id === "quran"));
+      return { reader: q && { type: q.type, n: q.n, per: q.per }, goals: e && { type: e.un, n: e.n, per: e.per } };
+    };
+    for (const m of [store.mergeStates(A, B), store.mergeStates(B, A)]) {
+      expect(m.settings.appearance).toBe("dark"); // A's settings won the whole-settings merge...
+      const s = shown(m);
+      expect(s.reader).toEqual({ type: "juz", n: 1, per: "week" }); // ...but both places read B's later goal
+      expect(s.goals).toEqual(s.reader);
+      expect(GL.targetText(m, GD.goalsOf(m).quran)).toBe(GL.targetText(B, GD.goalsOf(B).quran));
+    }
+    // cleared on one phone (the goal ended), settings newer on the other: no goal in either place
+    const C = JSON.parse(JSON.stringify(B)), D = JSON.parse(JSON.stringify(B));
+    Q.setGoal(C, null, new Date(2026, 11, 14, 9)); C.updatedAt = +new Date(2026, 11, 14, 9);
+    D.settings.appearance = "light"; D.updatedAt = C.updatedAt + 5000;
+    const m = store.mergeStates(D, C);
+    expect(m.settings.quranGoal).toBeTruthy(); // D's older copy of the reader's goal came with its newer settings
+    expect(Q.goalOf(m)).toBeNull(); // the goal (cleared later) decides
+    expect(GD.liveGoals(m, "2026-12-14").some(g => g.id === "quran")).toBe(false);
+    // data from before goals existed (no goal "quran"): still read from the settings
+    const old = base(); old.settings.quranGoal = { type: "pages", n: 3, per: "day" };
+    expect(Q.goalOf(old)).toEqual({ type: "pages", n: 3, per: "day" });
+    expect(GD.quranEntry(old)).toMatchObject({ virtual: true, t: [{ n: 3, per: "day", un: "pages" }] });
   });
   it("tombstones are dropped after 90 days; a goal made again after a deletion (the Qurʾān goal keeps its id) survives", () => {
     const old = { list: { x: { id: "x", del: 1, u: 1 } } };

@@ -663,6 +663,11 @@ export const NOTIFY = {
   durudTitle: "Friday durūd",
   // the reminders' Snooze button; its length is chosen in Settings → Reminders (settings.snoozeMin, notify.js)
   snoozeAction: m => `Snooze ${m} min`,
+  // The log buttons outside the app (31 Dec 2026): the reminders and their snoozed copies, the Now notification and
+  // the prayer widgets. "In congregation" was too long on the notification bar, so it reads Jamāʿah there; in the app
+  // the labels stay as they are. On Jumuʿah (Zuhr on a Friday with Jumuʿah on: prayerName / today.isJumuahRow) the
+  // two read Jumuʿah (logs congregation) and Prayed Zuhr (logs on time), as the app's "Prayed Zuhr instead".
+  jamaahAction: "Jamāʿah", onTimeAction: "On time", jumuahAction: PRAYER_NAME.Jumuah, prayedZuhrAction: "Prayed Zuhr",
 };
 
 /* ---------- Settings ---------- */

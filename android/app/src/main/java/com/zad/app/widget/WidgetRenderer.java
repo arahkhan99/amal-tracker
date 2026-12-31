@@ -14,7 +14,8 @@ import com.zad.app.R;
  * Builds the RemoteViews for each widget size from a WidgetModel, in the OG Calm look (light and dark follow the
  * phone through values-night, so no colour is set from code).
  * - Small: the current prayer, its countdown and one On time button.
- * - Medium: the same with the one-tap buttons (brothers: Congregation then On time; sisters: On time) and the
+ * - Medium: the same with the one-tap buttons (brothers: Jamāʿah then On time; sisters: On time; on Jumuʿah, for
+ *   everyone it shows for, Jumuʿah then Prayed Zuhr, and on the small Jumuʿah alone: WidgetModel.buttons) and the
  *   day's five dots; when nothing is open, the day's five times.
  * - Medium tall: the medium widget with the day's five times above the buttons (a medium stretched taller).
  * - Large: the day's five prayers, the open one with its buttons.
@@ -35,7 +36,7 @@ final class WidgetRenderer {
 
     /**
      * Widths (dp): from MEDIUM_W the medium fits (name and countdown side by side, two buttons); below WIDE_W its
-     * buttons drop their icons so "Congregation" isn't cut off.
+     * buttons drop their icons so "Prayed Zuhr" isn't cut off.
      */
     static final float MEDIUM_W = 250f, WIDE_W = 300f;
     /**
@@ -212,23 +213,27 @@ final class WidgetRenderer {
         v.setViewVisibility(R.id.zw_remember, View.GONE);
         if (m.showTimesOnly) return false;
         if ("now".equals(m.mode) && "log".equals(m.action)) {
-            boolean solo = size == Size.SMALL || m.sister();
+            // Jamāʿah · On time (sisters: On time); on Jumuʿah Jumuʿah · Prayed Zuhr; the small has room for one
+            // (On time, on Jumuʿah Jumuʿah): WidgetModel.buttons
+            java.util.List<String[]> btns = m.buttons(m.focusJumuah, size == Size.SMALL);
+            boolean solo = btns.size() == 1;
             v.setViewVisibility(R.id.zw_actions, View.VISIBLE);
             v.setViewVisibility(R.id.zw_btn_cong, solo ? View.GONE : View.VISIBLE);
             v.setViewVisibility(R.id.zw_btn_ontime, solo ? View.GONE : View.VISIBLE);
             v.setViewVisibility(R.id.zw_btn_solo, solo ? View.VISIBLE : View.GONE);
-            String onTime = m.label("onTime"), cong = m.label("congregation");
             if (solo) {
-                v.setTextViewText(R.id.zw_btn_solo_text, onTime);
-                v.setOnClickPendingIntent(R.id.zw_btn_solo, LogActionReceiver.pending(c, m.focusDate, m.focusP, "ontime", "widget"));
-                v.setContentDescription(R.id.zw_btn_solo, m.focusName + ": " + onTime);
+                String[] b = btns.get(0);
+                v.setTextViewText(R.id.zw_btn_solo_text, b[1]);
+                v.setOnClickPendingIntent(R.id.zw_btn_solo, LogActionReceiver.pending(c, m.focusDate, m.focusP, b[0], "widget"));
+                v.setContentDescription(R.id.zw_btn_solo, m.focusName + ": " + b[1]);
             } else {
-                v.setTextViewText(R.id.zw_btn_cong_text, cong);
-                v.setTextViewText(R.id.zw_btn_ontime_text, onTime);
-                v.setOnClickPendingIntent(R.id.zw_btn_cong, LogActionReceiver.pending(c, m.focusDate, m.focusP, "congregation", "widget"));
-                v.setOnClickPendingIntent(R.id.zw_btn_ontime, LogActionReceiver.pending(c, m.focusDate, m.focusP, "ontime", "widget"));
-                v.setContentDescription(R.id.zw_btn_cong, m.focusName + ": " + cong);
-                v.setContentDescription(R.id.zw_btn_ontime, m.focusName + ": " + onTime);
+                String[] cong = btns.get(0), on = btns.get(1);
+                v.setTextViewText(R.id.zw_btn_cong_text, cong[1]);
+                v.setTextViewText(R.id.zw_btn_ontime_text, on[1]);
+                v.setOnClickPendingIntent(R.id.zw_btn_cong, LogActionReceiver.pending(c, m.focusDate, m.focusP, cong[0], "widget"));
+                v.setOnClickPendingIntent(R.id.zw_btn_ontime, LogActionReceiver.pending(c, m.focusDate, m.focusP, on[0], "widget"));
+                v.setContentDescription(R.id.zw_btn_cong, m.focusName + ": " + cong[1]);
+                v.setContentDescription(R.id.zw_btn_ontime, m.focusName + ": " + on[1]);
             }
             return true;
         }
@@ -451,23 +456,26 @@ final class WidgetRenderer {
 
         if (inWindow && "now".equals(m.mode) && "log".equals(m.action)) {
             // the narrowest large (under WIDE_W): only "On time", so the prayer's name keeps its room (user, 7 Dec 2026)
-            boolean solo = m.sister() || narrow;
+            // Jamāʿah · On time (sisters: On time); on Jumuʿah Jumuʿah · Prayed Zuhr (on the narrowest, Jumuʿah)
+            java.util.List<String[]> btns = m.buttons(x.jumuah, narrow);
+            boolean solo = btns.size() == 1;
             v.setViewVisibility(R_BTNS[i], View.VISIBLE);
             v.setViewVisibility(R_CONG[i], solo ? View.GONE : View.VISIBLE);
             v.setViewVisibility(R_ONTIME[i], solo ? View.GONE : View.VISIBLE);
             v.setViewVisibility(R_SOLO[i], solo ? View.VISIBLE : View.GONE);
-            String onTime = m.label("onTime"), cong = m.label("congregation");
             if (solo) {
-                v.setTextViewText(R_SOLO[i], onTime);
-                v.setOnClickPendingIntent(R_SOLO[i], LogActionReceiver.pending(c, m.date, x.p, "ontime", "widget"));
-                v.setContentDescription(R_SOLO[i], x.name + ": " + onTime);
+                String[] b = btns.get(0);
+                v.setTextViewText(R_SOLO[i], b[1]);
+                v.setOnClickPendingIntent(R_SOLO[i], LogActionReceiver.pending(c, m.date, x.p, b[0], "widget"));
+                v.setContentDescription(R_SOLO[i], x.name + ": " + b[1]);
             } else {
-                v.setTextViewText(R_CONG[i], cong);
-                v.setTextViewText(R_ONTIME[i], onTime);
-                v.setOnClickPendingIntent(R_CONG[i], LogActionReceiver.pending(c, m.date, x.p, "congregation", "widget"));
-                v.setOnClickPendingIntent(R_ONTIME[i], LogActionReceiver.pending(c, m.date, x.p, "ontime", "widget"));
-                v.setContentDescription(R_CONG[i], x.name + ": " + cong);
-                v.setContentDescription(R_ONTIME[i], x.name + ": " + onTime);
+                String[] cong = btns.get(0), on = btns.get(1);
+                v.setTextViewText(R_CONG[i], cong[1]);
+                v.setTextViewText(R_ONTIME[i], on[1]);
+                v.setOnClickPendingIntent(R_CONG[i], LogActionReceiver.pending(c, m.date, x.p, cong[0], "widget"));
+                v.setOnClickPendingIntent(R_ONTIME[i], LogActionReceiver.pending(c, m.date, x.p, on[0], "widget"));
+                v.setContentDescription(R_CONG[i], x.name + ": " + cong[1]);
+                v.setContentDescription(R_ONTIME[i], x.name + ": " + on[1]);
             }
         } else if (inWindow && "now".equals(m.mode) && "remember".equals(m.action)) {
             v.setViewVisibility(R_REMEMBER[i], View.VISIBLE);

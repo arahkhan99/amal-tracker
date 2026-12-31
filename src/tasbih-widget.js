@@ -23,8 +23,10 @@
  *                                                 // list order (⇄ cycles them). Hidden names: name "Tasbīḥ", step
  *                                                 // names null.
  *     days: [{ key, until, counts: { unit: n } }] // the tasbīḥ day (tasbih.dayKey: before Fajr it is the day before)
- *                                                 // now and the next two: `key` applies until `until` (epoch ms, the
- *                                                 // Fajr that ends it). Past the last one: the calendar day, no counts.
+ *                                                 // now and the next ones (TB_DAYS in all): `key` applies until `until`
+ *                                                 // (epoch ms, the Fajr that ends it). Past the last one (the app not
+ *                                                 // opened for a week): still the day before until Fajr, by the last
+ *                                                 // known Fajr's time of day (tbFallback), no counts.
  *     hidden, vibrate: "every" | "round" | "off",
  *     notify: bool (Android notification switched on), session: ms (last counted in the app; 0: not counting),
  *     sessionKey: the tasbīḥ day of that session,
@@ -36,6 +38,9 @@
  *   { id, kind: "tbsel", def: "three", step: null, at, src }        // ⇄: the counter in use
  *   src: "widget" | "ongoing" (the notification); informational. ids are unique (UUIDs); the app remembers the ids it
  *   merged for a few days (TB_SEEN_KEY), so an entry is never applied twice.
+ *   At most TB_QUEUE_MAX entries (Android WidgetStore.MAX_TB, iOS TasbihQueue.maxEntries): once full, a tap is refused
+ *   (an older one is never dropped: every counted tap is kept) and the widget / notification say "Open Zad to keep
+ *   counting" (labels.full) until the app has merged the queue.
  *
  * THE NOTIFICATION shows while notify && session > 0 && the native "stopped" stamp < session && sessionKey is
  *   today's tasbīḥ day. The app stamps session on every tap in the counter (markCounting) and sets it to 0 when a set is
@@ -48,8 +53,18 @@ import { timesFor } from "./times.js";
 import { dkey, addDays, parseKey } from "./util.js";
 
 export const TB_SNAPSHOT_VERSION = 1;
-/** How many tasbīḥ days the snapshot covers (now and the next ones). */
-export const TB_DAYS = 3;
+/**
+ * How many tasbīḥ days the snapshot covers (now and the next ones): a week and a day, so a widget counting night after
+ * night without the app opened still has each day's real Fajr (past them: tbFallback). About 60 bytes a day.
+ */
+export const TB_DAYS = 8;
+/**
+ * The most entries the native tasbīḥ queue holds (Android WidgetStore.MAX_TB, iOS TasbihQueue.maxEntries: keep the
+ * three the same). About 160 bytes each, so a full queue is about 1.6 MB of JSON: ten sets of 1,000, or a hundred
+ * Tasbīḥ Fāṭimah, without opening Zad, and still small enough for an iPhone widget's memory and a write on every tap.
+ * When full, a tap is refused and the widget says labels.full; nothing already counted is ever dropped.
+ */
+export const TB_QUEUE_MAX = 10000;
 export const TB_SOURCES = ["widget", "ongoing"];
 
 /** English words for the tasbīḥ widgets and notification ({t} a target, {r} a round, {a}/{b} numbers, {name} a name). */
@@ -68,6 +83,7 @@ export const TB_LABELS = {
   undoOne: "Undo one",
   done: "{name} done",
   open: "Open Zad to use the counter",
+  full: "Open Zad to keep counting", // the queue is full (TB_QUEUE_MAX): taps wait until the app has merged it
 };
 
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -125,11 +141,29 @@ export function validTbEntry(e) {
 }
 const byTime = (a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** The tasbīḥ day at nowMs: the first window not over yet, else the calendar day with no counts. */
+/** The tasbīḥ day at nowMs: the first window not over yet, else (stale) tbFallback with no counts. */
 export function tbWindow(tb, nowMs) {
-  for (const w of Array.isArray(tb?.days) ? tb.days : []) if (w && KEY_RE.test(w.key) && nowMs < w.until) return w;
-  return { key: dkey(new Date(nowMs)), until: Infinity, counts: {}, stale: true };
+  const days = (Array.isArray(tb?.days) ? tb.days : []).filter(w => w && KEY_RE.test(w.key));
+  for (const w of days) if (nowMs < w.until) return w;
+  return { ...tbFallback(days, nowMs), counts: {}, stale: true };
 }
+/**
+ * Past the snapshot's last tasbīḥ day: { key, until } by the before-Fajr rule, with Fajr taken at the time of day of
+ * the last known one (the last window's `until`), so a count at 3 am still goes to the day before. Without a window
+ * (or from a snapshot made without prayer times, whose days end at midnight) it is simply the calendar day.
+ * until: the next such Fajr (when the widget redraws). The native ports copy this.
+ */
+export function tbFallback(days, nowMs) {
+  const last = Array.isArray(days) && days.length ? days[days.length - 1] : null, now = new Date(nowMs);
+  if (!last || !Number.isFinite(last.until) || last.until <= 0) return { key: dkey(now), until: Infinity };
+  const f = new Date(last.until);
+  const fajrOn = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), f.getHours(), f.getMinutes(), f.getSeconds(), f.getMilliseconds());
+  const today = +fajrOn(now);
+  if (nowMs < today) return { key: dkey(addDays(now, -1)), until: today };
+  return { key: dkey(now), until: +fajrOn(addDays(now, 1)) };
+}
+/** Whether the native queue is full (TB_QUEUE_MAX): a tap is then refused, never an older entry dropped. */
+export const tbQueueFull = queue => Array.isArray(queue) && queue.length >= TB_QUEUE_MAX;
 
 /** Whether +1 on `unit` just finished the step chosen by hand (the counter then forgets the choice, as the app's tap). */
 function preferDone(def, counts, prefer, unit) {
@@ -172,7 +206,8 @@ const num = n => Number(n).toLocaleString("en-US");
  * What the tasbīḥ widgets and the notification show at nowMs (null without a usable snapshot: "Open Zad").
  * opts.stoppedAt: the native "stopped" stamp (Stop, or a set finished from the widget / notification).
  * { key, id, name, dhikr, kicker, count, target, countLabel, title, n, total, step, steps, round, rounds, sets,
- *   free, hidden, ring: { n, on, seps }, progress (0..1, this round), notify, vibrate, labels }
+ *   free, hidden, ring: { n, on, seps }, progress (0..1, this round), notify, vibrate, full, labels }
+ *   full: the queue is full (tbQueueFull): taps are refused, the widget / notification show labels.full.
  *   name: the tasbīḥ ("Tasbīḥ Fāṭimah"); dhikr: the step said now ("Subḥānallāh"); both "Tasbīḥ" when hidden.
  *   kicker: "Tasbīḥ Fāṭimah · 1 of 3" (several steps; hidden: "1 of 3"), "Round 2 of 3" (several rounds), else null.
  *   countLabel: "of 33" | "of 1,000 · round 2 of 3" | "counted" (a free count).
@@ -199,16 +234,18 @@ export function tasbihWidgetModel(tb, queue = [], nowMs = Date.now(), { stoppedA
     free: !!def.free, hidden, ring: tbRing(def, p), progress: def.free ? 0 : p.inRound / p.target,
     notify: !!tb.notify && session > 0 && stoppedAt < session && tb.sessionKey === s.key,
     vibrate: ["every", "round", "off"].includes(tb.vibrate) ? tb.vibrate : "every",
+    full: tbQueueFull(queue),
     labels: L,
   };
 }
 
 /**
  * A native +1 (reference): the entry to queue and what it did. event as tasbih.tap: "tick" | "round" | "step" | "set"
- * ("set": the native side then stamps "stopped", so the notification goes). Null without a snapshot.
+ * ("set": the native side then stamps "stopped", so the notification goes). Null without a snapshot, or when the
+ * queue is full (tbQueueFull; Undo and ⇄ too: each would add an entry).
  */
 export function tbTapEntry(tb, queue, nowMs, { id, src = "widget" } = {}) {
-  if (!tasbihWidgetModel(tb, queue, nowMs)) return null;
+  if (tbQueueFull(queue) || !tasbihWidgetModel(tb, queue, nowMs)) return null;
   const s = tbState(tb, queue, nowMs), def = s.def, before = positionOf(def, s.counts, s.prefer);
   const unit = def.steps[before.step].unit;
   const entry = { id, kind: "tb", def: def.id, unit, delta: 1, day: s.key, at: nowMs, src };
@@ -225,7 +262,7 @@ export function tbTapEntry(tb, queue, nowMs, { id, src = "widget" } = {}) {
 
 /** A native Undo (reference; tasbih.undo without a last unit): the step under way, else the one before. Null: nothing to undo. */
 export function tbUndoEntry(tb, queue, nowMs, { id, src = "widget" } = {}) {
-  if (!tasbihWidgetModel(tb, queue, nowMs)) return null;
+  if (tbQueueFull(queue) || !tasbihWidgetModel(tb, queue, nowMs)) return null;
   const s = tbState(tb, queue, nowMs), def = s.def, p = positionOf(def, s.counts, s.prefer), k = def.steps.length;
   for (let back = 0; back <= k; back++) {
     const i = (p.step - back + k * 2) % k, u = def.steps[i].unit;
@@ -236,7 +273,7 @@ export function tbUndoEntry(tb, queue, nowMs, { id, src = "widget" } = {}) {
 
 /** A native ⇄ (reference): the next tasbīḥ in list order (after the last, the first). */
 export function tbSwitchEntry(tb, queue, nowMs, { id, src = "widget" } = {}) {
-  if (!tasbihWidgetModel(tb, queue, nowMs)) return null;
+  if (tbQueueFull(queue) || !tasbihWidgetModel(tb, queue, nowMs)) return null;
   const s = tbState(tb, queue, nowMs), i = tb.defs.findIndex(d => d.id === s.def.id);
   return { id, kind: "tbsel", def: tb.defs[(i + 1) % tb.defs.length].id, step: null, at: nowMs, src };
 }
@@ -244,7 +281,8 @@ export function tbSwitchEntry(tb, queue, nowMs, { id, src = "widget" } = {}) {
 /* ---------- the merge (native queue → S) ---------- */
 
 export const TB_SEEN_MS = 4 * 86400e3;
-export const TB_SEEN_MAX = 5000;
+/** More than TB_QUEUE_MAX, so a whole full queue merged at once is remembered (never applied twice). */
+export const TB_SEEN_MAX = 12000;
 export const TB_SEEN_KEY = "zad-tb-seen";
 
 /**

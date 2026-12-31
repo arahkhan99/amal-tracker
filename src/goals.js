@@ -51,7 +51,7 @@ const LVL_OK = { cong: s => s === "congregation", ontime: s => s === "congregati
 /**
  * Tasbīḥ said as a whole set (Tasbīḥ Fāṭimah: 33 + 33 + 34, in order): a goal counts sets, keyed by the set's last unit
  * (the tasbīḥ set-done screen makes it so), { [unit]: { per, name } }: per, that unit's count in one set (34); name, the
- * set's own ("Tasbīḥ Fāṭimah", not its last step's). goals-data.js SET_UNITS keeps the same numbers (it can't import this).
+ * set's own ("Tasbīḥ Fāṭimah", not its last step's).
  */
 export const TB_SETS = Object.fromEntries(TB_PRESETS.filter(p => p.counts === "set" && p.steps.length > 1).map(p => {
   const last = p.steps[p.steps.length - 1];

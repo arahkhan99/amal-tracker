@@ -18,11 +18,13 @@ import org.json.JSONObject;
  * Debug builds only: post a test prayer reminder with the Snooze button a few seconds from now, as the app would.
  *   adb shell am broadcast -n com.zad.app/.widget.SnoozeDebugReceiver -a com.zad.app.debug.SNOOZE_TEST \
  *     [--es p Asr] [--ei in 5] [--ei endMin 60] [--el ms 30000] [--ez sister false] [--ez pre false] [--ei min 10]
+ *     [--ez jumuah false]
  * adb shell am broadcast -n com.zad.app/.widget.SnoozeDebugReceiver -a com.zad.app.debug.SNOOZE_CANCEL [--es p Isha]
  *   (cancels today's reminders for that prayer through the reminder map, as a one-tap log does)
  * ms: a shorter snooze for testing (ReminderSnooze.KEY_DEBUG_MS, read only in debuggable builds); 0 clears it.
  * min: the snooze length the reminder is made with (5, 10, 15, 20 or 30: its button type and extra.snooze.ms, as
- *   src/notify.js pluginNotification). pre: the before-it-ends reminder (On time · Snooze).
+ *   src/notify.js pluginNotification). pre: the before-it-ends reminder (On time · Snooze). jumuah: a Friday Zuhr shown
+ *   as Jumuʿah (p is then Dhuhr): Jumuʿah · Prayed Zuhr · Snooze on either reminder (src/notify.js ACTION_TYPES.j / js).
  */
 public class SnoozeDebugReceiver extends BroadcastReceiver {
     private static final String[] PRAYERS = { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
@@ -39,10 +41,11 @@ public class SnoozeDebugReceiver extends BroadcastReceiver {
         }
         if (!"com.zad.app.debug.SNOOZE_TEST".equals(intent.getAction())) return;
         try {
-            String p = intent.getStringExtra("p");
+            boolean jumuah = intent.getBooleanExtra("jumuah", false);
+            String p = jumuah ? "Dhuhr" : intent.getStringExtra("p");
             int pi = Math.max(0, Arrays.asList(PRAYERS).indexOf(p == null ? "Asr" : p));
             p = PRAYERS[pi];
-            String name = NAMES[pi];
+            String name = jumuah ? "Jumuʿah" : NAMES[pi];
             long now = System.currentTimeMillis();
             long at = now + intent.getIntExtra("in", 5) * 1000L;
             long end = now + intent.getIntExtra("endMin", 60) * 60_000L;
@@ -66,9 +69,9 @@ public class SnoozeDebugReceiver extends BroadcastReceiver {
             src.put("schedule", new JSONObject().put("at", ReminderSnooze.isoUtc(at)).put("allowWhileIdle", true));
             src.put("isExactNotification", true);
             src.put("iconColor", "#0F3D2E");
-            src.put("actionTypeId", (pre ? "zad-pre-s" : sister ? "zad-prayer-f-s" : "zad-prayer-m-s") + sfx);
+            src.put("actionTypeId", (jumuah ? "zad-jumuah-s" : pre ? "zad-pre-s" : sister ? "zad-prayer-f-s" : "zad-prayer-m-s") + sfx);
             JSONObject snooze = new JSONObject().put("id", sid).put("end", end).put("ms", min * 60_000L).put("margin", 300_000L)
-                .put("alt", pre ? "zad-pre" : sister ? "zad-prayer-f" : "zad-prayer-m");
+                .put("alt", jumuah ? "zad-jumuah" : pre ? "zad-pre" : sister ? "zad-prayer-f" : "zad-prayer-m");
             if (pre) snooze.put("title", name + " window ends in {m} min");
             src.put("extra", new JSONObject().put("p", p).put("date", date).put("snooze", snooze));
 
@@ -105,19 +108,25 @@ public class SnoozeDebugReceiver extends BroadcastReceiver {
         return (int) (6000 + (day % 50) * 10 + pi);
     }
 
-    /** The app registers these on start (src/notify.js actionTypes); a fresh install or an older one may not have yet. */
+    /**
+     * The app registers these on start (src/notify.js actionTypes); a fresh install or an older one may not have yet,
+     * or may have the older titles ("In congregation"), so they are written each time, as actionTypes has them.
+     */
     private static void ensureTypes(NotificationStorage storage, int min, String sfx) {
-        if (storage.getActionGroup("zad-pre").length > 0 && storage.getActionGroup("zad-pre-s" + sfx).length > 0) return;
-        NotificationAction cong = new NotificationAction("congregation", "In congregation", false);
+        NotificationAction cong = new NotificationAction("congregation", "Jamāʿah", false);
         NotificationAction on = new NotificationAction("ontime", "On time", false);
+        NotificationAction jum = new NotificationAction("congregation", "Jumuʿah", false);
+        NotificationAction zuhr = new NotificationAction("ontime", "Prayed Zuhr", false);
         NotificationAction snz = new NotificationAction("snooze", "Snooze " + min + " min", false);
         Map<String, NotificationAction[]> types = new HashMap<>();
         types.put("zad-prayer-m", new NotificationAction[] { cong, on });
         types.put("zad-prayer-f", new NotificationAction[] { on });
         types.put("zad-pre", new NotificationAction[] { on });
+        types.put("zad-jumuah", new NotificationAction[] { jum, zuhr });
         types.put("zad-prayer-m-s" + sfx, new NotificationAction[] { cong, on, snz });
         types.put("zad-prayer-f-s" + sfx, new NotificationAction[] { on, snz });
         types.put("zad-pre-s" + sfx, new NotificationAction[] { on, snz });
+        types.put("zad-jumuah-s" + sfx, new NotificationAction[] { jum, zuhr, snz });
         storage.writeActionGroup(types);
     }
 }

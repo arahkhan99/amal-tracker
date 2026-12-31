@@ -27,10 +27,12 @@ const early = new Date(2026, 11, 8, 0, 5);
 const MIN = 60000;
 
 describe("the buttons", () => {
-  it("prayer-time: In congregation · On time · Snooze 10 min (sisters On time · Snooze); before-it-ends: On time · Snooze", () => {
+  it("prayer-time: Jamāʿah · On time · Snooze 10 min (sisters On time · Snooze); before-it-ends: On time · Snooze", () => {
     const types = Object.fromEntries(actionTypes().map(t => [t.id, t.actions]));
     expect(NOTIFY_ACTION.snooze(10)).toBe("Snooze 10 min");
-    expect(types[ACTION_TYPES.ms].map(a => a.title)).toEqual(["In congregation", "On time", "Snooze 10 min"]);
+    // 31 Dec 2026: "In congregation" was too long on the notification bar; it still logs congregation
+    expect(types[ACTION_TYPES.ms].map(a => a.title)).toEqual(["Jamāʿah", "On time", "Snooze 10 min"]);
+    expect(types[ACTION_TYPES.ms].map(a => a.id)).toEqual(["congregation", "ontime", "snooze"]);
     expect(types[ACTION_TYPES.fs].map(a => a.title)).toEqual(["On time", "Snooze 10 min"]);
     // 24 Dec 2026: the before-it-ends reminder has On time too (everyone: no In congregation near the end)
     expect(types[ACTION_TYPES.pres].map(a => a.title)).toEqual(["On time", "Snooze 10 min"]);
@@ -39,7 +41,11 @@ describe("the buttons", () => {
     expect(types[ACTION_TYPES.m].map(a => a.id)).toEqual(["congregation", "ontime"]);
     expect(types[ACTION_TYPES.f].map(a => a.id)).toEqual(["ontime"]);
     // 10 min keeps the ids reminders already posted by an older version use
-    expect(snoozeTypes(10)).toEqual({ ms: "zad-prayer-m-s", fs: "zad-prayer-f-s", pres: "zad-pre-s" });
+    expect(snoozeTypes(10)).toEqual({ ms: "zad-prayer-m-s", fs: "zad-prayer-f-s", pres: "zad-pre-s", js: "zad-jumuah-s" });
+    // Jumuʿah: Jumuʿah (logs congregation) · Prayed Zuhr (logs on time), Snooze while one fits
+    expect(types[ACTION_TYPES.js].map(a => a.title)).toEqual(["Jumuʿah", "Prayed Zuhr", "Snooze 10 min"]);
+    expect(types[ACTION_TYPES.js].map(a => a.id)).toEqual(["congregation", "ontime", "snooze"]);
+    expect(types[ACTION_TYPES.j].map(a => [a.id, a.title])).toEqual([["congregation", "Jumuʿah"], ["ontime", "Prayed Zuhr"]]);
     // No button opens the app (31 Dec 2026: logging neither; it is queued natively). Android shows at most 3 buttons.
     for (const t of Object.values(types)) {
       expect(t.length).toBeLessThanOrEqual(3);

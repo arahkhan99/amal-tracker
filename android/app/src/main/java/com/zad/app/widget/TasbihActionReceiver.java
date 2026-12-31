@@ -15,7 +15,8 @@ import org.json.JSONObject;
 /**
  * The tasbīḥ +1 / Undo / ⇄ from the tasbīḥ widget, and +1 / Undo / Stop from the counting notification
  * (src/tasbih-widget.js). Each tap appends an entry to the tasbīḥ queue (WidgetStore.appendTb: worked out under the
- * lock from the snapshot and the queue as it is, TasbihModel), redraws the widget and the notification at once, and,
+ * lock from the snapshot and the queue as they are, both read inside it, TasbihModel; refused when the queue is full,
+ * the widget then saying "Open Zad to keep counting"), redraws the widget and the notification at once, and,
  * when Zad is running, has it merge straight away (ZadWidgetsPlugin.pendingChanged); otherwise the app merges on its
  * next open or resume (src/pending.js). Nothing here needs the phone unlocked.
  * A +1 that finishes the set stamps "stopped", so the counting notification goes (it comes back when the app counts
@@ -55,11 +56,14 @@ public class TasbihActionReceiver extends BroadcastReceiver {
     /** Queue what the button does. Returns whether an entry was queued. */
     static boolean handle(Context c, String op, String src, long now) {
         if (STOP.equals(op)) { WidgetStore.setTbStopped(c, now); return false; }
-        final TasbihModel.Snap snap = TasbihModel.parse(WidgetStore.read(c));
-        if (snap == null) return false;
         final String[] event = { null };
         final String[] vibrate = { "every" };
-        JSONObject e = WidgetStore.appendTb(c, q -> {
+        // The snapshot and the queue are read together under the queue's lock (appendTb): the app storing a new
+        // snapshot drops the ids it has merged from the queue in the same locked step (WidgetStore.write), so a snapshot
+        // read before the lock could meet a queue already trimmed and count the tap on the wrong step
+        JSONObject e = WidgetStore.appendTb(c, (json, q) -> {
+            final TasbihModel.Snap snap = TasbihModel.parse(json);
+            if (snap == null) return null;
             if (PLUS.equals(op)) {
                 TasbihModel m = TasbihModel.build(snap, q, now, 0);
                 if (m != null) vibrate[0] = m.vibrate;

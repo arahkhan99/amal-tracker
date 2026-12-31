@@ -3,7 +3,8 @@
  * Rules only, no DOM: views/quran-goal.js draws the sheets and the card; views/tools/quran.js feeds the reader's
  * automatic counting (src/quran-track.js); views/read.js and views/progress.js show the progress.
  *
- * The goal (S.settings.quranGoal, synced with the settings):
+ * The goal (kept in goal "quran" as p.q, src/goals-data.js noteQuran / quranStored, and mirrored in
+ * S.settings.quranGoal for data from before goals; goalOf reads the goal's copy, see there):
  *   { type: "pages" | "juz" | "min", n, per: "day" | "week" }                        a daily or weekly amount
  *   { type: "khatm", mushaf, total, start, startKey, endKey?, days? }                 "Finish the Qurʾān"
  *     start: the first page still to read (1 = from the beginning, or the reader's page then); days: "in N days"
@@ -24,7 +25,7 @@
 import * as store from "./store.js";
 import { dkey, addDays, parseKey } from "./util.js";
 import { weekDates } from "./times.js";
-import { noteQuran } from "./goals-data.js";
+import { noteQuran, quranStored } from "./goals-data.js";
 
 /** Pages in each mushaf (public/quran/mushafs.json), for the planner before the mushaf's index is loaded. */
 export const MUSHAF_PAGES = { indopak15: 610, indopak13: 847, madani15: 604 };
@@ -124,8 +125,13 @@ export function removeManual(S, key, id, now = new Date()) {
 }
 
 /* ---------- the goal ---------- */
+/**
+ * The goal, or null. Read from goal "quran" (goals-data.quranStored: its copy of the reader's goal, merged between
+ * phones by the goal's own u), so the reader and Progress → Goals always show the same goal after a sync; data from
+ * before goals existed (no goal "quran" yet) is read from S.settings.quranGoal, which setGoal still writes too.
+ */
 export const goalOf = S => {
-  const g = S.settings?.quranGoal;
+  const g = quranStored(S);
   if (!g || typeof g !== "object") return null;
   if (g.type === "khatm") return g.startKey && (g.endKey || g.days > 0) ? g : null;
   return UNITS.includes(g.type) && g.n > 0 && (g.per === "day" || g.per === "week") ? g : null;
@@ -136,7 +142,7 @@ export const mushafOf = S => S.tools?.quran?.mushaf || "indopak15";
  * targets, so Progress → Goals judges each past day by the target it had then. Caller commits.
  */
 export function setGoal(S, g, now = new Date()) {
-  const prev = S.settings.quranGoal ? JSON.parse(JSON.stringify(S.settings.quranGoal)) : null;
+  const was = quranStored(S), prev = was ? JSON.parse(JSON.stringify(was)) : null;
   if (!g) delete S.settings.quranGoal;
   else S.settings.quranGoal = JSON.parse(JSON.stringify(g));
   try { noteQuran(S, prev, g, dkey(now), now.getTime()); } catch (e) { /* the reader's goal itself is set either way */ }

@@ -96,18 +96,22 @@ public final class TasbihUpdater {
         v.setTextViewText(R.id.zw_tb_count, TasbihModel.num(m.count));
         v.setTextViewText(R.id.zw_tb_of, m.countLabel);
         v.setTextViewText(R.id.zw_tb_dhikr, m.dhikr);
-        if (m.kicker != null) {
+        // The queue full (taps refused, never an older one dropped): the kicker line says "Open Zad to keep counting"
+        String kicker = m.full ? m.snap.label("full") : m.kicker;
+        if (kicker != null) {
             v.setViewVisibility(R.id.zw_tb_kicker, View.VISIBLE);
-            v.setTextViewText(R.id.zw_tb_kicker, m.kicker);
+            v.setTextViewText(R.id.zw_tb_kicker, kicker);
         } else v.setViewVisibility(R.id.zw_tb_kicker, View.GONE);
         v.setTextViewText(R.id.zw_tb_undo_label, m.snap.label("undo"));
         v.setTextViewText(R.id.zw_tb_plus, m.snap.label("plus"));
-        v.setContentDescription(R.id.zw_tb_plus, m.snap.label("countOne") + ". " + m.title);
+        v.setContentDescription(R.id.zw_tb_plus, m.full ? m.snap.label("full") : m.snap.label("countOne") + ". " + m.title);
         v.setContentDescription(R.id.zw_tb_undo, m.snap.label("undoOne"));
         v.setContentDescription(R.id.zw_tb_next, m.snap.label("next"));
         v.setContentDescription(R.id.zw_tb_ring_box, m.title);
         v.setOnClickPendingIntent(R.id.zw_tb_root, WidgetRenderer.link(c, "zad://tasbih"));
-        v.setOnClickPendingIntent(R.id.zw_tb_plus, TasbihActionReceiver.pending(c, TasbihActionReceiver.PLUS, "widget"));
+        // Full: +1 opens the counter (Zad merges the queue on open) instead of a tap that would be refused
+        v.setOnClickPendingIntent(R.id.zw_tb_plus, m.full ? WidgetRenderer.link(c, "zad://tasbih")
+            : TasbihActionReceiver.pending(c, TasbihActionReceiver.PLUS, "widget"));
         v.setOnClickPendingIntent(R.id.zw_tb_undo, TasbihActionReceiver.pending(c, TasbihActionReceiver.UNDO, "widget"));
         v.setOnClickPendingIntent(R.id.zw_tb_next, TasbihActionReceiver.pending(c, TasbihActionReceiver.NEXT, "widget"));
         return v;
@@ -189,7 +193,8 @@ public final class TasbihUpdater {
             .setContentIntent(WidgetRenderer.link(c, "zad://tasbih"))
             .setDeleteIntent(TasbihActionReceiver.pending(c, TasbihActionReceiver.STOP, "ongoing"));
         if (!m.hidden) b.setSubText(m.snap.label("generic")); // "Zad · Tasbīḥ" (hidden: the title already says it)
-        if (m.kicker != null) b.setContentText(m.kicker);
+        String text = m.full ? m.snap.label("full") : m.kicker; // full: taps are refused until Zad merges the queue
+        if (text != null) b.setContentText(text);
         if (!m.free) b.setProgress(m.target, m.count, false);
         b.addAction(action(c, m.snap.label("plus"), TasbihActionReceiver.PLUS));
         b.addAction(action(c, m.snap.label("undo"), TasbihActionReceiver.UNDO));

@@ -14,8 +14,8 @@ import com.zad.app.R;
 
 /**
  * The optional ongoing "Now" notification (Android; off by default, snapshot.ongoingNow from More → Widgets):
- * "ʿAsr · ends 16:05" with a live countdown and the one-tap buttons (brothers: Congregation and On time; sisters:
- * On time; excused days: Remembrance at prayer time), or "Zuhr begins 11:50" when nothing is open (also straight
+ * "ʿAsr · ends 16:05" with a live countdown and the one-tap buttons (brothers: Jamāʿah and On time; sisters:
+ * On time; on Jumuʿah, for everyone it shows for, Jumuʿah and Prayed Zuhr), or "Zuhr begins 11:50" when nothing is open (also straight
  * after a tap logs the open prayer: no Undo here, a mistaken tap is put right in the app). Low importance and silent; redrawn with the widgets at every boundary (WidgetUpdater).
  * It is always private (privacy audit 24 Dec 2026, C1): a secure lock screen that hides sensitive content shows the
  * public version, the Show times only one (the prayer whose time is in and when it ends, or the next one, with no
@@ -87,8 +87,8 @@ final class NowNotification {
 
     private static void addActions(Context c, NotificationCompat.Builder b, WidgetModel m) {
         if ("now".equals(m.mode) && "log".equals(m.action)) {
-            if (!m.sister()) b.addAction(action(c, m.label("congregation"), m.focusDate, m.focusP, "congregation"));
-            b.addAction(action(c, m.label("onTime"), m.focusDate, m.focusP, "ontime"));
+            // Jamāʿah · On time (sisters: On time); on Jumuʿah Jumuʿah · Prayed Zuhr (WidgetModel.buttons)
+            for (String[] btn : m.buttons(m.focusJumuah, false)) b.addAction(action(c, btn[1], m.focusDate, m.focusP, btn[0]));
         }
         // No "Remembrance at prayer time" button: most phones show the full notification on the lock screen, and the
         // button only appears on an excused day, so it would reveal one (privacy audit, 24 Dec 2026). It stays in the app.

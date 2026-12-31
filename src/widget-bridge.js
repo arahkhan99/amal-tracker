@@ -7,7 +7,8 @@
  *   ongoingNow, lockDots (from S.profile.gender and S.settings.showTimesOnly / ongoingNow / lockDots).
  * - addTile(): the system prompt to add the Quick Settings tile (Android 13+).
  * - The tasbīḥ +1 outside the app (src/tasbih-widget.js): the snapshot carries `tasbih` (with the counting session and
- *   the queue ids just merged); nudgeWidgets() after a tap in the counter (saved without a redraw).
+ *   the queue ids just merged); nudgeWidgets() after a tap in the counter (saved without a redraw); a nudge still
+ *   waiting is sent at once when Zad goes to the background (flushWidgets).
  * - refreshWidgets() pushes at once (pending.js calls it after merging the one-tap queue, before clearing it).
  * - Open the right sheet for zad:// links from a widget tap (log sheet, Today, or a tab), an app-icon shortcut
  *   (Qibla, the Qurʾān reader at its saved page, Make-ups) or a voice link (zad://voice: the prayer's log sheet; it
@@ -72,6 +73,17 @@ function schedule() { if (!timer) timer = setTimeout(pushSnapshot, 400); }
  * it asks for the (coalesced) write itself, keeping the tasbīḥ widgets and notification in step while counting.
  */
 export function nudgeWidgets() { if (isNative()) schedule(); }
+
+/**
+ * Write a waiting (coalesced) snapshot now. Called as Zad leaves the screen (the page hidden, Capacitor App "pause"):
+ * the last taps in the counter are only a nudge away from the widgets, and the WebView may be frozen before the 400 ms
+ * timer fires, which would leave the tasbīḥ widget and notification behind until the app is opened again.
+ */
+export function flushWidgets() {
+  if (!timer) return Promise.resolve();
+  clearTimeout(timer);
+  return pushSnapshot(); // (sets timer = null)
+}
 
 /** Push the snapshot now (skipping the 400 ms coalescing), e.g. right after merging one-tap logs. */
 export async function refreshWidgets() {
@@ -158,8 +170,11 @@ export async function initWidgets() {
   // show what the previous version drew until the next boundary), then write the fresh snapshot.
   ZadWidgets.reload().catch(e => console.warn("widgets", e));
   schedule();
+  // Leaving Zad: send the snapshot still waiting (flushWidgets), so the native side is never behind the counter
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden) flushWidgets(); });
   try {
     const { App } = await import("@capacitor/app");
+    App.addListener("pause", () => { flushWidgets(); });
     App.addListener("appUrlOpen", e => handleUrl(e.url));
     const launch = await App.getLaunchUrl();
     if (launch?.url) handleUrl(launch.url);

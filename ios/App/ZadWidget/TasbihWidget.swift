@@ -231,11 +231,18 @@ struct TbPlus: View {
     let height: CGFloat
 
     var body: some View {
-        TbButton(.plus, a11y: m.label("countOne")) {
-            Text(m.label("plus")).font(Z.sans(height * 0.5, .bold)).foregroundColor(pal.primaryInk)
-                .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-                .background(Capsule().fill(pal.primaryBg))
+        if m.full {
+            // The queue is full (taps would be refused): +1 opens the counter, and Zad merges the queue on open
+            Link(destination: TasbihActions.url) { face }.accessibilityLabel(Text(m.label("full")))
+        } else {
+            TbButton(.plus, a11y: m.label("countOne")) { face }
         }
+    }
+
+    private var face: some View {
+        Text(m.label("plus")).font(Z.sans(height * 0.5, .bold)).foregroundColor(pal.primaryInk)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+            .background(Capsule().fill(pal.primaryBg))
     }
 }
 
@@ -248,7 +255,8 @@ struct TasbihSmallView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(m.dhikr).font(Z.serif(16)).foregroundColor(pal.ink).lineLimit(1).minimumScaleFactor(0.6)
+            // full: "Open Zad to keep counting" in place of the dhikr (taps are refused until the app merges the queue)
+            Text(m.full ? m.label("full") : m.dhikr).font(Z.serif(16)).foregroundColor(pal.ink).lineLimit(m.full ? 2 : 1).minimumScaleFactor(0.6)
             HStack {
                 Spacer(minLength: 0)
                 TbRingView(m: m, pal: pal, size: 70, numberSize: 22)
@@ -275,7 +283,7 @@ struct TasbihMediumView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
-                        if let k = m.kicker {
+                        if let k = m.full ? m.label("full") : m.kicker { // full: "Open Zad to keep counting"
                             Text(k).font(Z.sans(12, .medium)).foregroundColor(pal.ink2).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         Text(m.dhikr).font(Z.serif(24)).foregroundColor(pal.ink).lineLimit(2).minimumScaleFactor(0.6)

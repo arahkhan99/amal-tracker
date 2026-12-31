@@ -23,7 +23,8 @@ import org.json.JSONObject;
  * everything stays right while the app is closed.
  *
  * Modes:
- * - "now": a prayer's time is in and it's open (not logged). action "log" (Congregation / On time) or, on an
+ * - "now": a prayer's time is in and it's open (not logged). action "log" (the buttons: Jamāʿah / On time, on
+ *   Jumuʿah Jumuʿah / Prayed Zuhr: buttons()) or, on an
  *   excused day, "remember" (Remembrance at prayer time) when not ticked yet.
  * - "next": nothing open: the next prayer, "Zuhr begins 11:50", no buttons. After a prayer's time ends, and as soon
  *   as it is logged (a one-tap log too: no "logged ✓ · Undo" step, a mistaken tap is put right in the app), the
@@ -41,6 +42,8 @@ public final class WidgetModel {
         public String state;
         public long time;
         public boolean focus, begun;
+        /** Zuhr shows as Jumuʿah today (snapshot days[].jumuah): its buttons read Jumuʿah / Prayed Zuhr. */
+        public boolean jumuah;
     }
 
     /** A sunnah chip (snapshot days[].sunnahChips) with the unmerged ticks laid over done; base: done in the snapshot. */
@@ -58,6 +61,8 @@ public final class WidgetModel {
     public String mode; // "now" | "next"
     public String action; // "log" | "remember" | null (only in mode "now")
     public String focusP, focusName, focusDate, focusTimeLabel;
+    /** The focus prayer shows as Jumuʿah (Zuhr on its day's days[].jumuah). */
+    public boolean focusJumuah;
     public long focusTime;
     /** The end of the focus prayer's time (mode "now"), else 0. */
     public long focusEnd;
@@ -87,6 +92,21 @@ public final class WidgetModel {
     public boolean sister() { return "f".equals(gender); }
     public boolean focusToday() { return date != null && date.equals(focusDate); }
 
+    /**
+     * The one-tap log buttons of an open prayer, { status, label } (src/widgets.js widgetButtons): brothers (and
+     * "prefer not to say") Jamāʿah, On time; sisters On time; on Jumuʿah (jumuah) everyone it shows for Jumuʿah (logs
+     * congregation) and Prayed Zuhr (logs on time). solo: room for one button: On time, or on Jumuʿah Jumuʿah.
+     */
+    public List<String[]> buttons(boolean jumuah, boolean solo) {
+        String[] cong = { "congregation", label(jumuah ? "jumuah" : "jamaah") };
+        String[] on = { "ontime", label(jumuah ? "prayedZuhr" : "onTime") };
+        List<String[]> out = new ArrayList<>();
+        if (jumuah) { out.add(cong); if (!solo) out.add(on); }
+        else if (solo || sister()) out.add(on);
+        else { out.add(cong); out.add(on); }
+        return out;
+    }
+
     private static final Map<String, String> DEFAULT_LABELS = new HashMap<>();
     static {
         DEFAULT_LABELS.put("next", "Next");
@@ -97,6 +117,9 @@ public final class WidgetModel {
         DEFAULT_LABELS.put("stale", "Open Zad to update");
         DEFAULT_LABELS.put("onTime", "On time");
         DEFAULT_LABELS.put("congregation", "Congregation");
+        DEFAULT_LABELS.put("jamaah", "Jamāʿah");
+        DEFAULT_LABELS.put("jumuah", "Jumuʿah");
+        DEFAULT_LABELS.put("prayedZuhr", "Prayed Zuhr");
         DEFAULT_LABELS.put("begins", "{p} begins {t}");
         DEFAULT_LABELS.put("beginsShort", "Begins {t}");
         DEFAULT_LABELS.put("remembrance", "Remembrance at prayer time");
@@ -219,6 +242,8 @@ public final class WidgetModel {
 
         long time(String p) { JSONObject t = raw.optJSONObject("times"); return t == null ? 0 : t.optLong(p); }
         String name(String p) { JSONObject n = raw.optJSONObject("names"); return n == null ? p : n.optString(p, p); }
+        /** Zuhr shows as Jumuʿah this day (days[].jumuah). */
+        boolean jumuah(String p) { return "Dhuhr".equals(p) && raw.optBoolean("jumuah", false); }
         /** What's logged, else "excused" on an excused day, else null (store.statusOf). */
         String statusOf(String p) {
             String v = status.get(p);
@@ -340,6 +365,7 @@ public final class WidgetModel {
                 boolean toBest = best > 0 && now < best;
                 m.focusP = curP;
                 m.focusName = curDay.name(curP);
+                m.focusJumuah = curDay.jumuah(curP);
                 m.focusDate = curDay.date;
                 m.focusTime = curDay.time(curP);
                 m.focusEnd = curEnd;
@@ -350,6 +376,7 @@ public final class WidgetModel {
             } else {
                 m.focusP = nextP;
                 m.focusName = nextDay.name(nextP);
+                m.focusJumuah = nextDay.jumuah(nextP);
                 m.focusDate = nextDay.date;
                 m.focusTime = nextDay.time(nextP);
                 m.countdownTo = m.focusTime;
@@ -382,6 +409,7 @@ public final class WidgetModel {
                 x.timeLabel = fmtTime(x.time, use24);
                 x.focus = focusToday && p.equals(m.focusP);
                 x.begun = x.time <= now;
+                x.jumuah = today.jumuah(p);
                 String s = today.statusOf(p);
                 boolean inWindow = curDay == today && p.equals(curP);
                 if (s != null) x.state = s;

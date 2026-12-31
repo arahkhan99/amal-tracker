@@ -61,15 +61,17 @@ describe("the snooze length setting (settings.snoozeMin)", () => {
 
   it("every length has its own types, its button titled with it ('Snooze 15 min')", () => {
     const types = Object.fromEntries(actionTypes().map(t => [t.id, t.actions]));
-    expect(actionTypes()).toHaveLength(3 + 3 * SNOOZE_MINS.length);
+    // 4 without Snooze (m, f, pre, Jumuʿah) and 4 per length (with the Jumuʿah one)
+    expect(actionTypes()).toHaveLength(4 + 4 * SNOOZE_MINS.length);
     expect(new Set(actionTypes().map(t => t.id)).size).toBe(actionTypes().length);
     for (const m of SNOOZE_MINS) {
       const t = snoozeTypes(m), snz = `Snooze ${m} min`;
       expect(NOTIFY_ACTION.snooze(m)).toBe(snz);
-      expect(types[t.ms].map(a => a.title)).toEqual(["In congregation", "On time", snz]);
+      expect(types[t.ms].map(a => a.title)).toEqual(["Jamāʿah", "On time", snz]);
       expect(types[t.fs].map(a => a.title)).toEqual(["On time", snz]);
       expect(types[t.pres].map(a => a.title)).toEqual(["On time", snz]);
-      if (m !== 10) expect(t).toEqual({ ms: `zad-prayer-m-s${m}`, fs: `zad-prayer-f-s${m}`, pres: `zad-pre-s${m}` });
+      expect(types[t.js].map(a => a.title)).toEqual(["Jumuʿah", "Prayed Zuhr", snz]);
+      if (m !== 10) expect(t).toEqual({ ms: `zad-prayer-m-s${m}`, fs: `zad-prayer-f-s${m}`, pres: `zad-pre-s${m}`, js: `zad-jumuah-s${m}` });
     }
   });
 

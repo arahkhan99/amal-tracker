@@ -31,7 +31,7 @@ const KEY = "2026-11-19";
 
 beforeEach(() => {
   S.tools = { quran: { mushaf: "indopak15", pages: { indopak15: 212 } } };
-  S.days = {}; delete S.settings.quranGoal;
+  S.days = {}; delete S.settings.quranGoal; delete S.goals; // (the goal lives in goal "quran" too: quranStored)
   sheets.length = 0; toasts.length = 0;
   for (const k of Object.keys(fields)) delete fields[k];
 });

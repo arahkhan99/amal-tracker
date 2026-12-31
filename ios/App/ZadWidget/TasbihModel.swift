@@ -70,8 +70,12 @@ enum TasbihStore {
 
 enum TasbihQueue {
     static let key = "tasbihQueue"
-    /// Oldest entries are dropped beyond this (the app hasn't been opened for a very long time).
-    static let maxEntries = 3000
+    /// The most entries the queue holds (src/tasbih-widget.js TB_QUEUE_MAX, Android WidgetStore.MAX_TB: keep them the
+    /// same; about 1.6 MB of JSON when full, within a widget extension's memory). Once full a tap is refused and the
+    /// widget says "Open Zad to keep counting": an older, counted tap is never dropped.
+    static let maxEntries = 10000
+
+    static func isFull(_ entries: [[String: Any]]) -> Bool { entries.count >= maxEntries }
 
     private static var defaults: UserDefaults? { UserDefaults(suiteName: SnapshotStore.appGroup) }
 
@@ -87,18 +91,21 @@ enum TasbihQueue {
 
     private static func write(_ entries: [[String: Any]]) {
         guard let d = defaults else { return }
-        let kept = Array(entries.suffix(maxEntries))
-        guard let data = try? JSONSerialization.data(withJSONObject: kept),
+        guard let data = try? JSONSerialization.data(withJSONObject: entries),
               let s = String(data: data, encoding: .utf8) else { return }
         d.set(s, forKey: key)
     }
 
-    /// Locked read-modify-write: `decide` gets the raw queue and returns the entry to append (or nil for none).
+    /// Locked read-modify-write: `decide` gets the snapshot and the raw queue, both read inside the lock, and returns the
+    /// entry to append (or nil for none). Nil too when the queue is full (isFull): nothing is dropped to make room.
+    /// The snapshot is read under the same lock because the app's setSnapshot stores a new one and drops its merged ids
+    /// from the queue in one locked step (ZadWidgetsPlugin.swift): a snapshot read before the lock could meet a queue
+    /// already trimmed, and the tap would be counted on the wrong step.
     @discardableResult
-    static func append(_ decide: ([[String: Any]]) -> [String: Any]?) -> [String: Any]? {
+    static func append(_ decide: (TbSnap, [[String: Any]]) -> [String: Any]?) -> [String: Any]? {
         PendingStore.withLock { () -> [String: Any]? in
             var entries = raw()
-            guard let e = decide(entries) else { return nil }
+            guard !isFull(entries), let tb = TasbihStore.load(), let e = decide(tb, entries) else { return nil }
             entries.append(e)
             write(entries)
             return e
@@ -183,13 +190,15 @@ struct TasbihModel {
     let hidden: Bool
     let ring: TbRing
     let progress: Double
+    /// The queue is full (TasbihQueue.isFull): taps are refused until the app merges it; the widget says label "full".
+    let full: Bool
     let labels: [String: String]
 
     static let defaultLabels: [String: String] = [
         "generic": "Tasbīḥ", "of": "of {t}", "ofRound": "of {t} · round {r} of {rs}", "counted": "counted",
         "stepOf": "{a} of {b}", "roundOf": "Round {r} of {rs}", "plus": "+1", "undo": "Undo", "stop": "Stop",
         "next": "Next dhikr", "countOne": "Count one", "undoOne": "Undo one", "done": "{name} done",
-        "open": "Open Zad to use the counter",
+        "open": "Open Zad to use the counter", "full": "Open Zad to keep counting",
     ]
 
     func label(_ k: String) -> String { labels[k] ?? TasbihModel.defaultLabels[k] ?? "" }
@@ -241,12 +250,32 @@ struct TasbihModel {
 
     // tbWindow
     static func window(_ tb: TbSnap, _ nowMs: Double) -> (key: String, until: Double, counts: [String: Int]) {
-        for w in tb.days ?? [] where isKey(w.key) && nowMs < w.until {
+        let days = (tb.days ?? []).filter { isKey($0.key) }
+        for w in days where nowMs < w.until {
             var counts: [String: Int] = [:]
             for (u, n) in w.counts ?? [:] where n.isFinite && n > 0 { counts[u] = Int(n.rounded(.down)) }
             return (w.key, w.until, counts)
         }
-        return (WidgetModel.dayKey(Date(timeIntervalSince1970: nowMs / 1000)), .infinity, [:])
+        return fallback(days, nowMs)
+    }
+
+    // tbFallback: past the snapshot's last day, still before Fajr is the day before, with Fajr at the time of day of the
+    // last known one (the last window's end), so a count at 3 am never lands on the new calendar day. No counts.
+    static func fallback(_ days: [TbDay], _ nowMs: Double) -> (key: String, until: Double, counts: [String: Int]) {
+        let now = Date(timeIntervalSince1970: nowMs / 1000)
+        let plain: (key: String, until: Double, counts: [String: Int]) = (WidgetModel.dayKey(now), .infinity, [:])
+        guard let last = days.last, last.until.isFinite, last.until > 0 else { return plain }
+        let cal = Calendar.current
+        let f = cal.dateComponents([.hour, .minute, .second], from: Date(timeIntervalSince1970: last.until / 1000))
+        let ms = last.until.truncatingRemainder(dividingBy: 1000) // the milliseconds, as the JS keeps them
+        guard let today = cal.date(bySettingHour: f.hour ?? 0, minute: f.minute ?? 0, second: f.second ?? 0, of: now) else { return plain }
+        let todayMs = today.timeIntervalSince1970 * 1000 + ms
+        if nowMs < todayMs {
+            let y = cal.date(byAdding: .day, value: -1, to: now) ?? now
+            return (WidgetModel.dayKey(y), todayMs, [:])
+        }
+        let next = cal.date(byAdding: .day, value: 1, to: today).map { $0.timeIntervalSince1970 * 1000 + ms } ?? .infinity
+        return (WidgetModel.dayKey(now), next, [:])
     }
 
     private static func preferDone(_ def: TbDef?, _ counts: [String: Int], _ prefer: Int?, _ unit: String) -> Bool {
@@ -327,7 +356,7 @@ struct TasbihModel {
                            target: p.free ? nil : t, countLabel: countLabel, title: title, n: p.n, step: p.step,
                            steps: def.steps.count, round: p.round, rounds: p.rounds, sets: p.sets, free: p.free,
                            hidden: hidden, ring: ring(def, p), progress: p.free || t == 0 ? 0 : Double(p.inRound) / Double(t),
-                           labels: L)
+                           full: TasbihQueue.isFull(queue), labels: L)
     }
 
     // MARK: entries (tbTapEntry, tbUndoEntry, tbSwitchEntry)
@@ -390,13 +419,11 @@ enum TasbihActions {
     @discardableResult
     static func next(now: Date = Date()) -> Bool { run(now) { tb, q, ms in TasbihModel.switchEntry(tb, q, ms) } }
 
-    /// Under the queue's lock: read the snapshot and the queue, work out the entry, append it; then redraw.
+    /// Under the queue's lock: read the snapshot and the queue (both inside it, TasbihQueue.append), work out the entry,
+    /// append it (not when the queue is full); then redraw.
     private static func run(_ now: Date, _ make: (TbSnap, [[String: Any]], Double) -> [String: Any]?) -> Bool {
         let ms = (now.timeIntervalSince1970 * 1000).rounded()
-        var added = false
-        if let tb = TasbihStore.load() {
-            added = TasbihQueue.append { q in make(tb, q, ms) } != nil
-        }
+        let added = TasbihQueue.append { tb, q in make(tb, q, ms) } != nil
         WidgetCenter.shared.reloadTimelines(ofKind: kind)
         return added
     }
