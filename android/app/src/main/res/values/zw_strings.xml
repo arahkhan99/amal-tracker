@@ -9,4 +9,9 @@
     <!-- The optional ongoing "Now" notification's channel (Settings → Notifications) -->
     <string name="zw_now_channel">Current prayer</string>
     <string name="zw_now_channel_desc">The ongoing Now notification with one-tap logging (turn it on in Zad: More → Widgets)</string>
+    <!-- The tasbīḥ widget and the counting notification (src/tasbih-widget.js) -->
+    <string name="zw_tasbih_label">Zad · Tasbīḥ</string>
+    <string name="zw_tasbih_desc">Count dhikr with +1, Undo and the next dhikr, without opening Zad</string>
+    <string name="zw_tb_channel">Tasbīḥ counter</string>
+    <string name="zw_tb_channel_desc">While you count: +1, Undo and Stop (turn it on in Zad: the counter settings)</string>
 </resources>

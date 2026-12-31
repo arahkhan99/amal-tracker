@@ -4,7 +4,8 @@
  * Today is one page (19 Nov 2026, the merged Today; Direction B "Time of day" the same night): a header tinted by
  * the time of day (bandAt) with the current prayer (or the next one) in a mihrab arch (heroOf), the five prayers as
  * one thin list (Sunrise between Fajr and Zuhr), then two pills (Good deeds · Make-ups). Logging:
- * - Tap a prayer: not logged → on time → in congregation → cleared, for everyone (tapNext). It is a "tap again"
+ * - Tap a prayer: not logged → on time → in congregation → cleared, for everyone (tapNext); Jumuʿah (isJumuahRow):
+ *   not logged → in congregation → cleared, with "Prayed Zuhr instead" in the sheet. It is a "tap again"
  *   cycle on what is stored, not a timed double tap. A tap on a prayer stored as Made up, Missed or Excused opens
  *   the options sheet instead (so a tap never overwrites one of those).
  * - The options sheet (long press, or ⋯) lists every status. "Made up later" only once the prayer's time has
@@ -20,7 +21,7 @@ import { isOn, toolVisible } from "./features.js";
 import { helpState } from "./guide.js";
 import { timesFor, currentWindow, nextPrayer } from "./times.js";
 import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
-import { sunnahMeasureDay } from "./stats.js";
+import { sunnahMeasureDay, isJumuahDay } from "./stats.js";
 import { readItems, READ_DEEDS } from "./reading.js";
 import { NAFL_ADDON, itemById, madhhabOf } from "./rules/madhhab.js";
 
@@ -38,7 +39,9 @@ export function logButtons(S) {
  */
 export function otherOptions(S, key, p, now = new Date(), { all = false } = {}) {
   const shown = all ? [] : logButtons(S);
-  const order = all ? [...logButtons(S), "congregation", "ontime", "madeup", "missed", "excused"] : ["congregation", "madeup", "missed", "excused"];
+  // Jumuʿah: congregation first for everyone it shows for (its on-time option reads "Prayed Zuhr instead")
+  const first = isJumuahRow(S, key, p) ? ["congregation"] : logButtons(S);
+  const order = all ? [...first, "congregation", "ontime", "madeup", "missed", "excused"] : ["congregation", "madeup", "missed", "excused"];
   const out = [];
   for (const k of order) {
     if (shown.includes(k) || out.includes(k)) continue;
@@ -178,11 +181,22 @@ export function nowFocus(S, now = new Date()) {
 }
 
 /* ---------- the merged Today page: rows, the highlighted row, the tap cycle ---------- */
-/** One tap on a prayer row: what it stores next (null clears), or "sheet" (Made up, Missed, Excused: open the options). */
+/**
+ * Whether prayer `p` of day `key` shows as Jumuʿah (strings.prayerName): Zuhr on a Friday with settings.jumuah on
+ * (brothers by default; a sister only when she turned it on). Jumuʿah is prayed in congregation, so its one tap,
+ * the Prayed button and a swipe log congregation first, and its sheet puts congregation first (31 Dec 2026).
+ */
+export const isJumuahRow = (S, key, p) => p === "Dhuhr" && !!key && isJumuahDay(S, parseKey(key));
+
+/**
+ * One tap on a prayer row: what it stores next (null clears), or "sheet" (Made up, Missed, Excused: open the options).
+ * Jumuʿah (jumuah: true): not logged → in congregation → cleared; "Prayed Zuhr instead" (ontime, set in the sheet) clears too.
+ */
 const CYCLE = { "": "ontime", ontime: "congregation", congregation: null };
-export function tapNext(status) {
-  const k = status || "";
-  return k in CYCLE ? CYCLE[k] : "sheet";
+const JUMUAH_CYCLE = { "": "congregation", congregation: null, ontime: null };
+export function tapNext(status, { jumuah = false } = {}) {
+  const k = status || "", c = jumuah ? JUMUAH_CYCLE : CYCLE;
+  return k in c ? c[k] : "sheet";
 }
 
 /** The one-time hint after the first tap ever ("Tap again for congregation"), kept with the other seen flags. */
@@ -218,16 +232,18 @@ export function todayFocus(S, now = new Date()) {
 /**
  * What one prayer row shows (no wording; views/home.js draws it):
  * { p, key, status, begun, tap: "ontime" | "congregation" | null | "sheet" | "none", hl: "now" | "next" | "",
- *   mkNow, lastNight }. tap "none": not begun, not tappable (a stored status is still cleared from ⋯).
+ *   jumuah, mkNow, lastNight }. tap "none": not begun, not tappable (a stored status is still cleared from ⋯).
+ *   jumuah: the row shows as Jumuʿah (isJumuahRow), so a tap or a swipe logs congregation first.
  */
 export function rowState(S, row, now = new Date(), focus = todayFocus(S, now), { dismissed = [] } = {}) {
   const { p, key } = row;
   const status = store.prayerStatus(S, key, p);
   const begun = canLog(S, key, p, now);
   const excusedDay = store.isExcusedDay(S, key);
-  const tap = !begun ? "none" : excusedDay ? "sheet" : tapNext(status);
+  const jumuah = isJumuahRow(S, key, p);
+  const tap = !begun ? "none" : excusedDay ? "sheet" : tapNext(status, { jumuah });
   const hl = focus && focus.p === p && focus.key === key ? focus.kind : "";
-  return { p, key, status, begun, tap, hl, mkNow: makeUpNowOn(S, key, p, now, { dismissed }), lastNight: !!row.lastNight };
+  return { p, key, status, begun, tap, hl, jumuah, mkNow: makeUpNowOn(S, key, p, now, { dismissed }), lastNight: !!row.lastNight };
 }
 
 /* ---------- the nafl add-on in the Good deeds sheet ---------- */

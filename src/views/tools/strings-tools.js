@@ -240,6 +240,7 @@ export const TT = {
     sound: "Sound", keepAwake: "Keep screen on",
     volume: "Count with volume buttons", volumeSub: "Android only · coming later",
     hideName: "Hide the dhikr name outside the app", hideNameSub: "Widgets and notifications show “Tasbīḥ 21/33”",
+    notify: "Count from the notification", notifySub: "A quiet notification with +1 and Undo while you count",
     motionNote: "Animations follow your phone's Reduce motion setting.",
     editThis: name => `Edit ${name}`,
     // the custom tasbīḥ sheet

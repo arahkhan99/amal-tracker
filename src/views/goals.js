@@ -444,6 +444,7 @@ function maxOf() {
   if (D.pattern === "week" && GL.isBinary(g)) return 7;
   if (D.src === "prayers" && !D.p?.p) return 5;
   if (D.src === "adhkar") return D.p?.which ? 1 : 2;
+  if (D.src === "tasbih" && GL.TB_SETS[D.p?.unit]) return GL.TB_SETS[D.p.unit].per - 1; // sets a day (goals-data.SET_UNITS)
   return 1e5;
 }
 function fixDraft() {
@@ -453,6 +454,7 @@ function fixDraft() {
   else { D.per = "day"; D.dw = null; if (bin) D.n = 1; }
   if (D.src === "adhkar") D.n = Math.min(D.n, D.p?.which ? 1 : 2);
   if (D.src === "prayers" && !D.p?.p) D.n = Math.min(D.n, 5);
+  if (D.src === "tasbih" && GL.TB_SETS[D.p?.unit] && D.n > maxOf()) { D.n = 1; if (D.s > maxOf()) D.s = 0; } // a count chip switched to the set
   if (D.s && D.s <= D.n) D.s = D.n + stepFor(D.n);
 }
 const seg = (opts, cur, act, label) => `<div class="gl-seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([k, l]) => `<button type="button" role="radio" aria-checked="${k === cur}" class="${k === cur ? "on" : ""}" data-f="gl-sg-${k}" onclick="${act(k)}">${esc(l)}</button>`).join("")}</div>`;
@@ -560,6 +562,9 @@ export function openSetGoal(opts = {}) {
   for (const k of ["unit", "id", "k", "lvl", "which"]) if (opts[k] !== undefined && p[k] === undefined) p[k] = opts[k];
   if (opts.prayer && p.p === undefined) p.p = opts.prayer;
   if (src === "prayers" && !p.lvl) p.lvl = "ontime";
+  // Tasbīḥ Fāṭimah counts whole sets (goals.TB_SETS): the set-done screen's 34 (its last step) is one set
+  const set = src === "tasbih" ? GL.TB_SETS[p.unit] : null;
+  if (set && opts.target >= set.per) opts = { ...opts, target: Math.max(1, Math.round(opts.target / set.per)) };
   const cands = GL.templates(S).flatMap(x => x.items).filter(x => x.spec.src === src);
   const tpl = cands.find(x => JSON.stringify(x.spec.p || {}) === JSON.stringify(p)) || cands.find(x => x.spec.p && Object.keys(p).every(k => x.spec.p[k] === p[k])) || cands[0];
   const base = tpl?.spec || { n: 1, per: "day" };

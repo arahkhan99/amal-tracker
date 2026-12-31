@@ -6,6 +6,8 @@
  *   The snapshot (widgets.js buildSnapshot) carries the one-tap fields too: gender, excused, showTimesOnly,
  *   ongoingNow, lockDots (from S.profile.gender and S.settings.showTimesOnly / ongoingNow / lockDots).
  * - addTile(): the system prompt to add the Quick Settings tile (Android 13+).
+ * - The tasbīḥ +1 outside the app (src/tasbih-widget.js): the snapshot carries `tasbih` (with the counting session and
+ *   the queue ids just merged); nudgeWidgets() after a tap in the counter (saved without a redraw).
  * - refreshWidgets() pushes at once (pending.js calls it after merging the one-tap queue, before clearing it).
  * - Open the right sheet for zad:// links from a widget tap (log sheet, Today, or a tab), an app-icon shortcut
  *   (Qibla, the Qurʾān reader at its saved page, Make-ups) or a voice link (zad://voice: the prayer's log sheet; it
@@ -23,6 +25,8 @@ import { buildSnapshot, serializeSnapshot, snapshotInputSig, linkDeduper, parseD
 import { shortcutItems } from "./shortcuts.js";
 import { voiceTarget } from "./voice.js";
 import { mergePendingLogs } from "./pending.js";
+import { getSession, mergedIds } from "./tasbih-widget.js";
+import { lastOf } from "./tasbih.js";
 import { dkey } from "./util.js";
 
 const ZadWidgets = registerPlugin("ZadWidgets");
@@ -34,11 +38,11 @@ function pushSnapshot() {
   if (!S.profile?.onboarded) return Promise.resolve();
   try {
     // Most redraws (the 20 s tick, view switches) change nothing the snapshot reads: skip building it
-    const now = NOW(), input = snapshotInputSig(S, now);
+    const now = NOW(), tb = { tbSession: getSession(), tbMerged: mergedIds() }, input = snapshotInputSig(S, now, tb);
     syncShortcuts(now, input);
     if (input === lastInput) return Promise.resolve();
     lastInput = input;
-    const { json, sig } = serializeSnapshot(buildSnapshot(S, now));
+    const { json, sig } = serializeSnapshot(buildSnapshot(S, now, tb));
     if (sig === lastSig) return Promise.resolve();
     lastSig = sig;
     return ZadWidgets.setSnapshot({ json }).catch(e => { lastSig = ""; lastInput = ""; console.warn("widgets", e); });
@@ -62,6 +66,12 @@ function syncShortcuts(now, input) {
 
 /** Coalesce bursts of redraws into one write. */
 function schedule() { if (!timer) timer = setTimeout(pushSnapshot, 400); }
+
+/**
+ * A change saved without a redraw that the widgets show: the tasbīḥ counter counts with persist(), not commit(), so
+ * it asks for the (coalesced) write itself, keeping the tasbīḥ widgets and notification in step while counting.
+ */
+export function nudgeWidgets() { if (isNative()) schedule(); }
 
 /** Push the snapshot now (skipping the 400 ms coalescing), e.g. right after merging one-tap logs. */
 export async function refreshWidgets() {
@@ -111,6 +121,11 @@ function handleUrl(url) {
   if (link.kind === "read") {
     // The Qurʾān reader at its saved page, over Read (Back returns to Read); Read itself when the Qurʾān is hidden
     if (toolVisible(S, "quran")) { go("tools"); A.readOpen?.("quranCont"); } else go(navTabs(S).some(t => t.id === "tools") ? "tools" : "home");
+    return;
+  }
+  if (link.kind === "tasbih") {
+    // The tasbīḥ widgets: the counter on the tasbīḥ in use (Today when the Adhkār tool is hidden)
+    if (toolVisible(S, "adhkar") && A.tbOpen) A.tbOpen(lastOf(S).id); else go("home");
     return;
   }
   if (link.kind === "voice") {

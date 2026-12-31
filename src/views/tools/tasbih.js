@@ -22,6 +22,10 @@ import { textOf } from "../../tools/data/tasbih.js";
 import { goalsOn } from "../../goals.js";
 import { goalFor, openSetGoal } from "../goals.js";
 import { TT } from "./strings-tools.js";
+import { Capacitor } from "@capacitor/core";
+import { isNative, requestNotifications } from "../../platform.js";
+import { markCounting } from "../../tasbih-widget.js";
+import { SETTINGS_X } from "../../strings.js";
 
 const W = TT.tb;
 
@@ -300,6 +304,14 @@ async function wake(on) {
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && document.getElementById("tb-cnt")) wake(true); });
 
 /* ---------- counting ---------- */
+/**
+ * After a change the widgets and the counting notification show (src/tasbih-widget.js): event "tick" / "round" /
+ * "step" / "undo" / "open" keeps the notification's session going, "set" ends it, null only redraws them.
+ */
+function outside(event) {
+  if (event) markCounting(S, event);
+  if (isNative()) import("../../widget-bridge.js").then(m => m.nudgeWidgets()).catch(() => {});
+}
 function doTap() {
   if (V.done) return; // the set-done screen: only its buttons
   if (V.locked) { V.live = W.holdUnlock; paint(); return; }
@@ -307,6 +319,7 @@ function doTap() {
   const before = setsDone(S, k);
   const r = tap(S, l.id, { key: k, now, prefer: l.step });
   if (!r) return;
+  outside(r.event);
   const dbl = now - V.lastTap < 140;
   V.lastTap = now; V.lastUnit = r.unit; V.flash = null;
   if ((r.event === "step" || r.event === "set") && l.step != null) setLast(S, l.id, null); // a step chosen by hand is done
@@ -370,7 +383,7 @@ export function tasbihLeave() { wake(false); resetV(); nightPhone(false); }
 /** Open the counter on tasbīḥ `id` (from: "card" = the carry-on card on Read, whose Back returns to Read). */
 A.tbOpen = (id, from = "list") => {
   if (!toolVisible(S, "adhkar") || !defOf(S, id)) return;
-  if (lastOf(S).id !== id || lastOf(S).none) { setLast(S, id, null); persist(); }
+  if (lastOf(S).id !== id || lastOf(S).none) { setLast(S, id, null); persist(); outside(null); }
   resetV();
   T.entry = from === "card" ? "tasbih" : null;
   open("tasbih");
@@ -382,9 +395,10 @@ A.tbUndo = () => {
   if (!r) { paint(); return; }
   V.live = W.undone(r.from, r.to);
   feel("tick");
+  outside("undo");
   if (setsDone(S, k).length !== before.length) commit(); else { persist(); paint(); }
 };
-A.tbStep = i => { const l = lastOf(S); setLast(S, l.id, i); V.flash = null; V.lastUnit = null; persist(); paint(); };
+A.tbStep = i => { const l = lastOf(S); setLast(S, l.id, i); V.flash = null; V.lastUnit = null; persist(); paint(); outside(null); };
 A.tbNight = () => { setSettings(S, { night: !settingsOf(S).night }); persist(); paint(); };
 A.tbLock = () => {
   if (V.locked) { V.live = W.holdUnlock; paint(); return; } // only a press and hold unlocks
@@ -437,7 +451,7 @@ const closeBtn = () => `<button type="button" class="z-cls" onclick="A.closeShee
 A.tbChange = () => openSheet(changeHtml());
 A.tbPick = id => {
   if (!defOf(S, id)) return;
-  setLast(S, id, null); resetV(); persist(); closeSheet();
+  setLast(S, id, null); resetV(); persist(); closeSheet(); outside(null);
   if (T.screen === "tasbih") paint(); else redraw();
 };
 
@@ -451,15 +465,18 @@ function settingsHtml() {
     <p class="tb-lsec">${esc(W.beadStyle)}</p><div class="tb-stys" role="radiogroup" aria-label="${esc(W.beadStyle)}">${sty("dots", W.dots)}${sty("wood", W.wood)}</div>
     <p class="tb-lsec">${esc(W.vibrate)}</p><div class="tb-grp" role="radiogroup" aria-label="${esc(W.vibrate)}">${radio("every", W.vibEvery, W.vibEverySub)}${radio("round", W.vibRound)}${radio("off", W.vibOff)}</div>
     <div class="tb-grp">${sw("sound", W.sound)}${sw("keepAwake", W.keepAwake)}${sw("volume", W.volume, W.volumeSub, true)}</div>
-    <div class="tb-grp">${sw("hideName", W.hideName, W.hideNameSub)}</div>
+    <div class="tb-grp">${sw("hideName", W.hideName, W.hideNameSub)}${Capacitor.getPlatform() === "android" ? sw("notify", W.notify, W.notifySub) : ""}</div>
     ${def?.custom ? `<div class="tb-grp"><button type="button" class="tb-opt" onclick="A.tbCustom('${def.id}')"><span class="t"><b>${esc(W.editThis(def.name))}</b></span><span class="rd-cv">${I.chev}</span></button></div>` : ""}
     <p class="tb-foot">${esc(W.motionNote)}</p></div>`;
 }
 A.tbSettings = () => openSheet(settingsHtml());
-A.tbSet = (k, v) => {
-  const st = settingsOf(S);
-  setSettings(S, { [k]: v === undefined ? !st[k] : v });
+A.tbSet = async (k, v) => {
+  const st = settingsOf(S), val = v === undefined ? !st[k] : v;
+  // The counting notification needs notification permission (Android 13+) first
+  if (k === "notify" && val && !(await requestNotifications())) { toast(SETTINGS_X.notifDenied); return; }
+  setSettings(S, { [k]: val });
   persist();
+  if (k === "notify" || k === "hideName") outside(k === "notify" && val && T.screen === "tasbih" ? "open" : null);
   openSheet(settingsHtml());
   if (T.screen === "tasbih") paint(); else redraw();
   if (k === "keepAwake") wake(settingsOf(S).keepAwake);

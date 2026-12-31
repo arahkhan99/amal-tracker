@@ -35,13 +35,16 @@
  *     or for a missed / excused fard; yesterday only has ʿIshāʾ's (last night's, before Fajr). A tap queues
  *     { status: "sunnah", chip, on } (src/pending.js). The widgets offer them only while the fard is open
  *     (widgetModel chips).
+ *   // The tasbīḥ +1 (still version 1): tasbih: { v: 1, cur, step, defs, days, hidden, vibrate, notify, session,
+ *   //   sessionKey, merged, labels } | null (the Adhkār tool hidden). Format and logic: src/tasbih-widget.js.
  * }
  */
 import { timesFor, ishaBestBefore } from "./times.js";
 import * as store from "./store.js";
 import { hijriLabel } from "./hijri.js";
 import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
-import { isOn } from "./features.js";
+import { isOn, toolVisible } from "./features.js";
+import { buildTasbihSnapshot } from "./tasbih-widget.js";
 import { prayerName, DEEDS, STATUS_EXTRA, HOME_X, TODAY, WITR_UI, SHORTCUTS, VOICE } from "./strings.js";
 import { witrShown } from "./witr.js";
 
@@ -121,8 +124,11 @@ function chipsOfDay(S, key, excused, sunnahOn, prayers = PRAYERS) {
   return out;
 }
 
-/** Build the snapshot from the app state. Pure: pass `now` (a Date). */
-export function buildSnapshot(S, now = new Date()) {
+/**
+ * Build the snapshot from the app state. Pure: pass `now` (a Date). opts (the tasbīḥ part, src/tasbih-widget.js):
+ * { tbSession: the counting session, tbMerged: tasbīḥ queue ids just merged }.
+ */
+export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged = [] } = {}) {
   const settings = S.settings || {};
   const jumuah = settings.jumuah !== false;
   const sunnahOn = isOn(S, "sunnah");
@@ -164,6 +170,7 @@ export function buildSnapshot(S, now = new Date()) {
     ongoingNow: !!settings.ongoingNow,
     lockDots: !!settings.lockDots,
     sunnahOn,
+    tasbih: buildTasbihSnapshot(S, now, { session: tbSession, merged: tbMerged, visible: toolVisible(S, "adhkar") }),
   };
 }
 
@@ -176,9 +183,10 @@ export function buildSnapshot(S, now = new Date()) {
  * content (the widgets work out now / next from its times), so nothing else changes at a prayer boundary.
  * Keep this in step with buildSnapshot when it starts reading something new.
  */
-export function snapshotInputSig(S, now = new Date()) {
+export function snapshotInputSig(S, now = new Date(), { tbSession = null, tbMerged = [] } = {}) {
   const dates = DAY_OFFSETS.map(off => addDays(now, off));
   return JSON.stringify([
+    tbSession, tbMerged, // the tasbīḥ part also reads the tasbīḥ day (covered by the dates and the settings: Fajr)
     SNAPSHOT_VERSION, dkey(now), store.genderOf(S), S.settings ?? null, S.amalList ?? null, S.qada ?? null, S.excusedMode ?? null,
     dates.map(d => S.days?.[dkey(d)] ?? null), dates.map(d => hijriLabel(d)),
   ]);
@@ -418,6 +426,8 @@ export const deepLink = {
   // App-icon shortcuts (src/shortcuts.js): the Qibla page, and the Qurʾān reader at its saved page
   qibla: () => "zad://qibla",
   read: () => "zad://read",
+  // The tasbīḥ widgets (src/tasbih-widget.js): the counter, on the tasbīḥ in use
+  tasbih: () => "zad://tasbih",
   // Android voice (src/voice.js voiceTarget): opens the log sheet of p (one of the five), or of the prayer whose time
   // is in now (Today when none is). It never logs by itself: any app can open a link.
   voice: (p = null, congregation = false) => {
@@ -454,7 +464,7 @@ function featureLink(name) {
 
 /**
  * Parse a zad:// URL. Returns { kind: "log", p, date } | { kind: "today" } | { kind: "open", view } |
- * { kind: "qibla" } | { kind: "read" } | { kind: "voice", p: "Asr" | null, congregation } | null.
+ * { kind: "qibla" } | { kind: "read" } | { kind: "tasbih" } | { kind: "voice", p: "Asr" | null, congregation } | null.
  * zad://feature?name=… (an assistant's "open app feature") becomes one of those.
  * Only well-formed values pass (the prayer must be one of the five, the date YYYY-MM-DD).
  */
@@ -472,6 +482,7 @@ export function parseDeepLink(url) {
   if (what === "today") return { kind: "today" };
   if (what === "qibla") return { kind: "qibla" };
   if (what === "read") return { kind: "read" };
+  if (what === "tasbih") return { kind: "tasbih" };
   if (what === "voice") {
     const raw = u.searchParams.get("p") || "", p = PRAYERS.includes(raw) ? raw : prayerFromSpeech(raw);
     if (raw && !p) return null;

@@ -27,4 +27,11 @@
     <color name="zw_pattern_end">#00D6B868</color>
     <!-- the outline of a sunnah chip not ticked yet (zw_sc_bg) -->
     <color name="zw_chip_line">#3E5246</color>
+    <!-- The tasbīḥ widget (W2) -->
+    <color name="zw_tb_bead">#A8CDB5</color>
+    <color name="zw_tb_bead_off">#5E7066</color>
+    <color name="zw_tb_btn">#2E6B50</color>
+    <color name="zw_tb_btn_label">#FFFFFF</color>
+    <color name="zw_tb_undo">#D6B868</color>
+    <color name="zw_tb_round">#2B3A2C</color>
 </resources>

@@ -3,8 +3,8 @@
  * tasbih-layouts and tasbih-beads: entries E1 (a Tasbīḥ chip in Adhkār) + E2 (the carry-on card on Read → Adhkār),
  * counter L1 (bead ring, tap pad) with L4 (Night), bead styles B1 (simple dots) and B3 (wood misbaḥa).
  * The views are views/tools/tasbih.js; Provisions count finished sets through setsDone (points.js); the cloud merge
- * joins two phones' counts with mergeTb (store.mergeCore). The widgets and the notification "+1" (to come) should
- * use snapshot() to show and tap() / undo() to count, exactly as the counter does, and nothing else.
+ * joins two phones' counts with mergeTb (store.mergeCore). The widgets and the notification "+1" (src/tasbih-widget.js,
+ * native ports of its model) count the same way, through a queue the app merges with addCount.
  *
  * Pure: no DOM, no storage, no clock (callers pass `now`). Functions that count change S in place, like the store's
  * setters; the caller saves (store.save / commit).
@@ -43,6 +43,7 @@
  *   { custom: [{ id, name, ar?, target, rounds, goal?, del? }],  // del: deleted, kept (no text) so history still counts
  *     style: "dots" | "wood", night: bool, vibrate: "every" | "round" | "off", sound: bool, keepAwake: bool,
  *     hideName: bool,                                          // widgets / notifications show "Tasbīḥ 21/33"
+ *     notify: bool,                                            // Android: count from an ongoing notification
  *     last: { id, step } | null }                              // the counter last used; step: a step chosen by hand
  *
  * PROVISIONS (setsDone; owner agreed 31 Dec 2026 — STILL NEEDS THE SCHOLAR'S OK):
@@ -81,7 +82,7 @@ export const MAX_ROUNDS = 99, MAX_CUSTOM = 30, NAME_MAX = 60, AR_MAX = 400;
 export const GENERIC_NAME = "Tasbīḥ";
 
 /* ---------- settings ---------- */
-export const DEFAULT_SETTINGS = Object.freeze({ custom: [], style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, last: null });
+export const DEFAULT_SETTINGS = Object.freeze({ custom: [], style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, last: null });
 const STYLES = ["dots", "wood"], VIBRATE = ["every", "round", "off"];
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const isId = v => typeof v === "string" && /^[a-z0-9]{1,16}$/.test(v);
@@ -109,6 +110,7 @@ export function settingsOf(S) {
     sound: r.sound === true,
     keepAwake: r.keepAwake !== false,
     hideName: r.hideName === true,
+    notify: r.notify === true,
     last,
   };
 }

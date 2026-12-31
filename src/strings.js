@@ -260,6 +260,9 @@ export const TODAY = {
   otherLabel: { congregation: "In congregation", ontime: "On time", madeup: "Made up later", missed: "Missed", excused: "Excused" },
   otherSub: { congregation: "Prayed with the congregation", ontime: "Prayed within its time", madeup: "Prayed after its time, before the next Fajr", missed: "Adds one to your make-ups", missedNoMakeups: "Its time passed and it wasn't prayed", excused: "Hayḍ or nifās · nothing is owed" },
   otherNote: "One tap logs it. You can change it later.",
+  // Jumuʿah (today.isJumuahRow): one tap logs congregation; the on-time option (status "ontime") means Zuhr was prayed instead
+  jumuahZuhr: { label: "Prayed Zuhr instead", sub: "Zuhr in its time, not Jumuʿah", short: "Zuhr instead" },
+  prayedAriaJumuah: p => `Prayed ${p}: log it as prayed in congregation`,
   madeUpEarly: p => `${p} can be marked made up once its time has ended.`,
   // excused days on Today
   excusedDays: "Excused days", excusedToday: "Excused today", dayN: n => `day ${n}`,
@@ -285,9 +288,10 @@ export const TODAY = {
   more: p => `More for ${p}`,
   lastNightRow: "last night",
   // a row is a button: what it is now, and what a tap does
-  rowAria: (p, status, next, extra = "") => {
-    const now = status ? { congregation: "prayed in congregation", ontime: "prayed on time", madeup: "made up", missed: "missed", excused: "excused" }[status] : "not logged";
-    const does = next === "ontime" ? "Tap to log it as prayed on time" : next === "congregation" ? "Tap again for in congregation" : next === null ? "Tap to clear it" : "Tap for options";
+  // jumuah: the row is Jumuʿah (its "ontime" is Zuhr prayed instead; a first tap logs congregation)
+  rowAria: (p, status, next, extra = "", jumuah = false) => {
+    const now = status ? (jumuah && status === "ontime" ? "prayed Zuhr instead" : { congregation: "prayed in congregation", ontime: "prayed on time", madeup: "made up", missed: "missed", excused: "excused" }[status]) : "not logged";
+    const does = next === "ontime" ? "Tap to log it as prayed on time" : next === "congregation" ? (status ? "Tap again for in congregation" : "Tap to log it as prayed in congregation") : next === null ? "Tap to clear it" : "Tap for options";
     return `${p}, ${now}${extra ? `, ${extra}` : ""}. ${does}.`;
   },
   rowAriaUp: (p, t) => `${p}, begins at ${t}. It can be logged once it begins.`,
@@ -1694,7 +1698,7 @@ export const GOALS = {
     adhkar: "Morning and evening adhkār", deed: "A good deed", durud: "Durūd", makeupPrayers: "Make-up prayers", makeupFasts: "Make-up fasts",
     fast: "Fasts", mutalaah: "Muṭālaʿah", custom: "Custom goal",
   },
-  unit: { pages: "pages", juz: "juzʾ", min: "min", prayers: "prayers", sunnah: "sunnah", days: "days", nights: "nights" },
+  unit: { pages: "pages", juz: "juzʾ", min: "min", prayers: "prayers", sunnah: "sunnah", days: "days", nights: "nights", set: "set", sets: "sets" }, // set(s): Tasbīḥ Fāṭimah said whole (goals.TB_SETS)
   // targets
   perDay: (n, u) => `${gN(n, u)} a day`,
   perWeek: (n, u) => `${gN(n, u || (n === 1 ? "time" : "times"))} a week`,

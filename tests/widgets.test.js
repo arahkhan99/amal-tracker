@@ -98,8 +98,9 @@ describe("buildSnapshot", () => {
   });
 
   it("stays small enough for shared storage", () => {
-    // about 3.4 KB, plus about 1.2 KB of sunnah chips (days[].sunnahChips) since Dec 2026
-    expect(serializeSnapshot(buildSnapshot(fresh(), NOW)).json.length).toBeLessThan(5200);
+    // about 3.4 KB, plus about 1.2 KB of sunnah chips (days[].sunnahChips) since Dec 2026, plus about 1.7 KB of the
+    // tasbīḥ part (snapshot.tasbih: the dhikr list and its words) since 31 Dec 2026
+    expect(serializeSnapshot(buildSnapshot(fresh(), NOW)).json.length).toBeLessThan(7000);
   });
 });
 

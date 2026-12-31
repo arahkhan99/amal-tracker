@@ -48,12 +48,31 @@ const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
    Sources
    ================================================================================================= */
 const LVL_OK = { cong: s => s === "congregation", ontime: s => s === "congregation" || s === "ontime", prayed: store.isPrayed };
-/** Tasbīḥ units a goal can count: [{ unit, name, target }] (the presets' steps, then the person's own). */
+/**
+ * Tasbīḥ said as a whole set (Tasbīḥ Fāṭimah: 33 + 33 + 34, in order): a goal counts sets, keyed by the set's last unit
+ * (the tasbīḥ set-done screen makes it so), { [unit]: { per, name } }: per, that unit's count in one set (34); name, the
+ * set's own ("Tasbīḥ Fāṭimah", not its last step's). goals-data.js SET_UNITS keeps the same numbers (it can't import this).
+ */
+export const TB_SETS = Object.fromEntries(TB_PRESETS.filter(p => p.counts === "set" && p.steps.length > 1).map(p => {
+  const last = p.steps[p.steps.length - 1];
+  return [last.unit, { per: last.target * (last.rounds || 1), name: p.name }];
+}));
+/**
+ * Tasbīḥ units a goal can count: [{ unit, name, target, sets? }] (the presets' steps, then the person's own). A set
+ * (TB_SETS) is one item, by its own name, counted in sets (target 1); the other presets' steps by their names ("Third
+ * kalimah", "Durūd", "Istighfār"), the person's own by theirs.
+ */
 export function tasbihUnits(S) {
   const out = [];
-  for (const p of [...TB_PRESETS, ...safe(() => tbCustom(S), [])]) for (const s of p.steps) out.push({ unit: s.unit, name: s.name, target: s.target || 100 });
+  for (const p of [...TB_PRESETS, ...safe(() => tbCustom(S), [])]) {
+    const last = p.steps[p.steps.length - 1], set = TB_SETS[last?.unit];
+    if (set && !p.custom) { out.push({ unit: last.unit, name: set.name, target: 1, sets: true }); continue; }
+    for (const s of p.steps) out.push({ unit: s.unit, name: s.name, target: s.target || 100 });
+  }
   return out;
 }
+/** A day's tasbīḥ amount for `unit`: whole sets for a set (TB_SETS), else the unit's count. */
+const tbAmount = (counts, unit) => { const c = counts[unit] || 0, set = TB_SETS[unit]; return set ? Math.floor(c / set.per) : c; };
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const salawatN = day => parseInt(day?.amal?.salawat?.done ? day.amal.salawat.detail : "", 10) || 0;
 
@@ -94,7 +113,7 @@ export const SOURCES = {
   durud: { kind: "both", icon: () => "heart",
     amount(S, key) { return { v: Math.max(salawatN(store.getDay(S, key)), countsFor(S, key)["three.durud"] || 0) }; } },
   tasbih: { kind: "both", icon: () => "beads",
-    amount(S, key, g) { return { v: countsFor(S, key)[g.p?.unit] || 0 }; } },
+    amount(S, key, g) { return { v: tbAmount(countsFor(S, key), g.p?.unit) }; } },
   makeup: { kind: "auto", icon: () => "undo",
     amount(S, key, g) { return { v: S.qada?.dayLog?.[key]?.[g.p?.k === "fasts" ? "fasts" : "prayers"] || 0 }; } },
   fast: { kind: "manual", icon: () => "leaf", binary: () => true,
@@ -260,7 +279,8 @@ export function todayGoals(S, now) {
 /* =================================================================================================
    Names and lines (strings.js GOALS)
    ================================================================================================= */
-const TB_NAME = (S, unit) => tasbihUnits(S).find(u => u.unit === unit)?.name || G.tasbih;
+// a unit no longer offered on its own (Tasbīḥ Fāṭimah's first two steps, from before sets) keeps its step's name
+const TB_NAME = (S, unit) => tasbihUnits(S).find(u => u.unit === unit)?.name || TB_PRESETS.flatMap(p => p.steps).find(s => s.unit === unit)?.name || G.tasbih;
 /** The goal's name: "Fajr in congregation", "Qurʾān", "Istighfār", or a custom goal's own. */
 export function goalName(S, g) {
   const p = g.p || {};
@@ -293,6 +313,7 @@ export function unitOf(S, g, e = GD.currentTarget(g)) {
   if (g.src === "custom") return g.unit || "";
   if (g.src === "prayers" && !g.p?.p) return G.unit.prayers;
   if (g.src === "sunnah") return G.unit.sunnah;
+  if (g.src === "tasbih" && TB_SETS[g.p?.unit]) return e?.n === 1 ? G.unit.set : G.unit.sets;
   if (isBinary(g)) return e?.per === "week" ? (g.src === "nafl" && (g.p?.k === "tahajjud" || g.p?.k === "awwabin") ? G.unit.nights : G.unit.days) : "";
   return "";
 }
@@ -432,7 +453,7 @@ export function smallStart(S, now) {
   }
   // Tasbīḥ units and the durūd count
   for (const u of tasbihUnits(S)) {
-    const vals = keys.map(k => countsFor(S, k)[u.unit] || 0).filter(v => v > 0);
+    const vals = keys.map(k => tbAmount(countsFor(S, k), u.unit)).filter(v => v > 0);
     if (vals.length < 3) continue;
     const n = niceDown(median(vals)), spec = { src: "tasbih", p: { unit: u.unit }, n, per: "day", from: "suggest" };
     if (!have(spec)) out.push({ id: "tb-" + u.unit, icon: "beads", w: vals.length, text: G.sg.counted(u.name, vals.length, n), ask: G.sg.keepDay(n), spec });

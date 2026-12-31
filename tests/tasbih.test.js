@@ -279,7 +279,7 @@ describe("merge between two phones", () => {
 
 describe("settings, places and what a widget shows", () => {
   it("defaults, and anything malformed dropped", () => {
-    expect(tb.settingsOf({})).toEqual({ custom: [], style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, last: null });
+    expect(tb.settingsOf({})).toEqual({ custom: [], style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, last: null });
     const st = tb.settingsOf({ settings: { tasbih: { style: "pearl", vibrate: "loud", custom: [{ id: "BAD!" }, { id: "ok1", name: " x ", target: 7, rounds: 9 }, { id: "ok1", name: "dupe" }], last: { id: "fatimah", step: -1 } } } });
     expect(st.style).toBe("dots");
     expect(st.vibrate).toBe("every");

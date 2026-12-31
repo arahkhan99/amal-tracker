@@ -12,7 +12,7 @@ import android.widget.RemoteViews;
 
 /**
  * Redraws everything that shows the current prayer: every placed Zad widget, the optional ongoing "Now"
- * notification and the Quick Settings tile, from the stored snapshot plus the unmerged one-tap queue, and
+ * notification and the Quick Settings tile (and the tasbīḥ widget and counting notification: TasbihUpdater), from the stored snapshot plus the unmerged one-tap queue, and
  * schedules the next redraw.
  * The countdown is a count-down Chronometer that ticks by itself, so the only redraw needed is at the next
  * boundary (a prayer starts or its window ends, sunrise, the middle of the night, midnight:
@@ -69,10 +69,13 @@ public final class WidgetUpdater {
         boolean ongoing = WidgetModel.flag(json, "ongoingNow");
         try { NowNotification.update(c, now); } catch (Exception e) { /* never let the notification break the widgets */ }
         try { ZadTileService.requestUpdate(c); } catch (Exception e) { Log.w(TAG, "tile update failed", e); }
+        // The tasbīḥ widget and the counting notification (src/tasbih-widget.js): their day turns at Fajr, a boundary here
+        boolean tasbih = false;
+        try { TasbihUpdater.update(c); tasbih = TasbihUpdater.active(c); } catch (Exception e) { Log.w(TAG, "tasbih update failed", e); }
         // The app-icon shortcuts' "Log ʿAsr" follows the same boundaries (ZadShortcuts), so the tick runs for them too
         boolean shortcuts = ZadShortcuts.active(c);
         if (shortcuts) ZadShortcuts.update(c);
-        schedule(c, any || ongoing || shortcuts, model, now);
+        schedule(c, any || ongoing || shortcuts || tasbih, model, now);
     }
 
     /** One layout; a failure falls back to the message, never leaving what an older version drew in place. */

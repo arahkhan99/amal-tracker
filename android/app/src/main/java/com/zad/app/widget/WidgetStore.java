@@ -17,12 +17,22 @@ import org.json.JSONObject;
  *   or a sunnah chip ticked or cleared: { id, date, prayer, status: "sunnah", chip: "asr-b4" | "witr", on: bool, at, src }.
  *   The app merges it on open and resume (src/pending.js) and clears what it handled (ZadWidgets.clearPending).
  *   The same format is used on iPhone.
+ * - "tasbihQueue": the tasbīḥ +1 / Undo / ⇄ from the tasbīḥ widget and the counting notification (src/tasbih-widget.js):
+ *   { id, kind: "tb", def, unit, delta: 1|-1, day, at, src } or { id, kind: "tbsel", def, step: null, at, src }. A queue
+ *   of its own (a long count can't push prayer logs out); getPending returns it as `tasbih`, clearPending clears ids
+ *   from both. Storing a snapshot drops the ids its tasbih.merged lists (the app has counted them), in the same step.
+ * - "tasbihStopped": when the counting notification was last stopped (Stop, swiped away, or a set finished outside
+ *   the app); it shows again once the app counts after that (TasbihModel notify).
  * (Up to Dec 2026 a "lastTap" entry drove a "ʿAsr logged ✓ · Undo" step; nothing reads it any more.)
  */
 public final class WidgetStore {
     public static final String PREFS = "zad_widgets";
     public static final String KEY = "snapshot";
     public static final String KEY_PENDING = "pendingLogs";
+    public static final String KEY_TB = "tasbihQueue";
+    static final String KEY_TB_STOPPED = "tasbihStopped";
+    /** A long count with the app never opened keeps its newest entries (several sets of 1,000 fit). */
+    static final int MAX_TB = 3000;
     /** A runaway queue (the app never opened for months) keeps its newest entries. */
     static final int MAX_PENDING = 500;
     private static final Object LOCK = new Object();
@@ -34,7 +44,13 @@ public final class WidgetStore {
     }
 
     public static void write(Context c, String json) {
-        prefs(c).edit().putString(KEY, json).apply();
+        java.util.Set<String> merged = TasbihModel.mergedIds(json);
+        if (merged.isEmpty()) { prefs(c).edit().putString(KEY, json).apply(); return; }
+        // The tasbīḥ entries this snapshot already counts leave the queue in the same write, so the widget never
+        // lays them over a snapshot that has them (counted twice) nor shows a snapshot without them (counted none)
+        synchronized (LOCK) {
+            prefs(c).edit().putString(KEY, json).putString(KEY_TB, without(tasbihQueue(c), merged).toString()).commit();
+        }
     }
 
     public static String read(Context c) {
@@ -47,7 +63,7 @@ public final class WidgetStore {
      */
     public static void clearAll(Context c) {
         synchronized (LOCK) {
-            prefs(c).edit().remove(KEY).remove(KEY_PENDING).remove(ReminderCanceller.KEY).commit();
+            prefs(c).edit().remove(KEY).remove(KEY_PENDING).remove(KEY_TB).remove(KEY_TB_STOPPED).remove(ReminderCanceller.KEY).commit();
         }
     }
 
@@ -122,18 +138,56 @@ public final class WidgetStore {
         }
     }
 
-    /** Remove the entries with these ids, and anything malformed (no id). */
+    /** Remove the entries with these ids, and anything malformed (no id), from both queues. */
     public static void clearPending(Context c, Set<String> ids) {
         synchronized (LOCK) {
-            JSONArray all = pending(c), keep = new JSONArray();
-            for (int i = 0; i < all.length(); i++) {
-                JSONObject e = all.optJSONObject(i);
-                if (e == null) continue;
-                String id = e.optString("id", "");
-                if (id.isEmpty() || ids.contains(id)) continue;
-                keep.put(e);
-            }
-            prefs(c).edit().putString(KEY_PENDING, keep.toString()).commit();
+            prefs(c).edit().putString(KEY_PENDING, without(pending(c), ids).toString())
+                .putString(KEY_TB, without(tasbihQueue(c), ids).toString()).commit();
         }
     }
+
+    private static JSONArray without(JSONArray all, Set<String> ids) {
+        JSONArray keep = new JSONArray();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject e = all.optJSONObject(i);
+            if (e == null) continue;
+            String id = e.optString("id", "");
+            if (id.isEmpty() || ids.contains(id)) continue;
+            keep.put(e);
+        }
+        return keep;
+    }
+
+    /* ---------- the tasbīḥ queue ---------- */
+
+    public static JSONArray tasbihQueue(Context c) {
+        try {
+            return new JSONArray(prefs(c).getString(KEY_TB, "[]"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    /** Works out the entry to queue from the queue as it is (under the lock), or null for none. */
+    interface TbDecide { JSONObject decide(JSONArray queue); }
+
+    /** Locked read-modify-write of the tasbīḥ queue; returns the entry appended, or null. */
+    static JSONObject appendTb(Context c, TbDecide d) {
+        synchronized (LOCK) {
+            JSONArray all = tasbihQueue(c);
+            JSONObject e = d.decide(all);
+            if (e == null) return null;
+            all.put(e);
+            JSONArray keep = all;
+            if (all.length() > MAX_TB) {
+                keep = new JSONArray();
+                for (int i = all.length() - MAX_TB; i < all.length(); i++) keep.put(all.opt(i));
+            }
+            prefs(c).edit().putString(KEY_TB, keep.toString()).commit();
+            return e;
+        }
+    }
+
+    static long tbStopped(Context c) { return prefs(c).getLong(KEY_TB_STOPPED, 0); }
+    static void setTbStopped(Context c, long at) { prefs(c).edit().putLong(KEY_TB_STOPPED, at).apply(); }
 }

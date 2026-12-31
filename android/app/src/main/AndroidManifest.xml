@@ -74,6 +74,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- The tasbīḥ widget (W2, src/tasbih-widget.js) and its +1 / Undo / ⇄ / the counting notification's buttons -->
+        <receiver android:name=".widget.ZadTasbihWidgetProvider" android:exported="false" android:label="@string/zw_tasbih_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/zw_tasbih_info" />
+        </receiver>
+        <receiver android:name=".widget.TasbihActionReceiver" android:exported="false" />
         <!-- One-tap logging from the widgets and the Now notification: appends to the pending-log queue (src/pending.js merges it) -->
         <receiver android:name=".widget.LogActionReceiver" android:exported="false" />
         <!-- "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE); after a restart it

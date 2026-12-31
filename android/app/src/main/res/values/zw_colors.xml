@@ -31,4 +31,11 @@
     <color name="zw_pattern_end">#000F3D2E</color>
     <!-- the outline of a sunnah chip not ticked yet (zw_sc_bg) -->
     <color name="zw_chip_line">#D9CDB0</color>
+    <!-- The tasbīḥ widget (W2): counted beads, beads still to say, the +1, Undo and the ⇄ circle -->
+    <color name="zw_tb_bead">#0F3D2E</color>
+    <color name="zw_tb_bead_off">#A39D8C</color>
+    <color name="zw_tb_btn">#0F3D2E</color>
+    <color name="zw_tb_btn_label">#E5C55C</color>
+    <color name="zw_tb_undo">#0F3D2E</color>
+    <color name="zw_tb_round">#EEE8D9</color>
 </resources>

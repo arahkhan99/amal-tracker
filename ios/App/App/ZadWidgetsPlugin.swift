@@ -10,6 +10,8 @@ import UserNotifications
 ///   UserDefaults and asks WidgetKit to redraw. The widget extension (ios/App/ZadWidget) reads only this.
 /// - getPending() → { logs: [...] } returns the one-tap logs the widgets / Control queued, and
 ///   clearPending({ ids: [...] }) removes the ones the app has merged.
+///   Since 31 Dec 2026 getPending also returns `tasbih` (the tasbīḥ +1 widgets' queue, "tasbihQueue"), clearPending
+///   clears ids from both queues, and setSnapshot drops the tasbīḥ entries the snapshot lists in tasbih.merged.
 /// - setShortcuts({ items }) sets the Home Screen quick actions (src/shortcuts.js; ZadVoice.swift ZadQuickActions).
 /// - clear(): Reset all data (src/reset.js): removes the snapshot, the one-tap queue, the reminder map and the quick
 ///   actions, then redraws (the widgets and Siri then say "Open Zad …" until set-up is done again).
@@ -79,7 +81,19 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("json is required")
             return
         }
-        store.set(json, forKey: ZadWidgetsPlugin.key)
+        // The tasbīḥ queue entries this snapshot already counts (snapshot.tasbih.merged, src/tasbih-widget.js) leave
+        // the queue as the snapshot is stored, under the queue lock, so the widget never counts one twice
+        let merged = PendingQueue.mergedTasbihIds(json)
+        let store = self.store
+        PendingQueue.withLock { () -> Void in
+            store.set(json, forKey: ZadWidgetsPlugin.key)
+            if !merged.isEmpty {
+                PendingQueue.writeTasbih(PendingQueue.rawTasbih(store).filter { o in
+                    guard let id = o["id"] as? String else { return false }
+                    return !merged.contains(id)
+                }, store)
+            }
+        }
         ZadWidgetsPlugin.reloadWidgets()
         call.resolve()
     }
@@ -108,10 +122,27 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// { logs: [{ id, date, prayer, status, at, src, chip?, on? }] }, oldest first (chip and on: a sunnah chip tap,
-    /// status "sunnah"). Entries that aren't well formed are left out.
+    /// { logs: [{ id, date, prayer, status, at, src, chip?, on? }], tasbih: [...] }, oldest first (chip and on: a
+    /// sunnah chip tap, status "sunnah"). Entries that aren't well formed are left out. tasbih: the tasbīḥ +1 / Undo / ⇄
+    /// queue ("tasbihQueue": { id, kind: "tb" | "tbsel", def, unit?, delta?, day?, step?, at, src }), merged by
+    /// src/tasbih-widget.js applyTasbihQueue.
     @objc func getPending(_ call: CAPPluginCall) {
-        let entries = PendingQueue.withLock { PendingQueue.raw(store) }
+        let store = self.store
+        let (entries, tbEntries) = PendingQueue.withLock { (PendingQueue.raw(store), PendingQueue.rawTasbih(store)) }
+        let tasbih: [JSObject] = tbEntries.compactMap { o -> JSObject? in
+            guard let id = o["id"] as? String, let kind = o["kind"] as? String, let def = o["def"] as? String else { return nil }
+            var out = JSObject()
+            out["id"] = id
+            out["kind"] = kind
+            out["def"] = def
+            if let unit = o["unit"] as? String { out["unit"] = unit }
+            if let delta = o["delta"] as? NSNumber { out["delta"] = delta.intValue }
+            if let day = o["day"] as? String { out["day"] = day }
+            if let step = o["step"] as? NSNumber { out["step"] = step.intValue } // null: left out
+            out["at"] = (o["at"] as? NSNumber)?.doubleValue ?? 0
+            out["src"] = (o["src"] as? String) ?? "widget"
+            return out
+        }
         let logs: [JSObject] = entries.compactMap { o -> JSObject? in
             guard let id = o["id"] as? String, let date = o["date"] as? String,
                   let prayer = o["prayer"] as? String, let status = o["status"] as? String else { return nil }
@@ -127,13 +158,16 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             if let on = o["on"] as? NSNumber { out["on"] = on.boolValue }
             return out
         }
-        call.resolve(["logs": logs])
+        call.resolve(["logs": logs, "tasbih": tasbih])
     }
 
     /// Reset all data: everything the widgets, the Control, Siri and the quick actions read from the old record.
     @objc func clear(_ call: CAPPluginCall) {
         let store = self.store
-        PendingQueue.withLock { () -> Void in PendingQueue.write([], store) }
+        PendingQueue.withLock { () -> Void in
+            PendingQueue.write([], store)
+            PendingQueue.writeTasbih([], store)
+        }
         store.removeObject(forKey: ZadWidgetsPlugin.key)
         store.removeObject(forKey: "reminders")
         DispatchQueue.main.async {
@@ -143,7 +177,8 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Removes the queued logs with these ids (the ones the app has merged), then redraws the widgets.
+    /// Removes the queued logs with these ids (the ones the app has merged) from both queues (the prayer logs and the
+    /// tasbīḥ entries), then redraws the widgets.
     @objc func clearPending(_ call: CAPPluginCall) {
         let ids = Set(call.getArray("ids", String.self) ?? [])
         if !ids.isEmpty {
@@ -154,6 +189,10 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
                     return !ids.contains(id)
                 }
                 PendingQueue.write(kept, store)
+                PendingQueue.writeTasbih(PendingQueue.rawTasbih(store).filter { o in
+                    guard let id = o["id"] as? String else { return false }
+                    return !ids.contains(id)
+                }, store)
             }
         }
         ZadWidgetsPlugin.reloadWidgets()
@@ -192,6 +231,18 @@ enum PendingQueue {
     }
 
     static func write(_ entries: [[String: Any]], _ store: UserDefaults) {
+        write(entries, store, key)
+    }
+
+    private static func read(_ store: UserDefaults, _ key: String) -> [[String: Any]] {
+        var data: Data?
+        if let s = store.string(forKey: key) { data = s.data(using: .utf8) } else { data = store.data(forKey: key) }
+        guard let bytes = data,
+              let arr = (try? JSONSerialization.jsonObject(with: bytes)) as? [Any] else { return [] }
+        return arr.compactMap { $0 as? [String: Any] }
+    }
+
+    private static func write(_ entries: [[String: Any]], _ store: UserDefaults, _ key: String) {
         if entries.isEmpty {
             store.removeObject(forKey: key)
             return
@@ -199,6 +250,21 @@ enum PendingQueue {
         guard let data = try? JSONSerialization.data(withJSONObject: entries),
               let s = String(data: data, encoding: .utf8) else { return }
         store.set(s, forKey: key)
+    }
+
+    /// The tasbīḥ queue (ZadWidget/TasbihModel.swift TasbihQueue, widget side): App Group UserDefaults "tasbihQueue", a
+    /// JSON array string of { id, kind: "tb" | "tbsel", def, unit?, delta?, day?, step?, at, src }, under the same lock.
+    static let tasbihKey = "tasbihQueue"
+    static func rawTasbih(_ store: UserDefaults) -> [[String: Any]] { read(store, tasbihKey) }
+    static func writeTasbih(_ entries: [[String: Any]], _ store: UserDefaults) { write(entries, store, tasbihKey) }
+
+    /// snapshot.tasbih.merged: the tasbīḥ queue ids the snapshot already counts (empty when none or unreadable).
+    static func mergedTasbihIds(_ json: String) -> Set<String> {
+        guard let data = json.data(using: .utf8),
+              let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let tb = o["tasbih"] as? [String: Any],
+              let ids = tb["merged"] as? [Any] else { return [] }
+        return Set(ids.compactMap { $0 as? String })
     }
 }
 

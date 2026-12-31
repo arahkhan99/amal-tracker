@@ -103,6 +103,19 @@ function cleanGoal(id, x) {
   if (out.end !== undefined && !isKey(out.end)) delete out.end;
   if (out.rem !== undefined && !/^\d{2}:\d{2}$/.test(out.rem)) delete out.rem;
   if (out.p !== undefined && !isObj(out.p)) delete out.p;
+  if (out.src === "tasbih" && SET_UNITS[out.p?.unit]) out.t = out.t.map(e => setsTarget(e, SET_UNITS[out.p.unit]));
+  return out;
+}
+/**
+ * Tasbīḥ Fāṭimah goals count whole sets (goals.TB_SETS; the number here is its last step, Allāhu akbar 34, from
+ * src/tasbih.js PRESETS). A goal made before that kept the count (34 for one set): read it as sets (34 → 1). A set
+ * target is never 34 or more (the set-goal sheet stops at 33), so this only ever changes an old count.
+ */
+export const SET_UNITS = { "fatimah.takbir": 34 };
+function setsTarget(e, per) {
+  if (!(e.n >= per)) return e;
+  const out = { ...e, n: Math.max(1, Math.round(e.n / per)) };
+  if (out.s) { out.s = Math.round(out.s / per); if (!(out.s > out.n)) delete out.s; }
   return out;
 }
 /**

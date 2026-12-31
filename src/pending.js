@@ -13,7 +13,9 @@
  *   or a sunnah chip ticked (on: true) or cleared (on: false) on a widget:
  *   { id, date, prayer, status: "sunnah", chip: "<madhhab item id>" | "witr" (prayer "Isha"), on: bool, at, src }
  * Android keeps it in WidgetStore's SharedPreferences ("pendingLogs"), iOS in the App Group UserDefaults.
- * Plugin ZadWidgets: getPending() → { logs }, clearPending({ ids }).
+ * Plugin ZadWidgets: getPending() → { logs, tasbih }, clearPending({ ids }) (ids of either queue).
+ * The tasbīḥ +1 / Undo / ⇄ entries (widgets, the counting notification) are a queue of their own ("tasbihQueue",
+ * getPending's `tasbih`), merged by src/tasbih-widget.js applyTasbihQueue in the same pass.
  *
  * Rules (the same as logging in the app, home.js applyStatus / A.rememberAt):
  * - Nothing is logged before its prayer began (logging.js logAllowed, checked at the time of the tap).
@@ -32,6 +34,7 @@ import * as store from "./store.js";
 import { logAllowed } from "./logging.js";
 import { PRAYERS } from "./util.js";
 import { itemById, madhhabOf } from "./rules/madhhab.js";
+import { applyTasbihQueue, loadTbSeen, saveTbSeen, setMergedIds } from "./tasbih-widget.js";
 
 export const QUEUE_STATUSES = ["congregation", "ontime", "remember", "undo", "sunnah"];
 export const QUEUE_SOURCES = ["widget", "notif", "tile", "ongoing", "control", "lock", "siri"];
@@ -238,15 +241,22 @@ async function doMerge(S, deps) {
     if (!Capacitor.isNativePlatform()) return null;
     plugin = registerPlugin("ZadWidgets");
   }
-  const { logs = [] } = (await plugin.getPending()) || {};
-  if (!logs.length) return { processed: [], applied: [], refused: [], changed: false };
-  const storage = deps.storage ?? globalThis.localStorage;
-  const res = applyPendingLogs(S, logs, { seen: loadSeen(storage), now: deps.now || new Date() });
+  const got = (await plugin.getPending()) || {};
+  const logs = Array.isArray(got.logs) ? got.logs : [], tb = Array.isArray(got.tasbih) ? got.tasbih : [];
+  if (!logs.length && !tb.length) return { processed: [], applied: [], refused: [], changed: false };
+  const storage = deps.storage ?? globalThis.localStorage, now = deps.now || new Date();
+  const res = applyPendingLogs(S, logs, { seen: loadSeen(storage), now });
   saveSeen(res.seen, storage);
-  if (res.changed) (deps.commit || (await import("./app.js")).commit)();
+  // The tasbīḥ +1 / Undo / ⇄ from the widgets and the notification (src/tasbih-widget.js): their own queue
+  const tbRes = applyTasbihQueue(S, tb, { seen: loadTbSeen(storage), now });
+  saveTbSeen(tbRes.seen, storage);
+  res.tasbih = tbRes;
+  setMergedIds(tbRes.processed); // the next snapshot says these are in its counts (the native side drops them)
+  if (res.changed || tbRes.changed) (deps.commit || (await import("./app.js")).commit)();
   // The new snapshot first, so the widgets never briefly lose a log between the queue clearing and the redraw
   await refreshAfter(deps);
-  // (entries without an id are dropped by the native side on any clear)
-  await plugin.clearPending({ ids: res.processed });
+  // (entries without an id are dropped by the native side on any clear; clearPending clears both queues)
+  await plugin.clearPending({ ids: [...res.processed, ...tbRes.processed] });
+  setMergedIds([]);
   return res;
 }

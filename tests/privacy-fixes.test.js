@@ -162,7 +162,9 @@ describe("C5: Reset all data clears what Zad keeps beside the state", () => {
   it("both native plugins have clear(): snapshot, queue, reminder map and shortcuts, then a redraw", () => {
     const j = read("android/app/src/main/java/com/zad/app/ZadWidgetsPlugin.java"), ws = read("android/app/src/main/java/com/zad/app/widget/WidgetStore.java");
     expect(j).toMatch(/public void clear\(PluginCall call\) \{\s+WidgetStore\.clearAll\(getContext\(\)\);\s+ZadShortcuts\.set\(getContext\(\), "\[\]"\);\s+WidgetUpdater\.updateAll\(getContext\(\)\);/);
-    expect(ws).toMatch(/remove\(KEY\)\.remove\(KEY_PENDING\)\.remove\(ReminderCanceller\.KEY\)\.commit\(\)/);
+    // (and the tasbīḥ queue and its "stopped" stamp, src/tasbih-widget.js)
+    expect(ws).toMatch(/remove\(KEY\)\.remove\(KEY_PENDING\)\.remove\(KEY_TB\)\.remove\(KEY_TB_STOPPED\)\.remove\(ReminderCanceller\.KEY\)\.commit\(\)/);
+    expect(read("ios/App/App/ZadWidgetsPlugin.swift")).toMatch(/@objc func clear\(_ call: CAPPluginCall\) \{[\s\S]*?writeTasbih\(\[\]/);
     const sw = read("ios/App/App/ZadWidgetsPlugin.swift");
     expect(sw).toContain('CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise)');
     expect(sw).toMatch(/@objc func clear\(_ call: CAPPluginCall\) \{[\s\S]*?PendingQueue\.write\(\[\], store\)[\s\S]*?removeObject\(forKey: ZadWidgetsPlugin\.key\)[\s\S]*?removeObject\(forKey: "reminders"\)[\s\S]*?ZadQuickActions\.set\(\[\]\)[\s\S]*?reloadWidgets\(\)/);

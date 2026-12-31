@@ -6,6 +6,7 @@ import * as store from "../src/store.js";
 import * as GL from "../src/goals.js";
 import * as GD from "../src/goals-data.js";
 import * as Q from "../src/quran-goal.js";
+import * as TB from "../src/tasbih.js";
 import { dkey, addDays, parseKey, PRAYERS } from "../src/util.js";
 import { planNotifications } from "../src/notify.js";
 import { dayProvisions } from "../src/points.js";
@@ -85,6 +86,32 @@ describe("sources: each counts from the log the app already keeps", () => {
     expect(res(S, dur, k(-1))).toMatchObject({ state: "short", v: 250 });
     S.days[k(-1)].tb = { "three.durud": 320 }; // the Tasbīḥ counter's durūd: the higher counts, never both
     expect(res(S, dur, k(-1))).toMatchObject({ state: "met", v: 320 });
+  });
+  it("Tasbīḥ goals are named as the counter names them; Tasbīḥ Fāṭimah counts whole sets", () => {
+    const S = fresh();
+    const tb = (unit, n = 100) => add(S, { src: "tasbih", p: { unit }, n, per: "day" });
+    const fat = tb("fatimah.takbir", 3), kal = tb("three.kalimah"), dur = tb("three.durud"), ist = tb("three.istighfar");
+    expect(GL.goalName(S, fat)).toBe(TB.PRESETS.find(p => p.id === "fatimah").name);
+    expect(GL.goalName(S, fat)).toBe("Tasbīḥ Fāṭimah");
+    expect([kal, dur, ist].map(g => GL.goalName(S, g))).toEqual(["Third kalimah", "Durūd", "Istighfār"]);
+    const cid = TB.addCustom(S, { name: "My dhikr", target: 33, rounds: 3 }, "kz1");
+    expect(GL.goalName(S, tb(cid, 99))).toBe("My dhikr");
+    // one item for the set in the units a goal can count (the set-goal sheet's chips), by the set's name, in sets
+    const units = GL.tasbihUnits(S);
+    expect(units.filter(u => u.unit.startsWith("fatimah."))).toEqual([{ unit: "fatimah.takbir", name: "Tasbīḥ Fāṭimah", target: 1, sets: true }]);
+    expect(GL.TB_SETS["fatimah.takbir"].per).toBe(GD.SET_UNITS["fatimah.takbir"]); // goals-data keeps the same number
+    // whole sets only: two sets and a half-said third is 2 of 3 sets
+    S.days[k(-1)] = { prayers: {}, amal: {}, note: "", tb: { "fatimah.subhan": 99, "fatimah.hamd": 80, "fatimah.takbir": 68 } };
+    expect(res(S, fat, k(-1))).toMatchObject({ state: "short", v: 2, n: 3 });
+    expect(GL.targetText(S, fat)).toBe("3 sets a day");
+    expect(GL.progressText(S, { g: fat, res: res(S, fat, k(-1)) })).toBe("2 of 3 sets");
+    S.days[k(-1)].tb["fatimah.takbir"] = 102;
+    expect(res(S, fat, k(-1)).state).toBe("met");
+    // a goal kept from before (its count, 34 for one set) reads as one set
+    const old = GD.normalizeGoals({ list: { g1: { id: "g1", src: "tasbih", p: { unit: "fatimah.takbir" }, t: [{ f: "2026-12-01", n: 34, per: "day" }], u: 1 } } }).list.g1;
+    expect(old.t[0].n).toBe(1);
+    expect(GL.goalName(S, old)).toBe("Tasbīḥ Fāṭimah");
+    expect(GD.normalizeGoals({ list: { g1: old } }).list.g1.t[0].n).toBe(1); // and stays so
   });
   it("a Tasbīḥ unit (day.tb via tasbih.countsFor), make-ups (qada.dayLog), fasts and muṭālaʿah entered by hand", () => {
     const S = fresh();

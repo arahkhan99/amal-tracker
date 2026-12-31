@@ -22,7 +22,7 @@ import * as T from "../strings.js";
 import { HOME_X, NOT_YET, TODAY } from "../strings.js";
 import { reportLink } from "../feedback.js";
 import { homeChip as pvChip, homeOffer as pvOffer } from "./provisions.js";
-import { otherOptions, logPrayer, snapshotDays, restoreSnapshot, guideLineDue, makeUpNowOn, makeupsLine, todayRows, todayFocus, rowState, tapHintDue, markTapHint, naflTimes, deedsLine, deedGroups, dailyChoices, setDaily, bandAt, heroOf, tapNext } from "../today.js";
+import { otherOptions, logPrayer, snapshotDays, restoreSnapshot, guideLineDue, makeUpNowOn, makeupsLine, todayRows, todayFocus, rowState, tapHintDue, markTapHint, naflTimes, deedsLine, deedGroups, dailyChoices, setDaily, bandAt, heroOf, tapNext, isJumuahRow } from "../today.js";
 import { goalStatus } from "../quran-goal.js";
 import { goalLine } from "./quran-goal.js";
 import { goalsDeedsGroup, goalsDeedsFoot } from "./goals.js";
@@ -75,6 +75,8 @@ const sk = s => SK[s] || "";
 const settings = () => S.settings;
 const jumuahOn = () => S.settings.jumuah !== false;
 export const pName = (p, key = todayKey()) => T.prayerName(p, { date: parseKey(key), jumuah: jumuahOn() });
+/** A status's name in toasts and the sheets; on Jumuʿah "ontime" is Zuhr prayed instead (today.isJumuahRow). */
+const statusName = (k, p, key) => (k === "ontime" && isJumuahRow(S, key, p) ? TODAY.jumuahZuhr.short : STATUS[k]);
 const longDate = d => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(d);
 const weekday = d => new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(d);
 /** "1 h 34 min" (the Now chapter and rows). */
@@ -245,10 +247,10 @@ export function applyStatus(p, key, status, { close = true } = {}) {
   let msg;
   if (status === "missed") msg = isOn(S, "makeups") ? LOG.missedToast(n) : TODAY.logged(n);
   else if (was === "missed" && status === "madeup") msg = LOG.madeUpToast(n);
-  else if (was === "missed") msg = LOG.removedToast(n, status ? STATUS[status] : null);
+  else if (was === "missed") msg = LOG.removedToast(n, status ? statusName(status, p, key) : null);
   else if (status === "excused") msg = LOG.excusedToast(n);
   else if (!status) msg = LOG.setToast(n, COMMON.clear.toLowerCase());
-  else msg = LOG.setToast(n, STATUS[status]);
+  else msg = LOG.setToast(n, statusName(status, p, key));
   toast(msg, undoable(r.snap));
 }
 A.setPrayer = (p, k, key = todayKey()) => applyStatus(p, key, k || null);
@@ -276,9 +278,11 @@ A.logSheet = (p, key = todayKey(), all = false) => showSheet(() => {
   const clear = stored ? `<p class="fine"><button class="link" data-f="opt-clear" onclick="A.setPrayer('${p}',null,'${key}')" style="font-weight:700;color:var(--z-ink2)">${COMMON.clear}</button></p>` : "";
   if (!canLog(S, key, p, now)) return `<div class="sh">${head}<p class="note">${esc(NOT_YET.body(pName(p, key)))}</p>${clear}<div class="shfoot"><button class="gbtn" onclick="A.closeSheet()">${COMMON.cancel}</button></div></div>`;
   const opts = otherOptions(S, key, p, now, { all: !!all });
-  const label = k => k === "congregation" && !all && store.genderOf(S) === "f"
+  // Jumuʿah (today.isJumuahRow): congregation comes first, and the on-time option is Zuhr prayed instead
+  const zuhr = isJumuahRow(S, key, p) ? TODAY.jumuahZuhr : null;
+  const label = k => k === "ontime" && zuhr ? esc(zuhr.label) : k === "congregation" && !all && store.genderOf(S) === "f"
     ? `${esc(TODAY.otherLabel.congregation)} <span class="art">(${esc(gloss("jamaah")?.term.toLowerCase() || "jamāʿah")})</span>` : esc(all ? TODAY.prayedAs[k] : TODAY.otherLabel[k]);
-  const sub = k => k === "missed" ? (isOn(S, "makeups") ? `${esc(TODAY.otherSub.missed)} <span class="art">(qaḍāʾ)</span>` : esc(TODAY.otherSub.missedNoMakeups)) : esc(TODAY.otherSub[k]);
+  const sub = k => k === "ontime" && zuhr ? esc(zuhr.sub) : k === "missed" ? (isOn(S, "makeups") ? `${esc(TODAY.otherSub.missed)} <span class="art">(qaḍāʾ)</span>` : esc(TODAY.otherSub.missedNoMakeups)) : esc(TODAY.otherSub[k]);
   const info = k => k === "congregation" && !all && store.genderOf(S) === "f" ? xi("jamaah") : k === "missed" && isOn(S, "makeups") ? xi("qada") : "";
   const opt = k => {
     const on = stored === k;
@@ -328,12 +332,14 @@ A.prayerSheet = (p, key = todayKey()) => showSheet(() => {
   if (cur === "madeup" && day.at?.[p]) sub += ` · ${HOME.madeUpAt(fmt12(new Date(day.at[p])))}`;
   else if (cur === "missed" || NOW() >= end) sub += ` · ${HOME.endedAt(fmt12(end))}`;
   const best = p === "Isha" ? TIMES.bestBefore(fmt12(ishaBestBefore(d, settings()))) : "";
-  const opts = store.genderOf(S) === "m" ? ["congregation", "ontime", "madeup", "missed"] : ["ontime", "congregation", "madeup", "missed"];
+  // Jumuʿah (today.isJumuahRow): congregation first for everyone, and on time reads "Prayed Zuhr instead"
+  const zuhr = isJumuahRow(S, key, p) ? TODAY.jumuahZuhr : null;
+  const opts = store.genderOf(S) === "m" || zuhr ? ["congregation", "ontime", "madeup", "missed"] : ["ontime", "congregation", "madeup", "missed"];
   const excOn = S.settings.excusedDays !== false;
   const tile = k => {
     // "Made up later" only once the prayer's time has ended (logging.madeUpAllowed); a stored one keeps it
     const off = k === "madeup" && cur !== "madeup" && !madeUpAllowed(S, key, p, NOW());
-    return `<button class="st ${cur === k ? "sel" : ""} ${k === "excused" ? "wide" : ""}" ${off ? "disabled" : ""} aria-pressed="${cur === k}" onclick="A.setPrayer('${p}','${k}','${key}')"><span class="mk ${sk(k)}">${ic(SICON[sk(k)], "")}</span><span><b>${STATUS[k]}</b><small>${T.STATUS_HELP[k]}</small></span></button>`;
+    return `<button class="st ${cur === k ? "sel" : ""} ${k === "excused" ? "wide" : ""}" ${off ? "disabled" : ""} aria-pressed="${cur === k}" onclick="A.setPrayer('${p}','${k}','${key}')"><span class="mk ${sk(k)}">${ic(SICON[sk(k)], "")}</span><span><b>${k === "ontime" && zuhr ? esc(zuhr.label) : STATUS[k]}</b><small>${k === "ontime" && zuhr ? esc(zuhr.sub) : T.STATUS_HELP[k]}</small></span></button>`;
   };
   const chips = sunnahOn() ? store.sunnahChips(S, key, p) : [];
   const w = p === "Isha" ? witrShown(key) : null;
@@ -733,6 +739,7 @@ const rowId = (p, key) => `${key}:${p}`;
 /**
  * One tap on a prayer (its row, or Prayed on the current one): not logged → on time → in congregation → cleared
  * (today.tapNext), with Undo. The first on-time tap ever adds "Tap the tick again for congregation" to the toast (once).
+ * Jumuʿah (today.isJumuahRow): not logged → in congregation → cleared, so that hint never shows for it.
  */
 A.rowTap = (p, key = todayKey()) => {
   const now = NOW(), st = rowState(S, { p, key }, now, null);
@@ -744,24 +751,26 @@ A.rowTap = (p, key = todayKey()) => {
   if (hint) markTapHint(S); // saved with the commit below: shown once, ever (Settings → Help → Replay shows it again)
   commit();
   feel(S, key, st.tap);
-  toast(LOG.setToast(pName(p, key), st.tap ? STATUS[st.tap] : COMMON.clear.toLowerCase()), { ...undoable(r.snap), ...(hint ? { sub: TODAY.tapHintToast } : {}) });
+  toast(LOG.setToast(pName(p, key), st.tap ? statusName(st.tap, p, key) : COMMON.clear.toLowerCase()), { ...undoable(r.snap), ...(hint ? { sub: TODAY.tapHintToast } : {}) });
 };
 /**
  * A swipe to the right on a prayer row (src/row-swipe.js): want "ontime", or "congregation" swiped further (not for
  * sisters). The same rules as a tap: nothing before the prayer has begun, Made up / Missed / Excused (and an excused
  * day) open the options instead of being overwritten, Undo in the toast. Returns true when it logged.
+ * On Jumuʿah (st.jumuah) any swipe to the right logs congregation.
  */
 A.rowSwipe = (p, key = todayKey(), want = "ontime") => {
   const now = NOW(), st = rowState(S, { p, key }, now, null);
+  if (st.jumuah) want = "congregation";
   const act = swipeAct(st, want);
   if (act === "notYet") { notYetToast(p, key); return false; }
   if (act === "sheet") { A.rowMore(p, key); return false; }
-  if (act === "same") { toast(ROW_SWIPE.already(pName(p, key), STATUS[want])); return false; }
+  if (act === "same") { toast(ROW_SWIPE.already(pName(p, key), statusName(want, p, key))); return false; }
   const r = logPrayer(S, key, p, want, now);
   if (!r.ok) { refused(r, p, key); return false; }
   commit();
   feel(S, key, want);
-  toast(LOG.setToast(pName(p, key), STATUS[want]), undoable(r.snap));
+  toast(LOG.setToast(pName(p, key), statusName(want, p, key)), undoable(r.snap));
   return true;
 };
 /** The big Prayed button: the same as one tap on the current prayer's row. */
@@ -790,10 +799,10 @@ function heroChips(h) {
 }
 /** The Prayed button: one tap on the prayer; once logged it shows how, and a tap moves it on. */
 function prayBtn(h) {
-  const nm = pName(h.p, h.key), s = h.status;
-  if (!s) return `<button type="button" class="zt-pray" data-f="pray" aria-label="${esc(TODAY.prayedAria(nm))}" onclick="A.heroPray('${h.p}','${h.key}')">${ic("check", "i")}<span>${esc(TODAY.prayed)}</span></button>`;
-  const next = tapNext(s);
-  return `<button type="button" class="zt-pray done" data-f="pray" aria-label="${esc(TODAY.rowAria(nm, s, next))}" onclick="A.heroPray('${h.p}','${h.key}')">${ic(s === "congregation" ? "dcheck" : s === "ontime" ? "check" : SICON[sk(s)] || "check", "i")}<span>${esc(TODAY.heroAs[s] || STATUS[s])}</span></button>`;
+  const nm = pName(h.p, h.key), s = h.status, jumuah = isJumuahRow(S, h.key, h.p);
+  if (!s) return `<button type="button" class="zt-pray" data-f="pray" aria-label="${esc(jumuah ? TODAY.prayedAriaJumuah(nm) : TODAY.prayedAria(nm))}" onclick="A.heroPray('${h.p}','${h.key}')">${ic("check", "i")}<span>${esc(TODAY.prayed)}</span></button>`;
+  const next = tapNext(s, { jumuah });
+  return `<button type="button" class="zt-pray done" data-f="pray" aria-label="${esc(TODAY.rowAria(nm, s, next, "", jumuah))}" onclick="A.heroPray('${h.p}','${h.key}')">${ic(s === "congregation" ? "dcheck" : s === "ontime" ? "check" : SICON[sk(s)] || "check", "i")}<span>${esc(jumuah && s === "ontime" ? TODAY.jumuahZuhr.short : TODAY.heroAs[s] || STATUS[s])}</span></button>`;
 }
 function heroHTML(h, focus, now) {
   const nm = pName(h.p, h.key);
@@ -845,7 +854,7 @@ function rowHTML(st, now) {
   const mark = !st.begun ? statusMark(exDay ? null : s0, "z-later") : s0 ? statusMark(s0) : statusMark(null, hl === "now" ? "z-now" : "z-open");
   const extra = hl ? (hl === "now" ? TODAY.current : TODAY.nextPrayer) : "";
   const tap = st.tap === "none" ? ""
-    : `<button type="button" class="zt-tap" data-tap="${p}" data-key="${key}" data-f="row-${rowId(p, key)}" aria-label="${esc(TODAY.rowAria(nm, s0, st.tap, extra))}"></button>`;
+    : `<button type="button" class="zt-tap" data-tap="${p}" data-key="${key}" data-f="row-${rowId(p, key)}" aria-label="${esc(TODAY.rowAria(nm, s0, st.tap, extra, st.jumuah))}"></button>`;
   const wr = witrRow(st);
   const mk = st.mkNow ? `<button type="button" class="zt-mkn" data-f="mk-${rowId(p, key)}" aria-label="${esc(TODAY.mkNowAria(nm))}" onclick="A.mkNow('${p}','${key}')">${ic("madeup", "i")}${esc(TODAY.mkNow)}</button>` : "";
   const more = st.begun || !!store.getDay(S, key).prayers?.[p]

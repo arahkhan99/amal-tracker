@@ -1,6 +1,7 @@
 /*
  * Swipe a prayer row on Today (Dec 2026), as in iPhone lists:
  * - to the right: on time; keep going for in congregation (not for sisters: logButtons has no congregation);
+ *   on Jumuʿah (today.isJumuahRow) one line only, and it logs in congregation (A.rowSwipe);
  * - to the left: the row's options (A.rowMore, as a long press or ⋯).
  * A colour and an icon show behind the row while it moves (a tick, a double tick, ⋯); a haptic tick marks each
  * line crossed. Let go before the first line and nothing happens. Logging goes through A.rowSwipe (views/home.js),
@@ -12,7 +13,7 @@
 import { A, S } from "./app.js";
 import { rowIntent, rowZone, rowFollow } from "./gestures.js";
 import { tick } from "./haptics.js";
-import { logButtons } from "./today.js";
+import { logButtons, isJumuahRow } from "./today.js";
 
 const EASE = "cubic-bezier(.32,.72,0,1)";
 const reduce = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -31,9 +32,9 @@ function onStart(e) {
   const row = e.target.closest?.("#v-home .zt-row");
   const btn = row?.querySelector(":scope > .zt-tap[data-tap]");
   if (!btn || document.querySelector("#scrim.on")) return;
-  const t = e.touches[0];
-  sw = { row, slot: row.parentElement, p: btn.dataset.tap, key: btn.dataset.key, x0: t.clientX, y0: t.clientY, dx: 0,
-    w: row.getBoundingClientRect().width, cong: logButtons(S).includes("congregation"), zone: null, state: "maybe", rev: null };
+  const t = e.touches[0], p = btn.dataset.tap, key = btn.dataset.key, jum = isJumuahRow(S, key, p);
+  sw = { row, slot: row.parentElement, p, key, x0: t.clientX, y0: t.clientY, dx: 0, jum,
+    w: row.getBoundingClientRect().width, cong: !jum && logButtons(S).includes("congregation"), zone: null, state: "maybe", rev: null };
 }
 function onMove(e) {
   if (!sw) return;
@@ -54,7 +55,7 @@ function onMove(e) {
   if (z !== sw.zone) {
     if (z && (!sw.zone || z === "congregation")) tick(8); // a line crossed
     sw.zone = z;
-    sw.rev.dataset.z = z || "";
+    sw.rev.dataset.z = sw.jum && z === "ontime" ? "congregation" : z || ""; // Jumuʿah: its one line shows the double tick
   }
   const side = dx >= 0 ? "l" : "r";
   if (sw.rev.dataset.d !== side) sw.rev.dataset.d = side;

@@ -30,8 +30,10 @@ import org.json.JSONObject;
  *   or the length chosen in Settings) and, since 31 Dec 2026, In congregation / On time (widget/ReminderSnooze,
  *   widget/LogActionReceiver). armSnooze takes every reminder with buttons, not only those with Snooze.
  * - Event "pendingChanged": a one-tap log was queued while the app runs (pendingChanged()), so it merges at once.
- * - getPending() → { logs: [...] }: the one-tap queue the widgets, tile and notification wrote.
- * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed), then redraw.
+ * - getPending() → { logs: [...], tasbih: [...] }: the one-tap queue the widgets, tile and notification wrote, and the
+ *   tasbīḥ queue (the tasbīḥ widget and the counting notification: widget/TasbihActionReceiver).
+ * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed) from both queues,
+ *   then redraw. setSnapshot drops the tasbīḥ entries its snapshot's tasbih.merged lists (WidgetStore.write).
  * - setShortcuts({ items: [{ id, short, long, url, icon }] }): the app-icon shortcuts (src/shortcuts.js), published as
  *   dynamic shortcuts by widget/ZadShortcuts, which keeps the first one ("Log ʿAsr") right at prayer boundaries.
  * - clear(): Reset all data (src/reset.js): remove the snapshot, the one-tap queue, the reminder map and the app-icon
@@ -140,8 +142,16 @@ public class ZadWidgetsPlugin extends Plugin {
             JSONObject e = all.optJSONObject(i);
             if (e != null) logs.put(e);
         }
+        // The tasbīḥ +1 / Undo / ⇄ queue (src/tasbih-widget.js applyTasbihQueue)
+        JSONArray tb = WidgetStore.tasbihQueue(getContext());
+        JSArray tasbih = new JSArray();
+        for (int i = 0; i < tb.length(); i++) {
+            JSONObject e = tb.optJSONObject(i);
+            if (e != null) tasbih.put(e);
+        }
         JSObject ret = new JSObject();
         ret.put("logs", logs);
+        ret.put("tasbih", tasbih);
         call.resolve(ret);
     }
 
