@@ -36,7 +36,7 @@ import { weekDates } from "./times.js";
 import { NAFL_ADDON, itemById, madhhabOf } from "./rules/madhhab.js";
 import { sunnahMeasureDay } from "./stats.js";
 import { dayReading, amountIn, pagesIn, mushafOf, goalOf as quranGoalOf, planStatus } from "./quran-goal.js";
-import { countsFor, PRESETS as TB_PRESETS, customDefs as tbCustom } from "./tasbih.js";
+import { countsFor, PRESETS as TB_PRESETS, presetDefs as tbPresets, customDefs as tbCustom } from "./tasbih.js";
 import { isOn, toolVisible, progressOn } from "./features.js";
 import { GOALS as G, prayerName, READ, SUNNAH_NAME } from "./strings.js";
 import * as GD from "./goals-data.js";
@@ -51,20 +51,21 @@ const LVL_OK = { cong: s => s === "congregation", ontime: s => s === "congregati
 /**
  * Tasbīḥ said as a whole set (Tasbīḥ Fāṭimah: 33 + 33 + 34, in order): a goal counts sets, keyed by the set's last unit
  * (the tasbīḥ set-done screen makes it so), { [unit]: { per, name } }: per, that unit's count in one set (34); name, the
- * set's own ("Tasbīḥ Fāṭimah", not its last step's).
+ * set's own ("Tasbīḥ Fāṭimah", not its last step's). Tasbīḥ Fāṭimah is fixed (tasbih.js: no chosen amount), so the
+ * defaults are right here.
  */
 export const TB_SETS = Object.fromEntries(TB_PRESETS.filter(p => p.counts === "set" && p.steps.length > 1).map(p => {
   const last = p.steps[p.steps.length - 1];
   return [last.unit, { per: last.target * (last.rounds || 1), name: p.name }];
 }));
 /**
- * Tasbīḥ units a goal can count: [{ unit, name, target, sets? }] (the presets' steps, then the person's own). A set
- * (TB_SETS) is one item, by its own name, counted in sets (target 1); the other presets' steps by their names ("Third
- * kalimah", "Durūd", "Istighfār"), the person's own by theirs.
+ * Tasbīḥ units a goal can count: [{ unit, name, target, sets? }] (the presets' steps at their chosen amounts, then the
+ * person's own). A set (TB_SETS) is one item, by its own name, counted in sets (target 1); the other presets' steps by
+ * their names ("Third kalimah", "Durūd", "Istighfār"), the person's own by theirs.
  */
 export function tasbihUnits(S) {
   const out = [];
-  for (const p of [...TB_PRESETS, ...safe(() => tbCustom(S), [])]) {
+  for (const p of [...safe(() => tbPresets(S), TB_PRESETS), ...safe(() => tbCustom(S), [])]) {
     const last = p.steps[p.steps.length - 1], set = TB_SETS[last?.unit];
     if (set && !p.custom) { out.push({ unit: last.unit, name: set.name, target: 1, sets: true }); continue; }
     for (const s of p.steps) out.push({ unit: s.unit, name: s.name, target: s.target || 100 });

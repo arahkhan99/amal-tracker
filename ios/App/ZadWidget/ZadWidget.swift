@@ -237,7 +237,8 @@ struct ToggleSunnahIntent: AppIntent {
     }
 }
 
-/// The Control's action: log the prayer whose time is in now as On time (nothing when none is open).
+/// The Control's action: log the prayer whose time is in now as On time (on Jumuʿah: in congregation; nothing when
+/// none is open).
 @available(iOS 17.0, *)
 struct LogNowIntent: AppIntent {
     static let title: LocalizedStringResource = "Log the current prayer on time"
@@ -873,7 +874,7 @@ struct ZadControlValue {
     /// exactly what a logged prayer would (when the next one begins), since the Control is on a locked phone's Control
     /// Centre too and must never tell that the day is excused (privacy audit 24 Dec 2026, C1). With Show times only on,
     /// what is logged isn't shown: "Log ʿAsr · on time" whenever a prayer's time is in, whatever is logged (as the
-    /// Android tile); a press still logs only an open prayer.
+    /// Android tile); a press still logs only an open prayer. On Jumuʿah it reads "Log Jumuʿah" and logs congregation.
     static func current(now: Date = Date()) -> ZadControlValue {
         let snap = SnapshotStore.load()
         let pending = PendingStore.load()
@@ -881,11 +882,11 @@ struct ZadControlValue {
             return ZadControlValue(title: WidgetModel.label("stale", snap?.labels ?? [:]), symbol: "checkmark")
         }
         if snap?.showTimesOnly == true, let t = WidgetModel.build(snap, pending: pending, now: now), t.isNow {
-            return ZadControlValue(title: t.fill("logOnTime", p: t.focusName), symbol: "checkmark")
+            return ZadControlValue(title: t.fill(t.focusJumuah ? "logTile" : "logOnTime", p: t.focusName), symbol: "checkmark")
         }
         switch m.action {
         case .buttons:
-            return ZadControlValue(title: m.fill("logOnTime", p: m.focusName), symbol: "checkmark")
+            return ZadControlValue(title: m.fill(m.focusJumuah ? "logTile" : "logOnTime", p: m.focusName), symbol: "checkmark")
         case .remembrance:
             // As the idle "next" state below: the prayer that begins next
             if let n = m.upNextName, let t = m.upNextTime { return ZadControlValue(title: m.fill("begins", p: n, t: t), symbol: "clock") }

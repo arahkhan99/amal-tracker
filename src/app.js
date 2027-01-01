@@ -9,6 +9,7 @@ import { resetChapters } from "./views/chapters.js";
 import { NAV } from "./strings.js";
 import { applyScales } from "./appearance.js";
 import { syncBand } from "./band.js";
+import { spring, SPRING_BAR, barIndex, REDUCED_FADE } from "./gestures.js";
 
 export const S = store.load();
 export const UI = { view: "home", range: "day", selDay: 0, trkDay: 0, lastView: "home", lastTab: "", todayCh: 0, progressCh: "" };
@@ -103,19 +104,39 @@ const NAV_ICON = {
   progress: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
   community: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 5.8"/>',
 };
-let navSig = "";
+let navSig = "", navAt = { i: -1, n: 0, shown: false }, barSpring = null;
 /** Views without the bottom bar: set-up, and Settings (a full page with its own back). */
 const NO_NAV = ["onboard", "settings", "qibla"];
+/**
+ * The bar is a see-through capsule floating over the page (Navigation Lab pick B, 31 Dec 2026; css/polish.css).
+ * A soft highlight (.nav-ind) sits under the active tab (--i of --n) and slides to the tab you tap with a spring;
+ * with reduced motion it fades in there instead (150 ms).
+ */
 function renderNav() {
-  const tabs = navTabs(S), on = tabFor(UI.view);
+  const tabs = navTabs(S), on = tabFor(UI.view), nav = $("#nav");
   // With one tab only (prayers only) there is no tab bar at all. A reader (Read) hides it too (UI.navHidden).
   const hide = NO_NAV.includes(UI.view) || tabs.length < 2 || !!UI.navHidden;
-  $("#nav").hidden = hide;
+  nav.hidden = hide;
   $("#phone").dataset.nav = hide ? "off" : "on";
+  const was = navAt;
   const sig = tabs.map(t => t.id).join() + "|" + on;
-  if (sig === navSig) return;
+  if (sig === navSig) { navAt = { ...was, shown: !hide }; return; }
   navSig = sig;
-  $("#nav").innerHTML = tabs.map(t => `<button type="button" data-v="${t.id}" class="${t.id === on ? "on" : ""}"${t.id === on ? ' aria-current="page"' : ""} onclick="A.tab('${t.id}')"><svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[t.id]}</svg>${NAV[t.id] || t.label}</button>`).join("");
+  const i = barIndex(tabs, on), n = tabs.length;
+  nav.style.setProperty("--n", n);
+  nav.style.setProperty("--i", Math.max(0, i));
+  nav.innerHTML = `<span class="nav-ind"${i < 0 ? " hidden" : ""} aria-hidden="true"></span>` + tabs.map(t => `<button type="button" data-v="${t.id}" class="${t.id === on ? "on" : ""}"${t.id === on ? ' aria-current="page"' : ""} onclick="A.tab('${t.id}')"><svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[t.id]}</svg>${NAV[t.id] || t.label}</button>`).join("");
+  navAt = { i, n, shown: !hide };
+  if (hide || !was.shown || was.n !== n || was.i < 0 || i < 0 || was.i === i) return;
+  const ind = nav.firstElementChild;
+  if (typeof ind?.animate !== "function") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    ind.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REDUCED_FADE, easing: "linear" });
+    nav.children[i + 1]?.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: REDUCED_FADE, easing: "linear" });
+    return;
+  }
+  barSpring ||= spring(...SPRING_BAR, !!window.CSS?.supports?.("transition-timing-function", "linear(0, 1)"));
+  ind.animate([{ transform: `translateX(${was.i * 100}%)` }, { transform: `translateX(${i * 100}%)` }], barSpring);
 }
 // the time-of-day band of every page header (band.js): <html data-band>, rewritten only when it changes
 onRender(() => { applyTheme(); syncBand(S.settings, now); syncStatusBar(); renderNav(); });
@@ -229,12 +250,12 @@ export function closeSheet() {
   const scrim = $("#scrim"), sheet = $("#sheet");
   scrim.classList.remove("on");
   $("#phone")?.classList.remove("sheet-open");
-  if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-    scrim.classList.add("out");
-    sheet.style.transform = "";
-    clearTimeout(sheetOutTimer);
-    sheetOutTimer = setTimeout(() => scrim.classList.remove("out"), 320);
-  }
+  // reduced motion: the same moment, as a short fade (css/polish.css)
+  const reduced = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  scrim.classList.add("out");
+  sheet.style.transform = "";
+  clearTimeout(sheetOutTimer);
+  sheetOutTimer = setTimeout(() => scrim.classList.remove("out"), reduced ? REDUCED_FADE + 20 : 320);
   $("#screen").inert = $("#nav").inert = false;
   if (returnFocus && document.contains(returnFocus) && !$("#lock").contains(returnFocus)) returnFocus.focus({ preventScroll: true });
   returnFocus = null;

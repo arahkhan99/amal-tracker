@@ -16,7 +16,15 @@
  *     fatimah  Tasbīḥ Fāṭimah      fatimah.subhan 33 → fatimah.hamd 33 → fatimah.takbir 34
  *     three    The three tasbīḥāt  three.kalimah 100 → three.durud 100 → three.istighfar 100
  *     tahlil   Lā ilāha illallāh   tahlil 100
- *     c-<id>   a custom tasbīḥ     one step; target 33 | 100 | 500 | 1000 | null (null: a free count, no end); rounds
+ *     c-<id>   a custom tasbīḥ     one step; target any whole number 1–100,000 (quick picks TARGETS 33 | 100 | 500 |
+ *                                  1000) or null (a free count, no end); rounds
+ *   HOW MANY (settings.tasbih.amounts, 31 Dec 2026): each step of the three tasbīḥāt and Lā ilāha illallāh can be said
+ *   a chosen number of times instead of 100 (Durūd 300, Istighfār 70, Lā ilāha illallāh 1,000), step by step.
+ *   PRESETS stays the defaults; presetDefs / defOf / allDefs hand out the presets with the chosen amounts applied,
+ *   so the counter, the list, shape(), the widgets (their snapshot carries each step's target), goals and Provisions
+ *   all follow. Tasbīḥ Fāṭimah is fixed (fixed: true) at 33 · 33 · 34: its number is the ḥadīth's, so no amount is
+ *   offered for it and any stored one is dropped. Changing an amount keeps the counts (where the counter stands is
+ *   worked out from them); like a custom tasbīḥ's changed target, it re-counts earlier days too.
  *   The Arabic, transliteration and translation are not here: src/tools/data/tasbih.js, by unit.
  *
  * WHERE THE COUNTS LIVE (the day log, so they sync with it and stay small)
@@ -39,17 +47,21 @@
  *   Two phones counting the same unit offline on the same day: the later phone's count of that unit wins (counts
  *   can't be summed without a count per phone, which isn't worth its size).
  *
- * SETTINGS: S.settings.tasbih (synced with the other settings; settingsOf fills the defaults)
+ * SETTINGS: S.settings.tasbih (synced with the other settings, whole, from the side saved last: store.mergeCore;
+ *   settingsOf fills the defaults; setSettings keeps fields it doesn't know, so a newer version's survive this one)
  *   { custom: [{ id, name, ar?, target, rounds, goal?, del? }],  // del: deleted, kept (no text) so history still counts
  *     style: "dots" | "wood", night: bool, vibrate: "every" | "round" | "off", sound: bool, keepAwake: bool,
+ *     amounts: { "<unit>": n },                                // how many: only AMOUNT_UNITS, only if not the default
  *     hideName: bool,                                          // widgets / notifications show "Tasbīḥ 21/33"
  *     notify: bool,                                            // Android: count from an ongoing notification
  *     last: { id, step } | null }                              // the counter last used; step: a step chosen by hand
  *
  * PROVISIONS (setsDone; owner agreed 31 Dec 2026 — STILL NEEDS THE SCHOLAR'S OK):
  *   a finished set is one good deed, inside the good deeds' daily cap (points.js, deeds cap 10): Tasbīḥ Fāṭimah = 1;
- *   each of the three tasbīḥāt at 100 = 1 each; Lā ilāha illallāh at 100 = 1; a custom tasbīḥ = 1 once target ×
- *   rounds is reached (a free count never counts). Partial counts don't count; the same set twice a day counts once.
+ *   each of the three tasbīḥāt = 1 each, once said its chosen number of times (100 unless changed: Durūd at 300 counts
+ *   at 300, Istighfār at 70 at 70); Lā ilāha illallāh = 1 at its chosen number (100 unless changed); a custom tasbīḥ
+ *   = 1 once target × rounds is reached (a free count never counts). Partial counts don't count; the same set twice a
+ *   day counts once.
  *   Counts on excused days too (dhikr). The after-ṣalāh tasbīḥ stays in After ṣalāh and is not counted here.
  * ---------------------------------------------------------------------------------------------------------------
  */
@@ -58,7 +70,7 @@ import { dkey, addDays } from "./util.js";
 
 /** The presets, in list order. counts: "set" (the whole set is one good deed) or "step" (each step is one). */
 export const PRESETS = [
-  { id: "fatimah", name: "Tasbīḥ Fāṭimah", counts: "set", steps: [
+  { id: "fatimah", name: "Tasbīḥ Fāṭimah", counts: "set", fixed: true, steps: [
     { unit: "fatimah.subhan", name: "Subḥānallāh", target: 33, rounds: 1 },
     { unit: "fatimah.hamd", name: "Alhamdulillāh", target: 33, rounds: 1 },
     { unit: "fatimah.takbir", name: "Allāhu akbar", target: 34, rounds: 1 },
@@ -75,21 +87,29 @@ export const PRESETS = [
 export const PRESET_IDS = PRESETS.map(p => p.id);
 /** Every preset unit key. */
 export const PRESET_UNITS = PRESETS.flatMap(p => p.steps.map(s => s.unit));
-/** The targets a custom tasbīḥ can have (null: no target, a free count). */
+/** The quick picks for a custom tasbīḥ's target (null: no target, a free count); any whole number 1–MAX_AMOUNT too. */
 export const TARGETS = [33, 100, 500, 1000, null];
-export const MAX_ROUNDS = 99, MAX_CUSTOM = 30, NAME_MAX = 60, AR_MAX = 400;
+export const MAX_ROUNDS = 99, MAX_CUSTOM = 30, NAME_MAX = 60, AR_MAX = 400, MAX_AMOUNT = 100000;
+/** The preset steps whose number can be chosen (settings.tasbih.amounts): all but Tasbīḥ Fāṭimah's. */
+export const AMOUNT_UNITS = PRESETS.filter(p => !p.fixed).flatMap(p => p.steps.map(s => s.unit));
+/** The quick picks on the How many sheet. */
+export const AMOUNT_PICKS = [33, 100, 300, 500, 1000];
+/** A preset step's own number (100; Tasbīḥ Fāṭimah's 33 / 34), or null for an unknown unit. */
+export const defaultAmount = unit => PRESETS.flatMap(p => p.steps).find(s => s.unit === unit)?.target ?? null;
+/** A whole number 1–MAX_AMOUNT, or null (anything else: a fraction, 0, a string, too big). */
+export const cleanAmount = v => (Number.isInteger(v) && v >= 1 && v <= MAX_AMOUNT ? v : null);
 /** The generic name widgets and notifications use when settings.tasbih.hideName is on. */
 export const GENERIC_NAME = "Tasbīḥ";
 
 /* ---------- settings ---------- */
-export const DEFAULT_SETTINGS = Object.freeze({ custom: [], style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, last: null });
+export const DEFAULT_SETTINGS = Object.freeze({ custom: [], amounts: Object.freeze({}), style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, last: null });
 const STYLES = ["dots", "wood"], VIBRATE = ["every", "round", "off"];
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const isId = v => typeof v === "string" && /^[a-z0-9]{1,16}$/.test(v);
 
 function cleanCustom(c) {
   if (!isObj(c) || !isId(c.id)) return null;
-  const target = TARGETS.includes(c.target) ? c.target : null;
+  const target = cleanAmount(c.target); // any whole number 1–MAX_AMOUNT (the old quick picks too); else a free count
   const out = { id: c.id, name: String(c.name || "").trim().slice(0, NAME_MAX) || GENERIC_NAME, target, rounds: target ? Math.min(MAX_ROUNDS, Math.max(1, Math.floor(c.rounds) || 1)) : 1 };
   if (typeof c.ar === "string" && c.ar.trim()) out.ar = c.ar.trim().slice(0, AR_MAX);
   if (c.goal) out.goal = true;
@@ -102,8 +122,11 @@ export function settingsOf(S) {
   const seen = new Set();
   const custom = (Array.isArray(r.custom) ? r.custom : []).map(cleanCustom).filter(c => c && !seen.has(c.id) && seen.add(c.id));
   const last = isObj(r.last) && typeof r.last.id === "string" ? { id: r.last.id, step: Number.isInteger(r.last.step) && r.last.step >= 0 ? r.last.step : null } : null;
+  const amounts = {};
+  if (isObj(r.amounts)) for (const u of AMOUNT_UNITS) { const n = cleanAmount(r.amounts[u]); if (n && n !== defaultAmount(u)) amounts[u] = n; }
   return {
     custom,
+    amounts,
     style: STYLES.includes(r.style) ? r.style : DEFAULT_SETTINGS.style,
     night: r.night === true,
     vibrate: VIBRATE.includes(r.vibrate) ? r.vibrate : DEFAULT_SETTINGS.vibrate,
@@ -114,12 +137,32 @@ export function settingsOf(S) {
     last,
   };
 }
-/** Change settings.tasbih (merged into the current, cleaned). Caller saves. */
+const KNOWN = ["custom", "amounts", "style", "night", "vibrate", "sound", "keepAwake", "hideName", "notify", "last"];
+/**
+ * Change settings.tasbih (merged into the current, cleaned). Fields this version doesn't know are kept as they are, so
+ * a setting added by a newer version (on another phone, synced here) isn't lost when this one changes another. Caller
+ * saves.
+ */
 export function setSettings(S, patch) {
   S.settings ||= {};
-  const next = { ...settingsOf(S), ...patch };
-  S.settings.tasbih = settingsOf({ settings: { tasbih: next } });
-  return S.settings.tasbih;
+  const raw = isObj(S.settings.tasbih) ? S.settings.tasbih : {}, extra = {};
+  for (const k of Object.keys(raw)) if (!KNOWN.includes(k)) extra[k] = raw[k];
+  const clean = settingsOf({ settings: { tasbih: { ...settingsOf(S), ...patch } } });
+  S.settings.tasbih = { ...extra, ...clean };
+  return clean;
+}
+/** How many times a preset step is said: the chosen number, else its own (100; Tasbīḥ Fāṭimah's stay 33 / 34). */
+export const amountOf = (S, unit) => settingsOf(S).amounts[unit] ?? defaultAmount(unit);
+/**
+ * Choose how many times a preset step (AMOUNT_UNITS) is said; n null (or the default) goes back to the default.
+ * Today's counts stay. Returns the number now in force, or null for a unit that can't be changed. Caller saves.
+ */
+export function setAmount(S, unit, n) {
+  if (!AMOUNT_UNITS.includes(unit)) return null;
+  const amounts = { ...settingsOf(S).amounts }, v = cleanAmount(n);
+  if (v && v !== defaultAmount(unit)) amounts[unit] = v; else delete amounts[unit];
+  setSettings(S, { amounts });
+  return amountOf(S, unit);
 }
 
 /* ---------- the tasbīḥāt ---------- */
@@ -131,11 +174,16 @@ export function customDef(c) {
 }
 /** The custom tasbīḥāt still in use (not deleted), as defs. */
 export const customDefs = S => settingsOf(S).custom.filter(c => !c.del).map(customDef);
-/** Every tasbīḥ the list shows: the presets, then the person's own. */
-export const allDefs = S => [...PRESETS, ...customDefs(S)];
+/** The presets with the person's chosen amounts applied (copies where changed; PRESETS itself stays the defaults). */
+export function presetDefs(S) {
+  const a = settingsOf(S).amounts;
+  return PRESETS.map(p => (p.steps.some(s => a[s.unit]) ? { ...p, steps: p.steps.map(s => (a[s.unit] ? { ...s, target: a[s.unit] } : s)) } : p));
+}
+/** Every tasbīḥ the list shows: the presets (at their chosen amounts), then the person's own. */
+export const allDefs = S => [...presetDefs(S), ...customDefs(S)];
 /** A tasbīḥ by id ("fatimah", "c-k3f9"), deleted customs included (history); null if unknown. */
 export function defOf(S, id) {
-  const p = PRESETS.find(x => x.id === id);
+  const p = presetDefs(S).find(x => x.id === id);
   if (p) return p;
   if (typeof id !== "string" || !id.startsWith("c-")) return null;
   const c = settingsOf(S).custom.find(x => `c-${x.id}` === id);
@@ -269,7 +317,7 @@ export function undo(S, id, { key, now = Date.now(), prefer = null, unit = null 
 export function setsDone(S, key) {
   const c = countsFor(S, key), out = [];
   if (!Object.keys(c).length) return out;
-  for (const p of PRESETS) {
+  for (const p of presetDefs(S)) { // at the chosen amounts
     const done = s => (c[s.unit] || 0) >= s.target * s.rounds;
     if (p.counts === "step") { for (const s of p.steps) if (done(s)) out.push(s.unit); }
     else if (p.steps.every(done)) out.push(p.id);

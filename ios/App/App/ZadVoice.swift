@@ -125,7 +125,9 @@ enum VoiceLog {
         // Never logged on an excused day, and never named: the same words as when nothing is open
         if excused { return nothingOpen() }
 
-        let status = congregation && snap.gender != "f" ? "congregation" : "ontime"
+        // Jumuʿah (Zuhr shown as Jumuʿah that day) is logged in congregation, as the one tap in the app
+        let jumuah = p == "Dhuhr" && day.jumuah == true
+        let status = jumuah || (congregation && snap.gender != "f") ? "congregation" : "ontime"
         let how = lab(status == "congregation" ? "voiceCongregation" : "voiceOnTime")
         return Decision(ok: true, date: day.date, prayer: p, status: status, message: fill("voiceLogged", n, how))
     }

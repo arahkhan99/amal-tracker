@@ -290,7 +290,7 @@ struct WidgetModel {
         "jamaah": "Jamāʿah", "jumuah": "Jumuʿah", "prayedZuhr": "Prayed Zuhr",
         "begins": "{p} begins {t}", "beginsShort": "Begins {t}", "remembrance": "Remembrance at prayer time",
         "remembranceShort": "Remembrance", "notLogged": "Not logged", "madeup": "Made up", "missed": "Missed",
-        "excused": "Excused", "logOnTime": "Log {p} · on time", "nothingOpen": "No prayer to log",
+        "excused": "Excused", "logOnTime": "Log {p} · on time", "logTile": "Log {p}", "nothingOpen": "No prayer to log",
         "in": "in",
         "sunnahWord": "Sunnah", "chipOff": "{p} sunnah, {t}: tap when prayed", "chipOn": "{p} sunnah, {t}: prayed, tap to clear",
         "witrOff": "Witr: tap when prayed", "witrOn": "Witr: prayed, tap to clear",

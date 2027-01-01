@@ -102,3 +102,39 @@ export function swipeAct(st, want) {
   if ((st.status || null) === want) return "same";
   return "log";
 }
+
+/* ---------- motion (Navigation Lab picks, 31 Dec 2026): the tab bar's highlight, tab changes, sheets ---------- */
+/**
+ * A damped spring written out as CSS linear() (48 steps): { easing, duration } for an element.animate() or a CSS
+ * animation. linOK false (an older WebView without linear()): a cubic-bézier with a small overshoot instead.
+ */
+export function spring(stiffness, damping, linOK = true) {
+  const w0 = Math.sqrt(stiffness), z = damping / (2 * w0), wd = w0 * Math.sqrt(1 - z * z);
+  const x = t => 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t));
+  let T = 0;
+  for (let t = 0; t < 3; t += 0.005) if (Math.abs(1 - x(t)) > 0.002) T = t;
+  T += 0.005;
+  const pts = [];
+  for (let i = 0; i <= 48; i++) pts.push(+x(i / 48 * T).toFixed(4));
+  pts[48] = 1;
+  return linOK ? { easing: `linear(${pts.join(", ")})`, duration: Math.round(T * 1000) } : { easing: "cubic-bezier(.34,1.36,.64,1)", duration: 480 };
+}
+/** The tab bar's highlight (it slides under the tab you tap) and the sheets' rise. */
+export const SPRING_BAR = [380, 26], SPRING_SHEET = [300, 27];
+
+/** Where the tab bar's highlight sits: the index of the active tab among the tabs shown (-1: none of them). */
+export const barIndex = (tabs, on) => tabs.findIndex(t => (t.id ?? t) === on);
+
+/**
+ * How a change of screen plays (nav.js). kind: "push" | "pop" | "fade" (a tab). reduced: the phone asks for less
+ * motion, so every change is the same short fade of the page left (150 ms, linear). Otherwise pages keep the
+ * iPhone slide (null: nav.js plays it) and tabs fade through: the old tab fades out quickly (90 ms), then the new
+ * one fades in while growing from 96 % (210 ms).
+ */
+export const REDUCED_FADE = 150;
+export function changeMotion(kind, reduced) {
+  if (reduced) return { out: { duration: REDUCED_FADE, easing: "linear" }, total: REDUCED_FADE };
+  if (kind !== "fade") return null;
+  const out = { duration: 90, easing: "cubic-bezier(.4,0,1,1)" }, inn = { duration: 210, delay: 90, easing: "cubic-bezier(0,0,.2,1)", from: 0.96 };
+  return { out, in: inn, total: inn.delay + inn.duration };
+}

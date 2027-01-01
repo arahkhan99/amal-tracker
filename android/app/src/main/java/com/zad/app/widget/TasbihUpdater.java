@@ -152,7 +152,8 @@ public final class TasbihUpdater {
         float tot = 0;
         for (float u : units) tot += u;
         float k = 360f / tot, R = size * .43f, acc = 0;
-        float br = (float) (R * Math.sin(Math.toRadians(k / 2)) * .74);
+        // a small target (a custom 7, or 1) keeps bead-sized beads, as the app's ringSvg does
+        float br = n < 3 ? size * .045f : Math.min(size * .045f, (float) (R * Math.sin(Math.toRadians(k / 2)) * .74));
         for (int j = 0; j < units.size(); j++) {
             float u = units.get(j);
             double a = Math.toRadians(-90 - units.get(0) / 2 * k + (acc + u / 2) * k);

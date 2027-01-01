@@ -100,7 +100,8 @@ enum ZadActions {
         return added != nil
     }
 
-    /// The single-action surfaces (the Control): log the open prayer On time.
+    /// The single-action surfaces (the Control): log the open prayer On time; on Jumuʿah (Zuhr shown as Jumuʿah)
+    /// in congregation, as the one tap in the app does (owner, 31 Dec 2026).
     @discardableResult
     static func logCurrentOnTime(src: String, now: Date = Date()) -> Bool {
         guard let m = WidgetModel.build(SnapshotStore.load(), pending: PendingStore.load(), now: now, respectTimesOnly: false),
@@ -108,7 +109,7 @@ enum ZadActions {
             reloadAll()
             return false
         }
-        return log(date: m.focusDate, prayer: m.focusP, status: "ontime", src: src, now: now)
+        return log(date: m.focusDate, prayer: m.focusP, status: m.focusJumuah ? "congregation" : "ontime", src: src, now: now)
     }
 
     static func reloadAll() {

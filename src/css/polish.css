@@ -8,9 +8,9 @@
   /* the type scale and corner tokens live in theme.css */
   --hair:0.5px;
   --group:var(--card);
-  --behind:#0B1712;
+  --behind:#0B100D; /* behind a sheet's card (both themes) */
 }
-:root:root[data-theme=dark]{ --group:#1E2C25; --behind:#050A08; }
+:root:root[data-theme=dark]{ --group:#1E2C25; }
 
 /* ---------- Today ---------- */
 /* the greeting stays quiet so the arch leads (user chose A, 26 Nov 2026): a small grey salām, the name at a prayer name's size */
@@ -40,9 +40,34 @@
 :root:root .zt-pill em{font-size:var(--t-foot)}
 :root:root .zt-pill .zt-cv{width:14px!important;height:14px!important;opacity:.7}
 
-/* ---------- the tab bar: frosted, hairline, smaller labels ---------- */
-:root:root .nav{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(20px);backdrop-filter:saturate(1.6) blur(20px);border-top:var(--hair) solid color-mix(in srgb,var(--ink) 18%,transparent)}
-:root:root .nav button{font-size:var(--t-cap);font-weight:600;letter-spacing:.01em}
+/* ---------- the tab bar: a see-through capsule floating over the page (Navigation Lab pick B, 31 Dec 2026) ----------
+   The page runs to the bottom of the screen and scrolls behind it, blurred; app.js renderNav sets --n (tabs) and --i
+   (the active one) and slides the soft highlight (.nav-ind) with a spring. It sits above the home indicator or the
+   gesture bar (--nav-bottom); every page ends with room to scroll its last row clear of it (--nav-room, below).
+   #nav is zoomed by Settings → Text size (theme.css), so its own offsets are divided by --ui-scale. */
+:root:root{
+  --nav-bottom:max(14px,calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 4px));
+  --nav-h:64px; /* 54 px buttons + 5 px padding, at zoom 1 */
+  /* in a view's own units (views are zoomed by --ui-scale too): the capsule, its gap to the edge, and 12 px air */
+  --nav-room:calc(var(--nav-h) + (var(--nav-bottom) + 12px) / var(--ui-scale,1));
+}
+:root:root .nav{position:absolute;left:0;right:0;bottom:calc(var(--nav-bottom) / var(--ui-scale,1));z-index:12;margin:0 auto;
+  width:min(calc(100% - 32px),calc(var(--n,3) * 96px + 10px));padding:5px;border:0;border-radius:999px;justify-content:stretch;
+  background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);
+  box-shadow:0 12px 32px -8px rgba(0,0,0,.30),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 18%,transparent);
+  transition:opacity .2s linear}
+/* no blur (an older WebView): a solid capsule, so labels never sit on the page's text */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root:root .nav{background:var(--card)}}
+:root:root .nav button{flex:1;max-width:none;min-height:54px;gap:2px;z-index:1;font-size:var(--t-cap);font-weight:600;letter-spacing:.01em}
+:root:root .nav-ind{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px) / var(--n,3));border-radius:999px;pointer-events:none;
+  background:color-mix(in srgb,var(--nav-on) 13%,transparent);transform:translateX(calc(var(--i,0) * 100%))}
+:root:root[data-theme=dark] .nav-ind{background:color-mix(in srgb,var(--nav-on) 18%,transparent)}
+/* room at the end of every page the bar floats over: the pages that scroll inside themselves (Today, the chapters
+   of Read and Progress) end with a spacer; the pages #screen scrolls (the calendar, Community) with padding */
+:root:root .phone[data-nav=on] :is(.zt-page,.zt-ch)::after{content:"";display:block;flex:none;height:var(--nav-room)}
+:root:root .phone[data-nav=on] .screen > :is(#v-calendar,#v-community).view.on{padding-bottom:var(--nav-room)}
+/* the toast sits just above the capsule */
+:root:root .phone[data-nav=on] .toast{bottom:calc(var(--nav-bottom) + var(--nav-h) * var(--ui-scale,1) + 12px)}
 
 /* ---------- press feedback (shown in the motion demo; real on the phone) ---------- */
 /* press feedback on the things you tap; list rows (full-width) darken instead of shrinking */
@@ -51,13 +76,14 @@
 :root:root :is(.srow-main:not(.static),button.opt,.z-st,.arow):active{background:color-mix(in srgb,var(--ink) 6%,transparent)!important}
 @media (prefers-reduced-motion:reduce){:root:root :is(.zt-pray,.zt-rb,.zt-pill,.zt-ib,.zt-av,.zt-chip,.z-pbtn,.btn,.zb-ib,.ob-btn,.pv-chip,.seg button,.z-cls):active{transform:none}}
 
-/* ---------- the sheet: iOS card presentation ---------- */
+/* ---------- the sheet: a spring card (Navigation Lab pick, 31 Dec 2026). The sheet rises with a small overshoot
+   (the rise is further down, "sheets in motion"); the page behind eases back to 92 % with rounder corners over a
+   darker backdrop, and the tab bar fades ---------- */
 :root:root .phone.sheet-open{background:var(--behind)}
-:root:root .phone.sheet-open .screen{transform:translateY(14px) scale(.93);transform-origin:50% 0;border-radius:14px;overflow:hidden;transition:transform .45s cubic-bezier(.32,.72,0,1),border-radius .45s}
+:root:root .phone.sheet-open .screen{transform:translateY(26px) scale(.92);transform-origin:50% 0;border-radius:22px;overflow:hidden;transition:transform .5s cubic-bezier(.2,.9,.25,1.04),border-radius .5s}
 :root:root .phone .screen{transition:transform .38s cubic-bezier(.32,.72,0,1),border-radius .38s}
-@media (prefers-reduced-motion:reduce){:root:root .phone .screen,:root:root .phone.sheet-open .screen{transition:none}}
 :root:root .phone.sheet-open .nav{opacity:0}
-:root:root .scrim{background:rgba(0,0,0,.18);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root:root .scrim{background:rgba(0,0,0,.30);-webkit-backdrop-filter:none;backdrop-filter:none}
 :root:root .sheet{border-radius:var(--r-l) var(--r-l) 0 0;padding-top:8px;background:var(--sheet)}
 :root:root .sheet .grab{width:36px;height:5px;border-radius:3px;margin:0 auto 14px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
 :root:root .sheet h3{font-size:var(--t-title)}
@@ -137,17 +163,28 @@
 :root:root .z-srow .z-t{flex:1;min-width:0}
 :root:root .z-srow .z-sc{flex:none}
 
-/* ---------- sheets in motion: rise with a spring-like ease, slide down on close (app.js closeSheet adds .out for
-   a moment), follow a downward drag (sheet-drag.js) ---------- */
+/* ---------- sheets in motion: rise with a spring (nav.js initNav writes the spring as CSS linear() into
+   --sp-sheet-ease / --sp-sheet-dur; without linear() a cubic-bézier overshoot), slide down on close (app.js
+   closeSheet adds .out for a moment), follow a downward drag (sheet-drag.js). The sheet-coloured shadow under it
+   fills the gap while it overshoots. ---------- */
 @keyframes zsheet-in{from{transform:translateY(100%)}to{transform:none}}
 @keyframes zscrim-in{from{background:transparent}}
+@keyframes z-fade{from{opacity:0}}
 :root:root .scrim.on{animation:zscrim-in .3s ease-out}
-:root:root .sheet{animation:zsheet-in .45s cubic-bezier(.32,.72,0,1)}
+:root:root .sheet{animation:zsheet-in var(--sp-sheet-dur,520ms) var(--sp-sheet-ease,cubic-bezier(.34,1.36,.64,1));box-shadow:0 80px 0 0 var(--sheet)}
 :root:root .scrim.out{display:flex;pointer-events:none;background:transparent;transition:background .3s ease-out}
 :root:root .scrim.out .sheet{animation:none;transform:translateY(105%)!important;transition:transform .3s cubic-bezier(.32,.72,0,1)}
 :root:root .sheet.dragging{animation:none;transition:none}
 :root:root .sheet.settle{transition:transform .35s cubic-bezier(.32,.72,0,1)}
-@media (prefers-reduced-motion:reduce){:root:root .sheet,:root:root .scrim.on{animation:none}:root:root .scrim.out{display:none}}
+/* reduced motion: sheets fade in and out (150 ms) and the page behind stays where it is (the backdrop still darkens) */
+@media (prefers-reduced-motion:reduce){
+  :root:root .sheet{animation:z-fade .15s linear}
+  :root:root .scrim.on{animation:zscrim-in .15s linear}
+  :root:root .scrim.out{transition:background .15s linear}
+  :root:root .scrim.out .sheet{transform:none!important;opacity:0;transition:opacity .15s linear}
+  :root:root .sheet.settle{transition:none}
+  :root:root .phone .screen,:root:root .phone.sheet-open .screen{transition:none;transform:none;border-radius:0}
+}
 /* a sunnah / Witr row in a sheet: the name on top, its chip ("4 before") under it, the switch at the end */
 :root:root .z-srow{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t tg" "sc tg";column-gap:12px;row-gap:6px;align-items:center}
 :root:root .z-srow > .z-t{grid-area:t}
@@ -168,7 +205,7 @@
 :root:root .ltbar.on{opacity:1;pointer-events:auto}
 :root:root .ltbar b{font:600 var(--t-head)/1.2 var(--sans);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root:root .phone.sheet-open .ltbar{opacity:0}
-@media (prefers-reduced-motion:reduce){:root:root .ltbar{transition:none}}
+@media (prefers-reduced-motion:reduce){:root:root .ltbar{transition:opacity .15s linear}}
 /* Clear (under the choices) lines up with the section labels */
 :root:root .z-sh > .z-fine{margin-left:16px}
 

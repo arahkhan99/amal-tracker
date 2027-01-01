@@ -1,5 +1,5 @@
 /* Moving between screens (src/nav.js): a pushed screen slides in from the right over the one it came from, which
-   eases a third to the left and a little darker; Back reverses it; tabs cross-fade; the edge swipe moves the same
+   eases a third to the left and a little darker; Back reverses it; tabs fade through; the edge swipe moves the same
    layers with the finger. Only transform and opacity move (the compositor's job), on #screen, the copy of the page
    left (.ng, inert, after #screen in the document) and one dimming layer (.ng-dim). Imported last (main.js). */
 .phone{isolation:isolate} /* the copy underneath (z-index -1) stays above the phone's own background */
@@ -18,3 +18,9 @@
 /* pushed screens: the browser keeps vertical scrolling and leaves sideways moves to the edge swipe */
 #phone:is([data-view=settings],[data-view=calendar],[data-view=qibla],[data-view=qada]) .screen > .view.on,
 #v-tools.on:not([data-screen=hub]):not([data-screen=quran]){touch-action:pan-y pinch-zoom}
+/* reduced motion (the phone asks for less): every movement is a short fade instead. Screens and tabs: nav.js plays
+   a 150 ms fade of the page left; sheets: polish.css; the tab bar's highlight: app.js renderNav. Here the rest. */
+@media (prefers-reduced-motion:reduce){
+  :root:root .nav{transition:opacity .15s linear}
+  :root:root .toast{transition:opacity .15s linear}
+}

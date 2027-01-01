@@ -2,13 +2,16 @@
  * Moving between screens, as on iPhone (Dec 2026):
  * - A pushed screen (Settings and its pages, the calendar, the Qibla page, a reader in Read, Make-ups opened from
  *   Progress) slides in from the right over the one it came from, which eases a little to the left and darker.
- *   Back reverses it. Tabs cross-fade.
+ *   Back reverses it. Tabs fade through (Navigation Lab pick, 31 Dec 2026): the old tab fades out quickly, then the
+ *   new one fades in while growing from 96 %.
  * - Swipe from the left edge to go back: the screen follows the finger, the one underneath comes back into view;
  *   let go past 40 % of the width (or with a flick) and it goes back, otherwise it settles where it was.
  *   Not in the Qurʾān reader: its whole page swipes to turn pages (a swipe to the right is the next page), so a
  *   back swipe from its edge would fight the page turn; it keeps its Back button and Android back.
  * - Android back is unchanged (main.js); it is only marked as a Back, so it animates like one.
- * - prefers-reduced-motion: no animation at all; the edge swipe still goes back when released past the line.
+ * - prefers-reduced-motion: every change is the same short fade (150 ms) of the page left, pages and tabs alike; the
+ *   edge swipe does not follow the finger, it goes back (with that fade) when released past the line.
+ * - Sheets rise with a spring (css/polish.css); its CSS linear() easing is worked out here once (initNav).
  *
  * How: one app-wide snapshot. Just before a screen changes (app.js go, views/settings.js A.settingsPage,
  * views/tools/core.js open call A.navWill) the visible page and tab bar are copied (cloneNode, inert) into a layer
@@ -20,10 +23,10 @@
  */
 import { S, UI, A } from "./app.js";
 import { isOn } from "./features.js";
-import { classify, edgeStart, edgeIntent, edgeRelease, edgeProgress, underX, UNDER_SHIFT, EDGE_PX } from "./gestures.js";
+import { classify, edgeStart, edgeIntent, edgeRelease, edgeProgress, underX, UNDER_SHIFT, EDGE_PX, changeMotion, spring, SPRING_SHEET } from "./gestures.js";
 
 const EASE = "cubic-bezier(.32,.72,0,1)";
-const DUR = 420, FADE = 220, SETTLE = 300;
+const DUR = 420, SETTLE = 300;
 const SCROLLERS = ".zt-page,.zt-track,.zt-ch,.zt-cb,.rd-wtr,.st-wrap,.tl-golist";
 const reduce = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = s => document.querySelector(s);
@@ -71,7 +74,7 @@ function will(o = {}) {
   }
   if (o.tab) pend.tab = true;
   if (backDepth) pend.back = true;
-  if (!pend.ghost && !o.same && !pend.silent && !reduce()) pend.ghost = capture();
+  if (!pend.ghost && !o.same && !pend.silent) pend.ghost = capture();
 }
 
 function finalize() {
@@ -164,7 +167,10 @@ const dim = () => {
 };
 
 /* ---------- playing a change ---------- */
-/** push: the new page slides in from the right over the old; pop: the old slides off to the right; fade: tabs. */
+/**
+ * push: the new page slides in from the right over the old; pop: the old slides off to the right; fade: tabs fade
+ * through. Reduced motion: any of them is a short fade of the old page over the new (gestures.js changeMotion).
+ */
 function play(kind, g) {
   const phone = $("#phone"), screen = $("#screen"), nav = $("#nav");
   if (!phone || !screen) return;
@@ -172,7 +178,14 @@ function play(kind, g) {
   const anims = [];
   const a = (el, kf, o = {}) => { const x = el.animate(kf, { duration: DUR, easing: EASE, fill: "backwards", ...o }); anims.push(x); return x; };
   const d = dim();
-  if (kind === "push") {
+  const m = changeMotion(kind, reduce());
+  if (m) {
+    mount(g, "over fade");
+    phone.classList.add("ng-run");
+    if (navShows) phone.classList.add("ng-navup");
+    a(g.el, [{ opacity: 1 }, { opacity: 0 }], { ...m.out, fill: "forwards" });
+    if (m.in) a(screen, [{ opacity: 0, transform: `scale(${m.in.from})` }, { opacity: 1, transform: "none" }], { duration: m.in.duration, delay: m.in.delay, easing: m.in.easing, fill: "backwards" });
+  } else if (kind === "push") {
     mount(g, "under");
     d.className = "ng-dim under"; phone.insertBefore(d, nav);
     phone.classList.add("ng-run", "ng-top");
@@ -188,11 +201,6 @@ function play(kind, g) {
     a(screen, [{ transform: `translateX(${-UNDER_SHIFT * 100}%)` }, { transform: "none" }]);
     if (navShows && !g.nav) a(nav, [{ transform: `translateX(${-UNDER_SHIFT * 100}%)` }, { transform: "none" }]);
     a(d, [{ opacity: 1 }, { opacity: 0 }], { fill: "forwards" });
-  } else {
-    mount(g, "over fade");
-    phone.classList.add("ng-run");
-    if (navShows) phone.classList.add("ng-navup");
-    a(g.el, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE, easing: "ease-out", fill: "forwards" });
   }
   const done = () => {
     if (run !== me) return;
@@ -203,9 +211,9 @@ function play(kind, g) {
   };
   const me = { done };
   run = me;
-  anims[0].onfinish = done;
+  Promise.all(anims.map(x => x.finished)).then(done, () => {});
   // a hidden page pauses animations: never leave the copy up
-  setTimeout(done, (kind === "fade" ? FADE : DUR) + 400);
+  setTimeout(done, (m ? m.total : DUR) + 400);
 }
 /** End a change still moving (another change starts, or a swipe begins). */
 function finishRun() { if (run) run.done(); }
@@ -287,7 +295,7 @@ function onEnd(e) {
 function endDrag(go) {
   const dr = drag; drag = null;
   if (!dr || dr.state !== "drag") return;
-  if (reduce()) { if (go) back(dr); return; }
+  if (reduce()) { if (go) asBack(() => dr.r.back()); return; } // not silent: it plays the short fade
   const s = $("#screen"), w = dr.w, d = dim();
   const from = edgeProgress(dr.dx, w), to = go ? 1 : 0;
   const ms = Math.max(140, SETTLE * Math.abs(to - from) / 0.6);
@@ -327,6 +335,11 @@ export function initNav() {
   const phone = $("#phone");
   if (!phone || typeof document.addEventListener !== "function") return;
   A.navWill = will;
+  // the sheets' spring (css/polish.css reads these; without them it falls back to a cubic-bézier overshoot)
+  const lin = typeof CSS !== "undefined" && !!CSS.supports?.("transition-timing-function", "linear(0, 1)");
+  const sp = spring(...SPRING_SHEET, lin), rs = document.documentElement.style;
+  rs.setProperty("--sp-sheet-ease", sp.easing);
+  rs.setProperty("--sp-sheet-dur", sp.duration + "ms");
   // every Back the app has, so its change animates as one (inline handlers look these up at tap time)
   for (const k of ["settingsBack", "settingsDone", "tlBack", "closeQibla"]) {
     const f = A[k];

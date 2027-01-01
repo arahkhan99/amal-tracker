@@ -153,7 +153,9 @@ struct TbBeads: Shape {
             if ring.seps.contains(i) && i < ring.n - 1 { units.append(0.7); kinds.append(-1) }
         }
         let tot = units.reduce(0, +), k = 360 / tot
-        let R = size * 0.43, br = R * sin(k / 2 * .pi / 180) * 0.74, sw = max(1.1, size / 190)
+        // a small target (a custom 7, or 1) keeps bead-sized beads, as the app's ringSvg does
+        let R = size * 0.43, sw = max(1.1, size / 190)
+        let br = ring.n < 3 ? size * 0.045 : min(size * 0.045, R * sin(k / 2 * .pi / 180) * 0.74)
         var p = Path()
         var acc = 0.0
         for (j, u) in units.enumerated() {

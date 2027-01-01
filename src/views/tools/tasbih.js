@@ -17,7 +17,7 @@ import { A, S, NOW, esc, I, T, open, redraw, persist, openSheet, closeSheet, toa
 import { commit } from "../../app.js";
 import { toolVisible } from "../../features.js";
 import { tick as hTick, twice as hTwice } from "../../haptics.js";
-import { PRESETS, TARGETS, MAX_ROUNDS, customDefs, defOf, settingsOf, setSettings, dayKey, countsFor, positionOf, fraction, tap, undo, setsDone, shape, fmt, lastOf, setLast, addCustom, updateCustom, deleteCustom } from "../../tasbih.js";
+import { PRESETS, TARGETS, MAX_ROUNDS, AMOUNT_UNITS, AMOUNT_PICKS, defaultAmount, cleanAmount, amountOf, setAmount, presetDefs, customDefs, defOf, settingsOf, setSettings, dayKey, countsFor, positionOf, fraction, tap, undo, setsDone, shape, fmt, lastOf, setLast, addCustom, updateCustom, deleteCustom } from "../../tasbih.js";
 import { textOf } from "../../tools/data/tasbih.js";
 import { goalsOn } from "../../goals.js";
 import { goalFor, openSetGoal } from "../goals.js";
@@ -67,7 +67,7 @@ export function ringSvg({ size = 320, n = 33, on = 0, style = "dots", cur = true
     defs = grad(`${id}o`, "wd") + grad(`${id}p`, "wp") + grad(`${id}j`, "jd");
     const t1 = Math.floor(n / 3), t2 = Math.floor(2 * n / 3), units = [1.3], kinds = ["imam"];
     for (let i = 0; i < n; i++) { if (n >= 9 && (i === t1 || i === t2)) { units.push(.62); kinds.push("s"); } units.push(1); kinds.push(i); }
-    const { a, k } = lay(units), br = R * Math.sin(k / 2 * Math.PI / 180) * .9, big = br >= 4;
+    const { a, k } = lay(units), br = Math.min(size * .05, R * Math.sin(k / 2 * Math.PI / 180) * .9), big = br >= 4; // a few beads (a small target) stay bead-sized
     g = `<circle class="th" cx="${c}" cy="${f2(cy)}" r="${f2(R)}" stroke-width="${f2(sw * .8)}"/>`;
     a.forEach((d, j) => {
       const kind = kinds[j]; if (kind === "imam") return;
@@ -87,7 +87,8 @@ export function ringSvg({ size = 320, n = 33, on = 0, style = "dots", cur = true
   } else {
     const units = [], kinds = [];
     for (let i = 0; i < n; i++) { units.push(1); kinds.push(i); if (seps.includes(i) && i < n - 1) { units.push(.7); kinds.push("s"); } }
-    const R = size * .43, { a, k } = lay(units), br = R * Math.sin(k / 2 * Math.PI / 180) * .74;
+    // a small target (a custom 7, or 1) has few beads: they keep a bead's size (one or two beads: the sine is no guide)
+    const R = size * .43, { a, k } = lay(units), br = n < 3 ? size * .045 : Math.min(size * .045, R * Math.sin(k / 2 * Math.PI / 180) * .74);
     a.forEach((d, j) => {
       const kind = kinds[j], [x, y] = pt(c, c, R, d);
       if (kind === "s") { g += `<circle class="sp" cx="${f2(x)}" cy="${f2(y)}" r="${f2(br * .62)}"/>`; return; }
@@ -112,14 +113,16 @@ let toastTimer = 0;
 function resetV() { Object.assign(V, { flash: null, done: null, locked: false, lastUnit: null, lastTap: 0, toast: null, live: "", pop: false }); clearTimeout(toastTimer); }
 const key = () => dayKey(S, NOW());
 function state() {
-  const l = lastOf(S), def = defOf(S, l.id) || PRESETS[0], counts = countsFor(S, key());
+  const l = lastOf(S), def = defOf(S, l.id) || defOf(S, PRESETS[0].id), counts = countsFor(S, key());
   return { l, def, counts, pos: positionOf(def, counts, l.step) };
 }
-/** The list's sub line: "33 · 33 · 34 · done", "100 each · 1 of 3", "40 of 100", "Daily goal · 320 of 1,000". */
+/** "100 each" when every step has one number, else the shape ("100 · 300 · 100"). */
+const eachOf = def => (def.steps.every(s => s.target === def.steps[0].target) ? W.each(fmt(def.steps[0].target)) : shape(def));
+/** The list's sub line: "33 · 33 · 34 · done", "100 each · 1 of 3", "100 · 300 · 100 · 1 of 3", "40 of 100", "Daily goal · 320 of 1,000". */
 function subLine(def, counts) {
   const p = positionOf(def, counts), goal = hasGoal(def) ? `${W.dailyGoal} · ` : "";
   if (def.free) return goal + (p.n ? W.counted(fmt(p.n)) : W.noTarget);
-  if (def.counts === "step") return p.sets ? W.threeDone : W.threeSub(p.stepsDone);
+  if (def.counts === "step") return p.sets ? W.threeDone(eachOf(def)) : W.threeSub(eachOf(def), p.stepsDone);
   if (p.sets) return goal + W.done(shape(def));
   const said = def.steps.reduce((a, s) => a + (counts[s.unit] || 0), 0);
   if (!said) return goal + shape(def);
@@ -142,7 +145,7 @@ export function tasbihListView(chips = "") {
   const add = `<button type="button" class="rd-row link tb-add" onclick="A.tbCustom()"><span class="tb-addi">${IC.plus}</span><span class="t"><b>${esc(W.custom)}</b></span></button>`;
   return `${readerHead({ title: W.adhkar, cls: "tl-rd tb-band", lead: esc(W.lead(n)), right: `<button type="button" class="zb-ib" aria-label="${esc(W.settings)}" onclick="A.tbSettings()">${I.sliders}</button>`, extra: chips })}
     <div class="tb-list">${tasbihCard({ inList: true })}
-      <h2 class="tb-sec">${esc(W.presets)}</h2><div class="zt-card list rd-list">${PRESETS.map(d => row(d, counts)).join("")}</div>
+      <h2 class="tb-sec">${esc(W.presets)}</h2><div class="zt-card list rd-list">${presetDefs(S).map(d => row(d, counts)).join("")}</div>
       <h2 class="tb-sec">${esc(W.yours)}</h2><div class="zt-card list rd-list">${mine}${add}</div>
       <p class="tb-foot">${esc(W.foot)}</p></div><div class="space"></div>`;
 }
@@ -410,8 +413,8 @@ A.tbFinish = () => { V.done = null; A.tlBack(); };
 /*
  * Goals (src/views/goals.js, the personal goals' API). A tasbīḥ goal counts one unit's count a day (goals.SOURCES.tasbih),
  * so "Make it a daily goal" opens the set-goal sheet on: a custom tasbīḥ's unit at target × rounds; Lā ilāha illallāh at
- * 100; Tasbīḥ Fāṭimah on its last step, Allāhu akbar 34 (reached only once the whole set is said, the steps being in
- * order); the three tasbīḥāt on the third kalimah 100 (the sheet's chips switch to Durūd or Istighfār). A custom
+ * its chosen number (100 unless changed); Tasbīḥ Fāṭimah on its last step, Allāhu akbar 34 (reached only once the whole set is said, the steps being in
+ * order); the three tasbīḥāt on the third kalimah at its number (the sheet's chips switch to Durūd or Istighfār). A custom
  * tasbīḥ also keeps goal: true in settings.tasbih.custom (the person's wish, kept if goals are off). Goals add no
  * Provisions points; the finished set still counts once as a good deed (setsDone).
  */
@@ -443,7 +446,7 @@ function changeHtml() {
   const r = d => `<button type="button" role="radio" aria-checked="${d.id === l.id}" class="tb-opt" onclick="A.tbPick('${d.id}')"><span class="t"><b>${esc(d.name)}</b><small>${esc(changeSub(d))}</small></span>${d.id === l.id ? `<span class="tb-tick">${I.check}</span>` : ""}</button>`;
   const place = !l.none && pos.n > 0 && !def.free ? W.placeKept(def.steps[pos.step].name, fmt(pos.inRound), fmt(pos.target)) : "";
   return `<div class="z-sh tb-sh"><div class="z-lhd"><h3>${esc(W.changeTitle)}</h3>${closeBtn()}</div>
-    <p class="tb-lsec">${esc(W.presets)}</p><div class="tb-grp" role="radiogroup" aria-label="${esc(W.presets)}">${PRESETS.map(r).join("")}</div>
+    <p class="tb-lsec">${esc(W.presets)}</p><div class="tb-grp" role="radiogroup" aria-label="${esc(W.presets)}">${presetDefs(S).map(r).join("")}</div>
     <p class="tb-lsec">${esc(W.yours)}</p><div class="tb-grp">${customDefs(S).map(r).join("")}<button type="button" class="tb-opt tb-addl" onclick="A.tbCustom()">${IC.plus}<b>${esc(W.custom)}</b></button></div>
     ${place ? `<p class="tb-foot">${esc(place)}</p>` : ""}</div>`;
 }
@@ -462,6 +465,7 @@ function settingsHtml() {
   const sw = (k, label, sub = "", off = false) => `<div class="tb-opt${off ? " dis" : ""}"><span class="t"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><button type="button" class="switch${st[k] && !off ? " on" : ""}" role="switch" aria-checked="${!!st[k] && !off}" aria-label="${esc(label)}"${off ? " disabled" : ` onclick="A.tbSet('${k}')"`}></button></div>`;
   const sty = (v, label) => `<button type="button" role="radio" aria-checked="${st.style === v}" class="tb-sty${st.style === v ? " on" : ""}" onclick="A.tbSet('style','${v}')"><span class="tb-sring">${ringSvg({ size: 96, n: 33, on: 21, style: v, cur: false })}<b>21</b></span><span>${esc(label)}</span></button>`;
   return `<div class="z-sh tb-sh"><div class="z-lhd"><h3>${esc(W.counterTitle)}</h3>${closeBtn()}</div>
+    ${howManyHtml()}
     <p class="tb-lsec">${esc(W.beadStyle)}</p><div class="tb-stys" role="radiogroup" aria-label="${esc(W.beadStyle)}">${sty("dots", W.dots)}${sty("wood", W.wood)}</div>
     <p class="tb-lsec">${esc(W.vibrate)}</p><div class="tb-grp" role="radiogroup" aria-label="${esc(W.vibrate)}">${radio("every", W.vibEvery, W.vibEverySub)}${radio("round", W.vibRound)}${radio("off", W.vibOff)}</div>
     <div class="tb-grp">${sw("sound", W.sound)}${sw("keepAwake", W.keepAwake)}${sw("volume", W.volume, W.volumeSub, true)}</div>
@@ -470,6 +474,67 @@ function settingsHtml() {
     <p class="tb-foot">${esc(W.motionNote)}</p></div>`;
 }
 A.tbSettings = () => openSheet(settingsHtml());
+
+/*
+ * How many times (settings.tasbih.amounts): a row for each step of the three tasbīḥāt and for Lā ilāha illallāh, at the
+ * top of the counter's settings, opening the amount sheet: quick picks, a number field, "Reset to 100". Tasbīḥ
+ * Fāṭimah is fixed at 33 · 33 · 34 (its number is the ḥadīth's): no row, a line under the group says so.
+ */
+const stepName = unit => PRESETS.flatMap(p => p.steps).find(s => s.unit === unit)?.name || unit;
+function howManyHtml() {
+  const rows = AMOUNT_UNITS.map(u => {
+    const n = amountOf(S, u), name = stepName(u), changed = n !== defaultAmount(u);
+    return `<button type="button" class="tb-opt" onclick="A.tbAmount('${u}')" aria-label="${esc(W.howManyRow(name, fmt(n)))}"><span class="t"><b>${esc(name)}</b>${changed ? `<small>${esc(W.amountDefault(fmt(defaultAmount(u))))}</small>` : ""}</span><span class="tb-val${changed ? " on" : ""}">${fmt(n)}</span><span class="rd-cv">${I.chev}</span></button>`;
+  }).join("");
+  return `<p class="tb-lsec">${esc(W.howMany)}</p><div class="tb-grp">${rows}</div><p class="tb-foot">${esc(W.fatimahFixed)}</p>`;
+}
+let amt = null; // the amount sheet's draft: { unit, n }
+const isPick = n => AMOUNT_PICKS.includes(n);
+function amountHtml() {
+  const { unit, n } = amt, def = defaultAmount(unit), name = stepName(unit), typed = n != null && !isPick(n);
+  const chips = AMOUNT_PICKS.map(t => `<button type="button" role="radio" data-t="${t}" aria-checked="${n === t}" class="${n === t ? "on" : ""}" onclick="A.tbAmtPick(${t})">${fmt(t)}</button>`).join("");
+  return `<div class="z-sh tb-sh tb-amt"><div class="z-lhd"><h3>${esc(name)}</h3>${closeBtn()}</div>
+    <p class="tb-lsec">${esc(W.howMany)}</p><div class="tb-chips" role="radiogroup" aria-label="${esc(W.howMany)}">${chips}</div>
+    <label class="tb-lsec" for="tb-amt">${esc(W.amountType)}</label>
+    <input id="tb-amt" class="tb-field${typed ? " on" : ""}" type="number" inputmode="numeric" min="1" max="100000" step="1" autocomplete="off" value="${typed ? n : ""}" placeholder="${esc(W.amountPh)}" oninput="A.tbAmtType(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();A.tbAmtSave()}">
+    <p class="tb-foot">${esc(W.amountFoot(fmt(def)))}</p>
+    <button type="button" class="tb-btn pri tb-save" onclick="A.tbAmtSave()">${esc(W.save)}</button>
+    ${amountOf(S, unit) !== def ? `<button type="button" class="tb-reset" onclick="A.tbAmtReset()">${esc(W.amountReset(fmt(def)))}</button>` : ""}</div>`;
+}
+/** The amount sheet for a preset step ("three.durud"), from the counter's settings. */
+A.tbAmount = unit => {
+  if (!AMOUNT_UNITS.includes(unit)) return;
+  amt = { unit, n: amountOf(S, unit) };
+  openSheet(amountHtml());
+};
+A.tbAmtPick = t => { if (!amt) return; amt.n = t; openSheet(amountHtml()); };
+/** Typing: the chips follow (none lit for a number of one's own); the sheet isn't redrawn, so the field keeps focus. */
+A.tbAmtType = v => {
+  if (!amt) return;
+  const n = cleanAmount(Number(v));
+  if (n) amt.n = n;
+  document.querySelectorAll(".tb-amt .tb-chips button").forEach(b => { const on = !!n && +b.dataset.t === n; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+  const f = document.getElementById("tb-amt");
+  f?.setAttribute("aria-invalid", String(v !== "" && !n));
+  f?.classList.toggle("on", !!n && !isPick(n)); // a number of one's own: the field is the choice
+};
+function applyAmount(n) {
+  const { unit } = amt, name = stepName(unit);
+  const now = setAmount(S, unit, n);
+  amt = null; V.flash = null; V.done = null;
+  commit(); // the counter, the list, Provisions (a step may be finished or not any more at the new number)
+  outside(null);
+  openSheet(settingsHtml());
+  toast(W.amountSaved(name, fmt(now)));
+}
+A.tbAmtSave = () => {
+  if (!amt) return;
+  const f = document.getElementById("tb-amt"), v = f ? f.value.trim() : "";
+  const n = v === "" ? amt.n : cleanAmount(Number(v));
+  if (!n) { toast(W.amountBad); f?.focus(); return; }
+  applyAmount(n);
+};
+A.tbAmtReset = () => { if (amt) applyAmount(null); };
 A.tbSet = async (k, v) => {
   const st = settingsOf(S), val = v === undefined ? !st[k] : v;
   // The counting notification needs notification permission (Android 13+) first
@@ -484,35 +549,54 @@ A.tbSet = async (k, v) => {
 
 /* ---------- the custom tasbīḥ sheet (30) ---------- */
 let draft = null;
+/** The target: the quick-pick chips (TARGETS) or any whole number typed in the field under them (1–100,000). */
 function customHtml() {
   const d = draft, all = d.target ? d.target * d.rounds : 0;
-  const chips = TARGETS.map(t => `<button type="button" role="radio" aria-checked="${d.target === t}" class="${d.target === t ? "on" : ""}" onclick="A.tbDraft('target',${t === null ? "null" : t})">${t === null ? esc(W.noTarget) : fmt(t)}</button>`).join("");
-  const rounds = d.target ? `<div class="tb-grp"><div class="tb-opt"><span class="t"><b>${esc(W.rounds)}</b><small>${esc(W.roundsSub(fmt(d.target), d.rounds, fmt(all)))}</small></span><span class="tb-rv" aria-hidden="true">${d.rounds}</span>
-    <span class="tb-stp"><button type="button" aria-label="${esc(W.fewer)}" onclick="A.tbDraft('rounds',-1)"${d.rounds <= 1 ? " disabled" : ""}>−</button><button type="button" aria-label="${esc(W.more)}" onclick="A.tbDraft('rounds',1)"${d.rounds >= MAX_ROUNDS ? " disabled" : ""}>+</button></span></div></div>` : "";
+  const chips = TARGETS.map(t => `<button type="button" role="radio" data-t="${t ?? ""}" aria-checked="${d.target === t}" class="${d.target === t ? "on" : ""}" onclick="A.tbDraft('target',${t === null ? "null" : t})">${t === null ? esc(W.noTarget) : fmt(t)}</button>`).join("");
+  const typed = d.typed ?? (d.target && !TARGETS.includes(d.target) ? String(d.target) : "");
+  // always drawn, hidden with no target: typing a number shows it without redrawing the sheet (the field keeps focus)
+  const rounds = `<div class="tb-grp" id="tb-rg"${d.target ? "" : " hidden"}><div class="tb-opt"><span class="t"><b>${esc(W.rounds)}</b><small id="tb-rsub">${d.target ? esc(W.roundsSub(fmt(d.target), d.rounds, fmt(all))) : ""}</small></span><span class="tb-rv" aria-hidden="true">${d.rounds}</span>
+    <span class="tb-stp"><button type="button" aria-label="${esc(W.fewer)}" onclick="A.tbDraft('rounds',-1)"${d.rounds <= 1 ? " disabled" : ""}>−</button><button type="button" aria-label="${esc(W.more)}" onclick="A.tbDraft('rounds',1)"${d.rounds >= MAX_ROUNDS ? " disabled" : ""}>+</button></span></div></div>`;
   return `<div class="z-sh tb-sh"><div class="z-lhd"><h3>${esc(d.id ? W.editTitle : W.customTitle)}</h3>${closeBtn()}</div>
     <label class="tb-lsec" for="tb-name">${esc(W.name)}</label><input id="tb-name" class="tb-field" maxlength="60" autocomplete="off" value="${esc(d.name)}" placeholder="${esc(W.namePh)}" oninput="A.tbDraftText('name',this.value)">
     <label class="tb-lsec" for="tb-ar">${esc(W.arabic)} <span>${esc(W.optional)}</span></label><textarea id="tb-ar" class="tb-field tb-ta" lang="ar" dir="rtl" maxlength="400" placeholder="${esc(W.arabicPh)}" oninput="A.tbDraftText('ar',this.value)">${esc(d.ar)}</textarea>
     <p class="tb-lsec">${esc(W.target)}</p><div class="tb-chips" role="radiogroup" aria-label="${esc(W.target)}">${chips}</div>
+    <input id="tb-tgt" class="tb-field tb-tgt${typed && cleanAmount(Number(typed)) && !TARGETS.includes(Number(typed)) ? " on" : ""}" type="number" inputmode="numeric" min="1" max="100000" step="1" autocomplete="off" value="${esc(typed)}" placeholder="${esc(W.targetPh)}" aria-label="${esc(W.targetLabel)}" oninput="A.tbDraftNum(this.value)">
     ${rounds}
     <div class="tb-grp"><div class="tb-opt"><span class="t"><b>${esc(W.makeGoal)}</b></span><button type="button" class="switch${d.goal ? " on" : ""}" role="switch" aria-checked="${d.goal}" aria-label="${esc(W.makeGoal)}" onclick="A.tbDraft('goal')"></button></div>
       <div class="tb-opt dis"><span class="t"><b>${esc(W.reminder)}</b></span><span class="tb-val">${esc(W.later)}</span></div></div>
-    <p class="tb-foot">${esc(d.target ? W.customFoot : W.freeFoot)}</p>
+    <p class="tb-foot" id="tb-cfoot">${esc(d.target ? W.customFoot : W.freeFoot)}</p>
     <button type="button" class="tb-btn pri tb-save" onclick="A.tbSaveCustom()">${esc(W.save)}</button>
     ${d.id ? `<button type="button" class="tb-del" onclick="A.tbDelCustom()">${esc(W.del)}</button>` : ""}</div>`;
 }
 /** The custom tasbīḥ sheet: a new one, or edit `id` ("c-…"). */
 A.tbCustom = id => {
   const c = id ? settingsOf(S).custom.find(x => `c-${x.id}` === id && !x.del) : null;
-  draft = c ? { id, name: c.name, ar: c.ar || "", target: c.target, rounds: c.rounds, goal: !!c.goal || hasGoal(defOf(S, id)) } : { id: null, name: "", ar: "", target: 100, rounds: 1, goal: false };
+  draft = c ? { id, name: c.name, ar: c.ar || "", target: c.target, rounds: c.rounds, goal: !!c.goal || hasGoal(defOf(S, id)), typed: null } : { id: null, name: "", ar: "", target: 100, rounds: 1, goal: false, typed: null };
   openSheet(customHtml());
 };
 A.tbDraftText = (k, v) => { if (draft) draft[k] = v; };
 A.tbDraft = (k, v) => {
   if (!draft) return;
-  if (k === "target") { draft.target = v; if (!v) draft.rounds = 1; }
+  if (k === "target") { draft.target = v; draft.typed = null; if (!v) draft.rounds = 1; }
   else if (k === "rounds") draft.rounds = Math.min(MAX_ROUNDS, Math.max(1, draft.rounds + v));
   else if (k === "goal") draft.goal = !draft.goal;
   openSheet(customHtml());
+};
+/** Typing a target: the chips, the rounds line and the foot follow in place (no redraw, so the field keeps focus). */
+A.tbDraftNum = v => {
+  if (!draft) return;
+  const n = cleanAmount(Number(v));
+  draft.typed = v;
+  if (n) draft.target = n;
+  else if (v === "" && draft.target && !TARGETS.includes(draft.target)) draft.target = 100; // cleared: back to the default pick
+  const d = draft, q = id => document.getElementById(id);
+  document.querySelectorAll(".tb-sh .tb-chips button").forEach(b => { const on = b.dataset.t === String(d.target ?? ""); b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+  q("tb-tgt")?.setAttribute("aria-invalid", String(v !== "" && !n));
+  q("tb-tgt")?.classList.toggle("on", !!n && !TARGETS.includes(n));
+  const rg = q("tb-rg"); if (rg) rg.hidden = !d.target;
+  const rs = q("tb-rsub"); if (rs && d.target) rs.textContent = W.roundsSub(fmt(d.target), d.rounds, fmt(d.target * d.rounds));
+  const f = q("tb-cfoot"); if (f) f.textContent = d.target ? W.customFoot : W.freeFoot;
 };
 // TODO(reminders): the Reminder row is shown as "Coming later". A daily reminder needs a scheduled local notification
 // (src/notify.js); store its time on the custom tasbīḥ (e.g. custom[].at = "21:30") and schedule it there.
@@ -520,6 +604,9 @@ A.tbSaveCustom = () => {
   const d = draft; if (!d) return;
   const name = d.name.trim();
   if (!name) { toast(W.needName); document.getElementById("tb-name")?.focus(); return; }
+  const typed = document.getElementById("tb-tgt")?.value.trim() ?? d.typed ?? "";
+  if (typed !== "" && !cleanAmount(Number(typed))) { toast(W.amountBad); document.getElementById("tb-tgt")?.focus(); return; }
+  if (typed !== "") d.target = cleanAmount(Number(typed));
   const fields = { name, ar: d.ar.trim() || undefined, target: d.target, rounds: d.rounds, goal: d.goal };
   let id = d.id;
   if (id) updateCustom(S, id, { ...fields, ar: fields.ar || null });

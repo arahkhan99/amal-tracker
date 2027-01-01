@@ -10,6 +10,8 @@ import com.zad.app.R;
 
 /**
  * Quick Settings tile (Android 7+): "Log ʿAsr · On time" while a prayer is open; one tap logs it On time through the
+ * pending-log queue. On Jumuʿah (Zuhr shown as Jumuʿah: focusJumuah) it reads "Log Jumuʿah · Congregation" and logs
+ * congregation, as the one tap in the app does (owner, 31 Dec 2026). Otherwise through the
  * pending-log queue (as the small widget), and then moves straight on: unavailable with the next prayer (no Undo; a
  * mistaken tap is put right in the app). When nothing is open it is unavailable ("Nothing to log now", "Zuhr begins 11:50").
  * On an excused day it is unavailable too (remembrance is on the widget and the Now notification), and reads exactly
@@ -39,7 +41,7 @@ public class ZadTileService extends TileService {
         super.onClick();
         WidgetModel m = WidgetModel.build(this, System.currentTimeMillis(), true);
         if (m != null && "now".equals(m.mode) && "log".equals(m.action)) {
-            LogActionReceiver.log(this, m.focusDate, m.focusP, "ontime", "tile");
+            LogActionReceiver.log(this, m.focusDate, m.focusP, m.focusJumuah ? "congregation" : "ontime", "tile");
         }
         refresh();
     }
@@ -58,11 +60,11 @@ public class ZadTileService extends TileService {
         int state;
         if (m != null && timesOnly && !"next".equals(m.mode)) {
             label = m.label("logTile", m.focusName, null);
-            sub = m.label("onTime");
+            sub = m.label(m.focusJumuah ? "congregation" : "onTime");
             state = Tile.STATE_ACTIVE;
         } else if (m != null && "now".equals(m.mode) && "log".equals(m.action)) {
             label = m.label("logTile", m.focusName, null);
-            sub = m.label("onTime");
+            sub = m.label(m.focusJumuah ? "congregation" : "onTime");
             state = Tile.STATE_ACTIVE;
         } else {
             label = m != null ? m.label("nothingOpen") : getString(R.string.zw_tile_label);
