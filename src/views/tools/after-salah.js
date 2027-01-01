@@ -10,6 +10,7 @@ import { TT } from "./strings-tools.js";
 import { quranBlock, quranFont, refLabel } from "./qtext.js";
 import { readerHead } from "./core.js";
 import { bandBar } from "../../band.js";
+import { fillBtn } from "./adhkar.js";
 
 /* ---------- which prayer just passed ---------- */
 /** { prayer, key, at }: the latest fard whose time has begun. Before Fajr it is last night's ʿIshāʾ (dated yesterday). */
@@ -81,7 +82,7 @@ function counterHtml(it, st, prayer) {
   const multi = need.length > 1;
   const txt = multi ? c.map((x, i) => `${x}/${need[i]}`).join(" · ") : `${c[0]} / ${need[0]}`;
   const pips = !multi && need[0] > 1 && need[0] <= 10 ? `<span class="tl-pips">${Array.from({ length: need[0] }, (_, i) => `<i class="${i < c[0] ? "on" : ""}"></i>`).join("")}</span>` : "<span></span>";
-  return `<div class="tl-adf">${pips}<span class="tl-cnt ${done ? "ok" : ""}">${ring}<b>${txt}</b></span></div>`;
+  return `<div class="tl-adf">${pips}${fillBtn(it, need, done, "asFill")}<span class="tl-cnt ${done ? "ok" : ""}">${ring}<b>${txt}</b></span></div>`;
 }
 
 /* The tasbīh card: one big counter for the current stage, four stage chips (33 · 33 · 33 · 1). */
@@ -99,7 +100,7 @@ function tasbihHtml(it, st, prayer, isNow) {
     ${pr.translit ? `<p class="tl-tr">${esc(p.transliteration)}</p>` : ""}${pr.translation ? `<p class="tl-en">${esc(p.translation)}</p>` : ""}
     <div class="tl-tsbig"><b>${c[k]}</b><span>/ ${need[k]}</span></div>
     <div class="tl-tsrow">${chips}</div>
-    <div class="tl-adf"><span class="tl-tsall">${said} / ${total}</span><button type="button" class="tl-tsundo" onclick="event.stopPropagation();A.asUndo(${it.n})" ${said ? "" : "disabled"}>${TT.asUndo}</button></div></div>`;
+    <div class="tl-adf"><span class="tl-tsall">${said} / ${total}</span>${fillBtn(it, need, done, "asFill")}<button type="button" class="tl-tsundo" onclick="event.stopPropagation();A.asUndo(${it.n})" ${said ? "" : "disabled"}>${TT.asUndo}</button></div></div>`;
 }
 
 function cardHtml(it, st, prayer, isNow) {
@@ -185,6 +186,29 @@ A.asTap = n => {
     const next = document.querySelector("#v-tools .tl-ad.now");
     $("#screen").scrollTop = next ? Math.max(0, topIn(next, $("#screen")) - 70) : y;
   }
+};
+/** "✓ Done" on card n: fills it at once (the tasbīḥ card: all four, 33 · 33 · 33 · 1); Undo puts its counts back. */
+A.asFill = n => {
+  const it = AFTER_SALAH.find(x => x.n === n); if (!it) return;
+  const { prayer, key } = slot(NOW());
+  const st = store_(prayer, key), need = unitsFor(it, prayer);
+  if (itemDone(st, it, prayer)) return;
+  const prev = st.c[n] ? st.c[n].slice() : null, wasDone = !!st.done;
+  st.c[n] = need.map((x, i) => Math.max(x, st.c[n]?.[i] || 0));
+  vibrate(25);
+  let msg = TT.cardFilled(it.title, need.reduce((a, b) => a + b, 0));
+  if (asProgress(prayer, key).complete && !st.done) { st.done = Date.now(); store.noteToolSet(S, `afterSalah/${key}/${prayer}/done`); msg = TT.asDone(pname(prayer)); }
+  prune(S.tools.afterSalah, 14);
+  persist();
+  redraw();
+  const next = document.querySelector("#v-tools .tl-ad.now");
+  if (next) $("#screen").scrollTop = Math.max(0, topIn(next, $("#screen")) - 70);
+  toast(msg, { undo: () => {
+    const s = store_(prayer, key);
+    if (prev) s.c[n] = prev; else delete s.c[n];
+    if (!wasDone && s.done) store.clearToolStamp(S, `afterSalah/${key}/${prayer}/done`);
+    persist(); redraw();
+  } });
 };
 A.asUndo = n => {
   const it = AFTER_SALAH.find(x => x.n === n); if (!it) return;

@@ -9,6 +9,8 @@
  * - B1 / B3 bead styles (simple dots, the default; wood misbaḥa), chosen in the counter's settings.
  * - States: end of a round (two firm pulses), set done ("Counts in today's good deeds", Again / Done, "Make it a daily
  *   goal"), 100-bead rings for 100-count steps, pocket lock (press and hold to unlock), the undo toast after a double tap.
+ * - Counted on your own (1 Jan 2027): "Counted on your own?" under the tap pad (Mark <step> done · Mark all done · Add a
+ *   number), and "✓ Done" / "+ Add" at the end of each list row; all through the model's markDone / addTo, with Undo.
  * The model, the counts and their day are src/tasbih.js; the texts src/tools/data/tasbih.js (never typed here).
  * Everything follows Settings → Features: with the Adhkār tool hidden, nothing here shows (tools/index.js TOOL_OF).
  */
@@ -17,7 +19,7 @@ import { A, S, NOW, esc, I, T, open, redraw, persist, openSheet, closeSheet, toa
 import { commit } from "../../app.js";
 import { toolVisible } from "../../features.js";
 import { tick as hTick, twice as hTwice } from "../../haptics.js";
-import { PRESETS, TARGETS, MAX_ROUNDS, AMOUNT_UNITS, AMOUNT_PICKS, defaultAmount, cleanAmount, amountOf, setAmount, presetDefs, customDefs, defOf, settingsOf, setSettings, dayKey, countsFor, positionOf, fraction, tap, undo, setsDone, shape, fmt, lastOf, setLast, addCustom, updateCustom, deleteCustom } from "../../tasbih.js";
+import { PRESETS, TARGETS, MAX_ROUNDS, AMOUNT_UNITS, AMOUNT_PICKS, defaultAmount, cleanAmount, amountOf, setAmount, presetDefs, customDefs, defOf, settingsOf, setSettings, dayKey, countsFor, positionOf, fraction, tap, undo, markDone, addTo, restoreCounts, setsDone, shape, fmt, lastOf, setLast, addCustom, updateCustom, deleteCustom } from "../../tasbih.js";
 import { textOf } from "../../tools/data/tasbih.js";
 import { goalsOn } from "../../goals.js";
 import { goalFor, openSetGoal } from "../goals.js";
@@ -136,7 +138,17 @@ function mark(f, done) {
   const r = 14, C = 2 * Math.PI * r;
   return `<span class="tb-mk"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="${r}" class="tr"/>${f > 0 ? `<circle cx="17" cy="17" r="${r}" class="fl" stroke-dasharray="${f2(C * Math.min(1, f))} ${f2(C)}" transform="rotate(-90 17 17)"/>` : ""}</svg></span>`;
 }
-const row = (def, counts) => `<button type="button" class="rd-row link tb-row" onclick="A.tbOpen('${def.id}')">${mark(fraction(def, counts), positionOf(def, counts).sets > 0)}<span class="t"><b>${esc(def.name)}</b><small>${esc(subLine(def, counts))}</small></span><span class="rd-cv">${I.chev}</span></button>`;
+/**
+ * A row: opens the counter. Said on one's own: "✓ Done" at its end marks the whole tasbīḥ done at once (Undo in the
+ * toast); a free count has "+ Add" (the Add a number sheet) instead; a tasbīḥ done today has neither (just the chevron).
+ */
+function row(def, counts) {
+  const done = positionOf(def, counts).sets > 0;
+  const own = done ? "" : def.free
+    ? `<button type="button" class="tb-rdone" onclick="A.tbOwn('${def.id}')" aria-label="${esc(W.rowAddLabel(def.name))}">${IC.plus}${esc(W.rowAdd)}</button>`
+    : `<button type="button" class="tb-rdone" onclick="A.tbRowDone('${def.id}')" aria-label="${esc(W.rowDoneLabel(def.name))}">${I.check}${esc(W.rowDone)}</button>`;
+  return `<div class="tb-rw"><button type="button" class="rd-row link tb-row" onclick="A.tbOpen('${def.id}')">${mark(fraction(def, counts), done)}<span class="t"><b>${esc(def.name)}</b><small>${esc(subLine(def, counts))}</small></span>${own ? "" : `<span class="rd-cv">${I.chev}</span>`}</button>${own}</div>`;
+}
 
 /** The Tasbīḥ chip's page (chips: Adhkār's Morning · Evening · Tasbīḥ chips, from adhkar.js). */
 export function tasbihListView(chips = "") {
@@ -213,7 +225,8 @@ function l1Html(st, def, pos, counts) {
     <div class="tb-pad" data-tb="pad" role="button" tabindex="0" aria-label="${esc(padLabel(def, pos))}"${V.locked ? ' aria-disabled="true"' : ""}>
       <div class="tb-ring">${ringSvg({ size: 320, n: m.n, on: m.on, style: st.style, cur: !f, seps: m.seps, pop: V.pop })}<div class="tb-num">${centreHtml(def, pos)}</div></div>
       ${V.locked ? lock : `${hint}<button type="button" class="tb-undo" onclick="A.tbUndo()" aria-label="${esc(W.undoLabel)}">${IC.undo}</button>`}
-      ${V.locked ? "" : toastHtml()}</div>`;
+      ${V.locked ? "" : toastHtml()}</div>
+    ${V.locked ? "" : `<button type="button" class="tb-own" onclick="A.tbOwn()" aria-haspopup="dialog">${esc(W.own)}</button>`}`;
 }
 function nightHtml(def, pos) {
   const f = V.flash, step = def.steps[pos.step];
@@ -409,6 +422,100 @@ A.tbLock = () => {
 };
 A.tbAgain = () => { V.done = null; V.flash = null; paint(); };
 A.tbFinish = () => { V.done = null; A.tlBack(); };
+
+/*
+ * Counted on your own (1 Jan 2027): the counter's "Counted on your own?" link (under the tap pad) opens this sheet;
+ * the list's "+ Add" on a free count opens it too. "Mark <step> done" fills the step to its number, "Mark all done"
+ * (two or more steps) the whole set, "Add a number" adds what was typed to the step. The three tasbīḥāt (any order)
+ * get "Which one" chips. Everything goes through the model's markDone / addTo (addCount), and the toast's Undo puts
+ * back exactly the counts there were (restoreCounts). A set finished this way shows the set-done screen once (no
+ * round-end or step-end flash for each step).
+ */
+let own = null; // the sheet's tasbīḥ and chosen step: { id, step }
+function ownPlace(id) {
+  const def = defOf(S, id), l = lastOf(S), counts = countsFor(S, key());
+  const pos = positionOf(def, counts, l.id === id ? l.step : null);
+  const i = Number.isInteger(own?.step) ? own.step : pos.step;
+  const end = s => (pos.sets + 1) * s.target * s.rounds;
+  return { def, counts, pos, i, s: def.steps[i], end, prefer: l.id === id ? l.step : null };
+}
+function ownHtml() {
+  const { def, counts, i, s, end } = ownPlace(own.id), cur = counts[s.unit] || 0;
+  const pick = def.counts === "step" && def.steps.length > 1;
+  const chips = pick ? `<p class="tb-lsec">${esc(W.ownWhich)}</p><div class="tb-chips" role="radiogroup" aria-label="${esc(W.ownWhich)}">${def.steps.map((x, j) => {
+    const ok = (counts[x.unit] || 0) >= end(x);
+    return `<button type="button" role="radio" aria-checked="${j === i}" class="${j === i ? "on" : ""}" onclick="A.tbOwnStep(${j})">${ok ? `<span class="tb-cok">${I.check}</span>` : ""}${esc(x.name)}</button>`;
+  }).join("")}</div>` : "";
+  let marks = "";
+  if (!def.free) {
+    const stepOk = cur >= end(s);
+    marks = `<div class="tb-grp"><button type="button" class="tb-opt tb-mark" onclick="A.tbOwnMark()"${stepOk ? " disabled" : ""}><span class="tb-oi">${I.check}</span><span class="t"><b>${esc(W.markStep(s.name))}</b><small>${esc(stepOk ? W.markAlready : W.markSub(fmt(cur), fmt(end(s))))}</small></span></button>
+      ${def.steps.length > 1 ? `<button type="button" class="tb-opt tb-mark" onclick="A.tbOwnAll()"><span class="tb-oi">${I.check}</span><span class="t"><b>${esc(W.markAll)}</b><small>${esc(W.markAllSub(shape(def)))}</small></span></button>` : ""}</div>`;
+  }
+  return `<div class="z-sh tb-sh tb-ownsh"><div class="z-lhd"><h3>${esc(W.own)}</h3>${closeBtn()}</div>
+    <p class="tb-olead">${esc(def.name)} · ${esc(W.ownLead)}</p>
+    ${chips}${marks}
+    <label class="tb-lsec" for="tb-own-n">${esc(W.addNum)}</label>
+    <div class="tb-oadd"><input id="tb-own-n" class="tb-field" type="number" inputmode="numeric" min="1" max="100000" step="1" autocomplete="off" placeholder="${esc(W.addPh)}" oninput="this.removeAttribute('aria-invalid')" onkeydown="if(event.key==='Enter'){event.preventDefault();A.tbOwnAdd()}">
+      <button type="button" class="tb-btn pri" onclick="A.tbOwnAdd()" aria-label="${esc(W.addLabel(s.name))}">${esc(W.addBtn)}</button></div>
+    <p class="tb-foot">${esc(W.addFoot(s.name, fmt(cur)))}</p></div>`;
+}
+/** The sheet for tasbīḥ `id` (default: the counter in use). */
+A.tbOwn = id => {
+  id ||= lastOf(S).id;
+  if (!defOf(S, id)) return;
+  own = { id, step: null };
+  openSheet(ownHtml());
+};
+A.tbOwnStep = j => { if (!own) return; own.step = j; openSheet(ownHtml()); };
+/**
+ * After markDone / addTo: save, redraw, the toast with Undo. On the counter (this tasbīḥ in use) a finished set shows
+ * the set-done screen once; a step chosen by hand that is now done is let go, as after a tap.
+ */
+function ownApply(def, change, msgOf) {
+  own = null; closeSheet();
+  const k = key(), l = lastOf(S), before = setsDone(S, k), r = change(k);
+  if (!r) return;
+  const msg = msgOf(), newly = setsDone(S, k).some(x => !before.includes(x));
+  const onCounter = T.screen === "tasbih" && l.id === def.id, prevStep = l.id === def.id ? l.step : null;
+  if (prevStep != null && r.changes.some(c => c.unit === def.steps[prevStep]?.unit)) setLast(S, def.id, null);
+  V.flash = null; V.lastUnit = null; V.toast = null; clearTimeout(toastTimer);
+  if (onCounter && r.set) V.done = { already: !newly };
+  V.live = msg;
+  outside(r.set ? "set" : null);
+  commit();
+  toast(msg, { undo: () => {
+    restoreCounts(S, r.changes, { key: k });
+    if (prevStep != null && lastOf(S).id === def.id) setLast(S, def.id, prevStep);
+    V.done = null; V.flash = null; V.live = W.ownUndone;
+    outside(null);
+    commit();
+    toast(W.ownUndone); liftToast();
+  } });
+  liftToast();
+}
+/** On the counter the toast sits above the set-done screen's Again / Done (the done bar's lift, css tools.css). */
+const liftToast = () => { if (T.screen === "tasbih") document.getElementById("toast")?.classList.add("lift"); };
+const ownMark = all => {
+  if (!own) return;
+  const { def, s, i, prefer } = ownPlace(own.id);
+  ownApply(def, k => markDone(S, def.id, { key: k, step: i, prefer, all }), () => W.markedDone(all ? def.name : s.name));
+};
+A.tbOwnMark = () => ownMark(false);
+A.tbOwnAll = () => ownMark(true);
+A.tbOwnAdd = () => {
+  if (!own) return;
+  const f = document.getElementById("tb-own-n"), n = cleanAmount(Number(f?.value.trim() || ""));
+  if (!n) { toast(W.amountBad); f?.setAttribute("aria-invalid", "true"); f?.focus(); return; }
+  const { def, s, i, prefer } = ownPlace(own.id);
+  ownApply(def, k => addTo(S, def.id, n, { key: k, step: i, prefer }), () => W.added(fmt(n), s.name, fmt(countsFor(S, key())[s.unit] || 0)));
+};
+/** The list's "✓ Done": the whole tasbīḥ (every step of the set under way) at once, with Undo. */
+A.tbRowDone = id => {
+  const def = defOf(S, id); if (!def || def.free) return;
+  const l = lastOf(S);
+  ownApply(def, k => markDone(S, id, { key: k, all: true, prefer: l.id === id ? l.step : null }), () => W.markedDone(def.name));
+};
 
 /*
  * Goals (src/views/goals.js, the personal goals' API). A tasbīḥ goal counts one unit's count a day (goals.SOURCES.tasbih),

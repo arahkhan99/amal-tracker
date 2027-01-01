@@ -1460,6 +1460,7 @@ export const READ = {
   // the bar at the bottom of a reader
   barTitle: name => `${name} done`,
   barSub: "Ticks it off for today",
+  barSubAll: "Said them all? Ticks the whole set off",
   barDone: "Ticked off for today · tap to undo",
   // the Good deeds sheet on Today
   deedsInRead: "Qurʾān and adhkār are ticked in Read, next to their text.",

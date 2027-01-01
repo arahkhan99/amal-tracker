@@ -11,7 +11,7 @@ import { quranBlock, quranFont, refLabel } from "./qtext.js";
 import { doneBar } from "./donebar.js";
 import { readerHead } from "./core.js";
 import { bandBar } from "../../band.js";
-import { itemDayKey } from "../../reading.js";
+import { itemDayKey, isReadDone } from "../../reading.js";
 import { tasbihListView, TB_ICON } from "./tasbih.js";
 
 /* ---------- which set is open ---------- */
@@ -30,8 +30,15 @@ const store_ = (set, key = setKey(set)) => { const a = part("adhkar", {}); a[key
 export function setState(set, key = setKey(set)) { const a = S.tools?.adhkar?.[key]?.[set]; return a || { c: {} }; }
 const countsOf = (st, it) => { const need = units(it); const c = st.c[it.n] || []; return need.map((_, i) => Math.min(c[i] || 0, need[i])); };
 const itemDone = (st, it) => countsOf(st, it).every((c, i) => c >= units(it)[i]);
-export function progress(set, key = setKey(set)) {
-  const st = setState(set, key);
+/**
+ * The set ticked off for today (the done bar, For today, the Good deeds sheet): its cards all show as said, whatever
+ * they were tapped to. Only shown: the counts stay as they were, so unticking shows them again exactly (1 Jan 2027).
+ */
+export const setTicked = set => isReadDone(S, set, NOW());
+const fullState = () => ({ c: Object.fromEntries(ADHKAR.map(it => [it.n, units(it)])) });
+/** What the cards show: every card full while the set is ticked off, else the counts. */
+export const shownState = (set, key = setKey(set)) => (setTicked(set) ? fullState() : setState(set, key));
+export function progress(set, key = setKey(set), st = setState(set, key)) {
   let said = 0, total = 0, done = 0;
   for (const it of ADHKAR) {
     const need = units(it), c = countsOf(st, it);
@@ -104,7 +111,17 @@ function counterHtml(it, st) {
   const ring = `<i class="tl-ring" style="--p:${Math.round(100 * c.reduce((a, b) => a + b, 0) / need.reduce((a, b) => a + b, 0))}"></i>`;
   const txt = multi ? c.map((x, i) => `${x}/${need[i]}`).join(" · ") : `${c[0]} / ${need[0]}`;
   const pips = !multi && need[0] > 1 && need[0] <= 10 ? `<span class="tl-pips">${Array.from({ length: need[0] }, (_, i) => `<i class="${i < c[0] ? "on" : ""}"></i>`).join("")}</span>` : multi ? "" : "<span></span>";
-  return `<div class="tl-adf">${pips}<span class="tl-cnt ${done ? "ok" : ""}">${ring}<b>${txt}</b></span></div>`;
+  return `<div class="tl-adf">${pips}${fillBtn(it, need, done, "tlFill")}<span class="tl-cnt ${done ? "ok" : ""}">${ring}<b>${txt}</b></span></div>`;
+}
+
+/**
+ * "✓ Done" on a card said more than once (3×, 7×, 100×, the three Quls…), next to its counter: fills the card at
+ * once, Undo in the toast (1 Jan 2027). Shared with After ṣalāh (fn: its action).
+ */
+export function fillBtn(it, need, done, fn) {
+  const total = need.reduce((a, b) => a + b, 0);
+  if (done || total < 2) return "";
+  return `<button type="button" class="tl-fill" onclick="event.stopPropagation();A.${fn}(${it.n})" aria-label="${esc(TT.cardDoneLabel(it.title, total))}">${I.check}${esc(TT.cardDone)}</button>`;
 }
 
 function cardHtml(it, st, set, isNow, expanded) {
@@ -131,8 +148,8 @@ export function adhkarView() {
   const set = T.set || autoSet(now);
   if (set === "tasbih") { pending = []; return tasbihListView(setChips(set)); }
   const pr = prefs();
-  const st = setState(set);
-  const pg = progress(set);
+  const st = shownState(set);
+  const pg = progress(set, setKey(set), st);
   const t = timesFor(now, S.settings);
   const isAuto = !T.set || T.set === autoSet(now);
   const auto = set === "morning" ? TT.autoMorning(fmt12(t.Fajr), fmt12(t.Asr)) : TT.autoEvening(fmt12(t.Asr));
@@ -146,7 +163,7 @@ export function adhkarView() {
     return cardHtml(it, st, set, it === nowItem, itemDone(st, it));
   }).join("");
   pending = needQ;
-  const bar = doneBar(set, { next: pg.complete ? "" : "A.readNextCard('.tl-ad,.tl-fold')" });
+  const bar = doneBar(set, { next: pg.complete ? "" : "A.readNextCard('.tl-ad,.tl-fold')", all: true });
   const doneCard = pg.complete ? `<div class="tl-donec"><div class="tl-dtick">${I.check}</div><div><b>${TT.doneCard(title)}</b><span>${TT.doneMeta(pg.n, pg.total)}</span></div></div>
     ${bar ? "" : `<div class="tl-dnote">${amalIs(amalId(set), setKey(set)) ? `<span>${TT.ticked(title)}</span><button type="button" onclick="A.tlUntick('${set}')">${COMMON.undo}</button>` : `<span>${TT.eveningOpensAt(fmt12(t.Asr))}</span>`}</div>`}` : "";
   const evHint = set === "morning" && !pg.complete ? "" : "";
@@ -172,6 +189,7 @@ A.tlOpenCard = n => { expanded.add(n); redraw(); };
 A.tlTap = n => {
   const it = ADHKAR.find(x => x.n === n); if (!it) return;
   const set = T.set || autoSet(NOW());
+  if (setTicked(set)) return; // ticked off: every card shows as said
   const st = store_(set);
   const need = units(it);
   const c = (st.c[n] ||= need.map(() => 0));
@@ -198,6 +216,37 @@ A.tlTap = n => {
     const next = document.querySelector("#v-tools .tl-ad.now");
     if (next) $("#screen").scrollTop = Math.max(0, topIn(next, $("#screen")) - 70); else $("#screen").scrollTop = y;
   }
+};
+/** "✓ Done" on card n: fills it (every part to its count). The last card ticks the set off, as the last tap does. */
+A.tlFill = n => {
+  const it = ADHKAR.find(x => x.n === n); if (!it) return;
+  const set = T.set || autoSet(NOW()), key = setKey(set);
+  if (setTicked(set)) return;
+  const st = store_(set, key), need = units(it);
+  if (itemDone(st, it)) return;
+  const prev = st.c[n] ? st.c[n].slice() : null, wasComplete = !!st.done;
+  st.c[n] = need.map((x, i) => Math.max(x, st.c[n]?.[i] || 0));
+  vibrate(25);
+  const total = need.reduce((a, b) => a + b, 0);
+  const back = () => { const s = store_(set, key); if (prev) s.c[n] = prev; else delete s.c[n]; };
+  if (progress(set, key).complete && !wasComplete) {
+    st.done = Date.now();
+    store.noteToolSet(S, `adhkar/${key}/${set}/done`);
+    tickAmal(amalId(set), key);
+    prune(S.tools.adhkar);
+    commit();
+    toast(TT.ticked(set === "morning" ? TT.morningTitle : TT.eveningTitle), { undo: () => {
+      untickAmal(amalId(set), key);
+      store.clearToolStamp(S, `adhkar/${key}/${set}/done`);
+      back(); commit(); toast(TT.undone);
+    } });
+    return;
+  }
+  persist();
+  redraw();
+  const next = document.querySelector("#v-tools .tl-ad.now");
+  if (next) $("#screen").scrollTop = Math.max(0, topIn(next, $("#screen")) - 70);
+  toast(TT.cardFilled(it.title, total), { undo: () => { back(); persist(); redraw(); } });
 };
 A.tlUntick = set => {
   untickAmal(amalId(set), setKey(set));

@@ -684,3 +684,14 @@ button.opt > .tl-lk{margin-inline-end:4px}
 .toast{z-index:25}
 @media (prefers-reduced-motion:reduce){.tl-qr.fs .tl-qtop,.tl-qr.fs .tl-qbot,.tl-qr.fs .rd-bar{transition:none}}
 .tl-qr.fs .tl-qpage .ql:not(.qh){padding-top:var(--qpt,0px);padding-bottom:var(--qpb,0px)}
+
+/* said on one's own (1 Jan 2027): "✓ Done" on a counted card (adhkār, after ṣalāh), "Mark all 40 read" (durūd) */
+.tl-fill{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 14px 0 11px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);background:transparent;font-size:var(--t-foot);font-weight:700;color:var(--ink)}
+.tl-fill svg{width:15px;height:15px;flex:none;color:var(--ok-fg)}
+.tl-fill + .tl-cnt{margin-left:0}
+.tl-ts .tl-fill + .tl-tsundo{margin-left:4px}
+.tl-dall{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:8px;font-size:var(--t-sub);font-weight:700;color:var(--link)}
+.tl-dall svg{width:16px;height:16px;flex:none}
+.tl-dticked{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:var(--t-foot);color:var(--ok-fg);font-weight:600}
+.tl-dticked svg{width:14px;height:14px;flex:none}

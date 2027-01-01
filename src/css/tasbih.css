@@ -227,3 +227,27 @@
 .tb-field[aria-invalid=true]{box-shadow:inset 0 0 0 1.5px var(--miss)}
 .tb-opt .rd-cv{display:grid;place-items:center}
 .tb-reset{display:block;margin:10px auto 0;min-height:44px;padding:0 16px;color:var(--acc);font-weight:600;font-size:var(--t-sub)}
+
+/* ---------- counted on your own (1 Jan 2027): the list's "✓ Done", the counter's link, the sheet ---------- */
+.tb-rw{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}
+.tb-rw:first-child{border-top:0}
+.tb-rw > .rd-row{flex:1;min-width:0;border-top:0}
+.tb-rdone{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 14px 0 11px;border-radius:20px;
+  border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);background:transparent;font-size:var(--t-foot);font-weight:600;color:var(--ink)}
+.tb-rdone svg{width:15px;height:15px;flex:none;color:var(--acc2)}
+:root[data-theme=dark] .tb-rdone svg{color:var(--acc)}
+@media (prefers-color-scheme:dark){ :root:not([data-theme=light]):not([data-theme=dark]) .tb-rdone svg{color:var(--acc)} }
+.tb-own{flex:none;align-self:center;min-height:44px;margin:4px auto 0;padding:0 18px;border-radius:22px;font-size:var(--t-sub);font-weight:600;color:var(--link);background:transparent}
+.tb-olead{font-size:var(--t-sub);color:var(--mute);margin:4px 16px 0;line-height:1.45}
+.tb-ownsh .tb-chips{margin:0 0 0}
+.tb-ownsh .tb-chips + .tb-grp{margin-top:14px}
+.tb-cok{display:inline-grid;place-items:center;margin-right:6px}
+.tb-cok svg{width:14px;height:14px}
+.tb-mark{min-height:64px}
+.tb-mark b{font-weight:600}
+.tb-oi{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--on-soft)}
+.tb-oi svg{width:17px;height:17px}
+.tb-mark[disabled]{opacity:.55}
+.tb-oadd{display:flex;gap:8px;align-items:stretch}
+.tb-oadd .tb-field{flex:1;min-width:0}
+.tb-oadd .tb-btn{flex:none;min-height:48px;padding:0 22px}

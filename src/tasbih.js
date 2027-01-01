@@ -308,6 +308,58 @@ export function undo(S, id, { key, now = Date.now(), prefer = null, unit = null 
   return { unit, from, to };
 }
 
+/* ---------- counted on one's own (no tapping) ---------- */
+/*
+ * COUNTED ON YOUR OWN (1 Jan 2027, owner's request): a tasbīḥ said on a misbaḥa or the fingers can be put in without
+ * a tap per bead. Three ways, all through addCount (so Provisions, goals, widgets, sync and the before-Fajr day rule
+ * follow as for taps): markDone fills one step of the set under way to its number (target × rounds), markDone with
+ * all fills every step (the whole set), addTo adds a typed number to one step (partial counts, a free count). Neither
+ * ever lowers a count. Each returns the changes [{ unit, from, to }], which restoreCounts puts back exactly (Undo).
+ */
+const stepIndex = (def, pos, step) => (Number.isInteger(step) && step >= 0 && step < def.steps.length ? step : pos.step);
+function applyTo(S, def, key, now, want, before) {
+  const counts = countsFor(S, key), changes = [];
+  for (const [unit, to] of want) {
+    const from = counts[unit] || 0;
+    if (to > from) { addCount(S, unit, to - from, key, now); changes.push({ unit, from, to }); }
+  }
+  if (!changes.length) return null;
+  const after = positionOf(def, countsFor(S, key));
+  return { changes, before, after, set: after.sets > before.sets };
+}
+/**
+ * Mark tasbīḥ `id` done without tapping. opts: { key, now, step (the step to fill; default the one under way, or
+ * settings' hand-chosen step via prefer), prefer, all (every step: the whole set) }. Each step is brought up to the end
+ * of the set under way ((sets + 1) × its number), never lowered. A free count has no end: null. Returns
+ * { changes, before, after, set (a whole set was finished) } or null when nothing changed. Caller saves.
+ */
+export function markDone(S, id, { key, now = Date.now(), step = null, prefer = null, all = false } = {}) {
+  const def = defOf(S, id); if (!def || def.free) return null;
+  key ||= dayKey(S, new Date(now));
+  const counts = countsFor(S, key), before = positionOf(def, counts, prefer);
+  const end = s => (before.sets + 1) * s.target * s.rounds;
+  const steps = all ? def.steps : [def.steps[stepIndex(def, before, step)]];
+  return applyTo(S, def, key, now, steps.map(s => [s.unit, Math.max(counts[s.unit] || 0, end(s))]), before);
+}
+/**
+ * Add `n` (a whole number 1–MAX_AMOUNT, as typed) to one step of tasbīḥ `id`: opts.step, else the step under way. Works
+ * for a free count too. Returns as markDone, or null (a bad number, an unknown tasbīḥ). Caller saves.
+ */
+export function addTo(S, id, n, { key, now = Date.now(), step = null, prefer = null } = {}) {
+  const def = defOf(S, id), v = cleanAmount(n); if (!def || !v) return null;
+  key ||= dayKey(S, new Date(now));
+  const counts = countsFor(S, key), before = positionOf(def, counts, prefer), s = def.steps[stepIndex(def, before, step)];
+  return applyTo(S, def, key, now, [[s.unit, (counts[s.unit] || 0) + v]], before);
+}
+/** Undo of markDone / addTo: every changed unit back to the count it had (`from`), by addCount. Caller saves. */
+export function restoreCounts(S, changes, { key, now = Date.now() } = {}) {
+  key ||= dayKey(S, new Date(now));
+  for (const { unit, from } of changes || []) {
+    const cur = countsFor(S, key)[unit] || 0;
+    if (cur !== from) addCount(S, unit, from - cur, key, now);
+  }
+}
+
 /* ---------- Provisions ---------- */
 /**
  * The finished sets that count as good deeds on day `key` (see the header; scholar to confirm), each at most once:
