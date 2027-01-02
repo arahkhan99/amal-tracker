@@ -117,7 +117,7 @@ document.addEventListener("visibilitychange", () => {
   travelCheck();
 });
 
-/* ---------- travel: prayer times follow where you are (src/travel.js; throttled to once per 30 min) ---------- */
+/* ---------- travel: prayer times follow where you are (src/travel.js; throttled to once per 10 min: TRAVEL_THROTTLE_MS) ---------- */
 function travelCheck() {
   if (!S.profile.onboarded) return;
   // Its toast waits for unlock when the app lock is up (the check itself runs, so times are right on unlock)

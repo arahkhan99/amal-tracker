@@ -11,8 +11,11 @@
  * Snapshot format (version 1), all times are epoch milliseconds:
  * {
  *   v: 1, generatedAt, date: "YYYY-MM-DD" (today when written),
+ *   tz: the phone's zone id when written ("Europe/London"), tzOffset: its minutes east of UTC then (review A14: in
+ *     another zone the widgets say "Open Zad to update"; optional, still version 1),
  *   days: [ // yesterday, today, and the next 2 days
- *     { date, hijri, names: {Fajr..Isha}, times: {Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha}, ishaBest,
+ *     { date, hijri, names: {Fajr..Isha}, times: {Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha} (a time that isn't a number
+ *       is left out: such a day isn't used, review A5), ishaBest (left out when there is none: times.ishaBestBefore),
  *       status: {Fajr: "congregation"|"ontime"|"madeup"|"missed"|"excused"|null, ...},
  *       sunnah: {Fajr: true|false|null, ...}, excused,
  *       jumuah (Zuhr shows as Jumuʿah that day: strings.prayerName's rule; its log buttons then read Jumuʿah and
@@ -110,7 +113,15 @@ export const WIDGET_LABELS = {
   voiceEnded: VOICE.ended("{p}"),
   voiceNone: VOICE.none("{p}", "{t}"),
   voiceStale: VOICE.stale,
+  // Android's one quiet note when the phone's time zone changes (review A14; the widgets then say "Open Zad to update")
+  tzTitle: "Time zone changed",
+  tzBody: "Open Zad to update prayer times.",
 };
+
+/** The phone's time zone id ("Europe/London"), or "" when the engine can't tell. */
+export function zoneId() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; }
+}
 
 /** Whether day `key` is excused: flagged, or covered by excused mode (it carries forward day by day, store.syncExcusedMode). */
 const excusedOn = (S, key) => !!S.days?.[key]?.excused || (!!S.excusedMode?.since && key >= S.excusedMode.since);
@@ -144,9 +155,12 @@ export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged 
     const d = addDays(now, off), key = dkey(d);
     const t = timesFor(d, settings);
     const day = S.days?.[key];
-    const status = {}, sunnah = {}, names = {}, times = { Sunrise: +t.Sunrise };
+    // A time that isn't a number is left out (review A5: it was NaN, so JSON null, and the iPhone widgets' decode
+    // failed); a day without all six is one the widgets don't use (widgetModel usable)
+    const status = {}, sunnah = {}, names = {}, times = {};
+    if (Number.isFinite(+t.Sunrise)) times.Sunrise = +t.Sunrise;
     for (const p of PRAYERS) {
-      times[p] = +t[p];
+      if (Number.isFinite(+t[p])) times[p] = +t[p];
       names[p] = prayerName(p, { date: d, jumuah });
       status[p] = store.statusOf(day, p) || null;
       const chips = sunnahOn ? store.sunnahChips(S, key, p) : [];
@@ -155,7 +169,9 @@ export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged 
     const remember = {};
     for (const p of PRAYERS) if (store.remembered(day, p)) remember[p] = true;
     const excused = excusedOn(S, key);
-    return { date: key, hijri: hijriLabel(d), names, times, ishaBest: +ishaBestBefore(d, settings), status, sunnah, excused, remember,
+    // ishaBest: left out when there is none (it would fall before ʿIshāʾ begins: times.ishaBestBefore, review A10)
+    const best = ishaBestBefore(d, settings);
+    return { date: key, hijri: hijriLabel(d), names, times, ...(best && Number.isFinite(+best) ? { ishaBest: +best } : {}), status, sunnah, excused, remember,
       sunnahChips: chipsOfDay(S, key, excused, sunnahOn, off < 0 ? ["Isha"] : PRAYERS), jumuah: names.Dhuhr === PRAYER_NAME.Jumuah };
   });
   let deeds = null;
@@ -168,6 +184,8 @@ export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged 
     v: SNAPSHOT_VERSION,
     generatedAt: +now,
     date: todayKey,
+    // The zone the times were worked out in (review A14): the widgets say "Open Zad to update" in another one
+    tz: zoneId(), tzOffset: -now.getTimezoneOffset(),
     days,
     makeups: isOn(S, "makeups") ? store.qadaOwed(S) : null,
     deeds,
@@ -195,7 +213,7 @@ export function snapshotInputSig(S, now = new Date(), { tbSession = null, tbMerg
   const dates = DAY_OFFSETS.map(off => addDays(now, off));
   return JSON.stringify([
     tbSession, tbMerged, // the tasbīḥ part also reads the tasbīḥ day (covered by the dates and the settings: Fajr)
-    SNAPSHOT_VERSION, dkey(now), store.genderOf(S), S.settings ?? null, S.amalList ?? null, S.qada ?? null, S.excusedMode ?? null,
+    SNAPSHOT_VERSION, dkey(now), zoneId(), store.genderOf(S), S.settings ?? null, S.amalList ?? null, S.qada ?? null, S.excusedMode ?? null,
     dates.map(d => S.days?.[dkey(d)] ?? null), dates.map(d => hijriLabel(d)),
   ]);
 }
@@ -277,12 +295,16 @@ function dayView(d) {
   }
   return {
     raw: d, date: d.date, excused: !!d.excused, status, remember, chips,
-    time: p => d.times?.[p] || 0,
+    time: p => (Number.isFinite(d.times?.[p]) ? d.times[p] : 0),
     name: p => d.names?.[p] || p,
     jumuah: p => p === "Dhuhr" && !!d.jumuah,
     statusOf(p) { return this.status[p] || (this.excused ? "excused" : null); },
   };
 }
+
+/** A snapshot day the widgets can use: all six times there (review A5; the native ports check the same). */
+const TIMES_SIX = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+const usable = d => !!d && TIMES_SIX.every(p => d.time(p) > 0);
 
 /**
  * Lay the queue over the days: a log sets the status (or ticks remembrance); an undo reverts the latest log (never
@@ -351,22 +373,26 @@ function overlay(byDate, pending) {
  * excusedToday comes from today's own days[].excused (the top-level flag was the day the snapshot was built).
  * state: congregation | ontime | madeup | missed | excused | now (its time is in, open) | due (begun, not logged) | upcoming
  */
-export function widgetModel(snap, nowMs, { pending = [], use24 = false, ignoreTimesOnly = false } = {}) {
+export function widgetModel(snap, nowMs, { pending = [], use24 = false, ignoreTimesOnly = false, tz = zoneId() } = {}) {
   if (!snap || snap.v !== SNAPSHOT_VERSION || !Array.isArray(snap.days)) return null;
+  // Made in another time zone (review A14): its days and times are for the old place, so "Open Zad to update"
+  if (typeof snap.tz === "string" && snap.tz && tz && snap.tz !== tz) return null;
   const todayKey = keyOf(nowMs);
   const all = snap.days.map(dayView), byDate = Object.fromEntries(all.map(d => [d.date, d]));
   const i = all.findIndex(d => d.date === todayKey);
-  if (i < 0) return null;
-  const today = all[i], yesterday = all[i - 1] || null, tomorrow = all[i + 1] || null;
+  // A day is used only with all six times (review A5); today without them is "Open Zad to update"
+  if (i < 0 || !usable(all[i])) return null;
+  const today = all[i], yesterday = usable(all[i - 1]) ? all[i - 1] : null, tomorrow = usable(all[i + 1]) ? all[i + 1] : null;
   overlay(byDate, pending);
   const L = { ...WIDGET_LABELS, ...(snap.labels || {}) };
   const t = p => today.time(p), fmt = ms => fmtTime(ms, use24);
   const showTimesOnly = !!snap.showTimesOnly && !ignoreTimesOnly;
 
-  // The prayer whose time is in now (same rules as times.currentWindow)
+  // The prayer whose time is in now (same rules as times.currentWindow). Before Fajr it is last night's ʿIshāʾ, or
+  // last night's Maghrib while that ʿIshāʾ hasn't begun (it can begin after midnight at high latitudes, review A4).
   let cur = null;
   if (nowMs < t("Fajr")) {
-    if (yesterday) cur = { day: yesterday, p: "Isha", end: t("Fajr") };
+    if (yesterday) cur = nowMs < yesterday.time("Isha") ? { day: yesterday, p: "Maghrib", end: yesterday.time("Isha") } : { day: yesterday, p: "Isha", end: t("Fajr") };
   } else {
     for (let k = PRAYERS.length - 1; k >= 0; k--) {
       const p = PRAYERS[k];
@@ -377,10 +403,11 @@ export function widgetModel(snap, nowMs, { pending = [], use24 = false, ignoreTi
     }
   }
 
-  // The next prayer to begin
+  // The next prayer to begin (last night's ʿIshāʾ when it begins after midnight, as times.nextPrayer)
   let next = null;
   const np = PRAYERS.find(p => t(p) > nowMs);
-  if (np) next = { day: today, p: np };
+  if (yesterday && nowMs < t("Fajr") && yesterday.time("Isha") > nowMs) next = { day: yesterday, p: "Isha" };
+  else if (np) next = { day: today, p: np };
   else if (tomorrow) next = { day: tomorrow, p: "Fajr" };
 
   let mode, action = null;
@@ -428,8 +455,10 @@ export function widgetModel(snap, nowMs, { pending = [], use24 = false, ignoreTi
   const deeds = snap.deeds ? (snap.deeds.date === today.date ? snap.deeds : { ...snap.deeds, done: 0, items: snap.deeds.items.map(x => ({ ...x, done: false })) }) : null;
   const gender = snap.gender === "m" || snap.gender === "f" ? snap.gender : null;
   const buttons = mode === "now" && action === "log" ? widgetButtons(L, { sister: gender === "f", jumuah: focus.jumuah }) : [];
+  // The Hijri day begins at Maghrib (owner, 1 Jan 2027; times.hijriDayDate): from today's Maghrib, tomorrow's date
+  const hijri = nowMs >= t("Maghrib") && tomorrow?.raw.hijri ? tomorrow.raw.hijri : today.raw.hijri;
   return {
-    date: today.date, hijri: today.raw.hijri, mode, action, focus, buttons,
+    date: today.date, hijri, mode, action, focus, buttons,
     focusTimeLabel: fmt(focus.time), focusEndLabel: focus.end ? fmt(focus.end) : null,
     countdownTo, countdown: fmtCountdown(countdownTo - nowMs), countdownLabel,
     next: next ? { p: next.p, name: next.day.name(next.p), time: next.day.time(next.p), timeLabel: fmt(next.day.time(next.p)) } : null,

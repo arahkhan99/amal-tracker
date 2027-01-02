@@ -14,4 +14,8 @@
     <string name="zw_tasbih_desc">Count dhikr with +1, Undo and the next dhikr, without opening Zad</string>
     <string name="zw_tb_channel">Tasbīḥ counter</string>
     <string name="zw_tb_channel_desc">While you count: +1, Undo and Stop (turn it on in Zad: the counter settings)</string>
+    <!-- The prayer reminders' channel (widget/ReminderSnooze.ensurePrayerChannel; src/notify.js channelId "zad_prayer") -->
+    <string name="zw_prayer_channel">Prayer reminders</string>
+    <!-- Silent notes: the time-zone notice (widget/TimeZoneNotice), "keep your reminders coming" (src/notify.js "zad_quiet") -->
+    <string name="zw_quiet_channel">Quiet notes</string>
 </resources>

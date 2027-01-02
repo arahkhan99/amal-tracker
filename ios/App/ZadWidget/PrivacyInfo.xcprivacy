@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Privacy manifest of the ZadWidget extension (the home and lock-screen widgets, the tasbīḥ widgets and the Control).
+  Copied into ZadWidget.appex by its Resources build phase (scripts/ios/add-widget-target.rb WIDGET_RESOURCES).
+  No tracking, and nothing collected: the extension sends nothing off the phone. It only reads the snapshot the app
+  writes and adds one-tap logs to a queue, both in the App Group's UserDefaults (group.com.zad.app), which the app
+  merges when it is opened.
+  Required-reason API: UserDefaults 1C8F.1 (read and write data shared only with the apps and extensions of the same
+  App Group). The queue lock is open() + flock() on a file in the group container: not a required-reason API.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>1C8F.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

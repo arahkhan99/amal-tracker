@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -34,6 +35,8 @@ import org.json.JSONObject;
  */
 public final class WidgetModel {
     public static final String[] PRAYERS = { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
+    /** The times a day needs to be usable (Day.usable). */
+    private static final String[] SIX = { "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha" };
     static final int SNAPSHOT_VERSION = 1;
 
     public static final class Prayer {
@@ -70,6 +73,10 @@ public final class WidgetModel {
     public long countdownTo;
     public String countdownLabel; // under the countdown: "left · until 16:05", "Zuhr begins 11:50"
     public String nextP, nextName, nextTimeLabel; // the next prayer to begin (null when unknown)
+    /** The next prayer's day, start and Jumuʿah flag (showNextInstead). */
+    String nextDate;
+    long nextTime;
+    boolean nextJumuah;
     public String gender; // "m" | "f" | null (null: as "m")
     public boolean excusedToday, showTimesOnly, ongoingNow, lockDots;
     public boolean use24;
@@ -138,6 +145,9 @@ public final class WidgetModel {
         DEFAULT_LABELS.put("chipOn", "{p} sunnah, {t}: prayed, tap to clear");
         DEFAULT_LABELS.put("witrOff", "Witr: tap when prayed");
         DEFAULT_LABELS.put("witrOn", "Witr: prayed, tap to clear");
+        // The quiet notification when the phone's time zone changes (TimeZoneNotice)
+        DEFAULT_LABELS.put("tzTitle", "Time zone changed");
+        DEFAULT_LABELS.put("tzBody", "Open Zad to update prayer times.");
     }
 
     /** A label from the snapshot, else the English default. */
@@ -240,7 +250,13 @@ public final class WidgetModel {
             }
         }
 
-        long time(String p) { JSONObject t = raw.optJSONObject("times"); return t == null ? 0 : t.optLong(p); }
+        /** A prayer time (epoch ms), or 0 when it is missing (the snapshot leaves out a time that isn't finite). */
+        long time(String p) { JSONObject t = raw.optJSONObject("times"); return t == null ? 0 : Math.max(0, t.optLong(p, 0)); }
+        /** Usable only with all six times (src/widgets.js): else today shows "Open Zad to update", another day is absent. */
+        boolean usable() {
+            for (String p : SIX) if (time(p) <= 0) return false;
+            return true;
+        }
         String name(String p) { JSONObject n = raw.optJSONObject("names"); return n == null ? p : n.optString(p, p); }
         /** Zuhr shows as Jumuʿah this day (days[].jumuah). */
         boolean jumuah(String p) { return "Dhuhr".equals(p) && raw.optBoolean("jumuah", false); }
@@ -278,6 +294,8 @@ public final class WidgetModel {
         try {
             JSONObject snap = new JSONObject(json);
             if (snap.optInt("v") != SNAPSHOT_VERSION) return null;
+            // Built in another time zone (the phone has travelled): its times are another place's, "Open Zad to update"
+            if (!tzMatches(snap)) return null;
             JSONArray days = snap.optJSONArray("days");
             if (days == null) return null;
             List<Day> all = new ArrayList<>();
@@ -292,8 +310,10 @@ public final class WidgetModel {
             for (int k = 0; k < all.size(); k++) if (todayKey.equals(all.get(k).date)) i = k;
             if (i < 0) return null;
             Day today = all.get(i);
-            Day yesterday = i > 0 ? all.get(i - 1) : null;
-            Day tomorrow = i + 1 < all.size() ? all.get(i + 1) : null;
+            // A day without all six times (polar day or night): today can't be drawn, yesterday / tomorrow are absent
+            if (!today.usable()) return null;
+            Day yesterday = i > 0 && all.get(i - 1).usable() ? all.get(i - 1) : null;
+            Day tomorrow = i + 1 < all.size() && all.get(i + 1).usable() ? all.get(i + 1) : null;
 
             overlay(byDate, pending);
 
@@ -302,7 +322,10 @@ public final class WidgetModel {
             m.builtAt = now;
             m.use24 = use24;
             m.date = todayKey;
-            m.hijri = today.raw.optString("hijri", "");
+            // The Hijri day begins at Maghrib (owner, 1 Jan 2027): from today's Maghrib on, tomorrow's date
+            String tomorrowHijri = tomorrow == null || tomorrow.raw.isNull("hijri") ? "" : tomorrow.raw.optString("hijri", "");
+            m.hijri = now >= today.time("Maghrib") && !tomorrowHijri.isEmpty() ? tomorrowHijri
+                : today.raw.isNull("hijri") ? "" : today.raw.optString("hijri", "");
             m.dateLabel = new SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(new Date(now));
             m.hijriNoYear = m.hijri.replaceAll("\\s+\\d+( AH)?$", "");
             m.hijriShort = shortHijri(m.hijriNoYear);
@@ -322,7 +345,13 @@ public final class WidgetModel {
             String curP = null;
             long curEnd = 0;
             if (now < today.time("Fajr")) {
-                if (yesterday != null) { curDay = yesterday; curP = "Isha"; curEnd = today.time("Fajr"); }
+                // Still last night. ʿIshāʾ can begin after local midnight (high latitudes in summer): until it does,
+                // yesterday's Maghrib is in.
+                if (yesterday != null) {
+                    curDay = yesterday;
+                    if (now < yesterday.time("Isha")) { curP = "Maghrib"; curEnd = yesterday.time("Isha"); }
+                    else { curP = "Isha"; curEnd = today.time("Fajr"); }
+                }
             } else {
                 for (int k = PRAYERS.length - 1; k >= 0; k--) {
                     String p = PRAYERS[k];
@@ -338,12 +367,19 @@ public final class WidgetModel {
             // The next prayer to begin
             Day nextDay = null;
             String nextP = null;
-            for (String p : PRAYERS) if (today.time(p) > now) { nextDay = today; nextP = p; break; }
-            if (nextP == null && tomorrow != null) { nextDay = tomorrow; nextP = "Fajr"; }
+            if (now < today.time("Fajr") && yesterday != null && yesterday.time("Isha") > now) {
+                nextDay = yesterday; nextP = "Isha"; // last night's ʿIshāʾ, beginning after midnight
+            } else {
+                for (String p : PRAYERS) if (today.time(p) > now) { nextDay = today; nextP = p; break; }
+                if (nextP == null && tomorrow != null) { nextDay = tomorrow; nextP = "Fajr"; }
+            }
             if (nextP != null) {
                 m.nextP = nextP;
                 m.nextName = nextDay.name(nextP);
-                m.nextTimeLabel = fmtTime(nextDay.time(nextP), use24);
+                m.nextTime = nextDay.time(nextP);
+                m.nextTimeLabel = fmtTime(m.nextTime, use24);
+                m.nextDate = nextDay.date;
+                m.nextJumuah = nextDay.jumuah(nextP);
             }
 
             if (curDay != null && m.showTimesOnly) {
@@ -434,6 +470,40 @@ public final class WidgetModel {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * Whether the snapshot was built in the phone's time zone now (snapshot tz, an IANA id; none: an older app, taken
+     * as yes). Otherwise its times are another place's, and everything shows "Open Zad to update".
+     */
+    static boolean tzMatches(JSONObject snap) {
+        Object tz = snap.opt("tz");
+        return !(tz instanceof String) || ((String) tz).isEmpty() || tz.equals(TimeZone.getDefault().getID());
+    }
+
+    /**
+     * The next prayer's picture in place of the open one (mode "next": no buttons or chips), as after a log. The ongoing
+     * Now notification uses it on an excused day (action "remember"), which must look just like a logged prayer
+     * (privacy review B1). False when the snapshot has no next prayer (the caller then shows nothing).
+     */
+    public boolean showNextInstead() {
+        if (nextP == null) return false;
+        mode = "next";
+        action = null;
+        focusP = nextP;
+        focusName = nextName;
+        focusDate = nextDate;
+        focusJumuah = nextJumuah;
+        focusTime = nextTime;
+        focusTimeLabel = nextTimeLabel;
+        focusEnd = 0;
+        focusEndLabel = null;
+        countdownTo = nextTime;
+        countdownLabel = label("begins", nextName, nextTimeLabel);
+        chips.clear();
+        chipsP = chipsDate = chipsName = null;
+        for (Prayer x : prayers) x.focus = date != null && date.equals(focusDate) && x.p.equals(focusP);
+        return true;
     }
 
     /** The long Hijri month names shortened for the small widget (src/hijri.js HIJRI_MONTHS). */

@@ -99,13 +99,16 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Which reminder ids belong to which prayer (src/notify.js reminderMap), so a one-tap log in the widget
-    /// extension can cancel them at once (ZadActions.cancelReminders). Stored as the JSON string it arrives as.
+    /// extension can cancel them at once (ZadActions.cancelReminders). Stored as the JSON string it arrives as, under
+    /// the queue's lock, which cancelReminders' read-modify-write of the map takes too (so it can't write back an older
+    /// map over this one).
     @objc func setReminders(_ call: CAPPluginCall) {
         guard let json = call.getString("json") else {
             call.reject("json is required")
             return
         }
-        store.set(json, forKey: "reminders")
+        let store = self.store
+        PendingQueue.withLock { () -> Void in store.set(json, forKey: "reminders") }
         call.resolve()
     }
 
@@ -167,9 +170,9 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         PendingQueue.withLock { () -> Void in
             PendingQueue.write([], store)
             PendingQueue.writeTasbih([], store)
+            store.removeObject(forKey: ZadWidgetsPlugin.key)
+            store.removeObject(forKey: "reminders") // under the lock, as setReminders and cancelReminders
         }
-        store.removeObject(forKey: ZadWidgetsPlugin.key)
-        store.removeObject(forKey: "reminders")
         DispatchQueue.main.async {
             ZadQuickActions.set([]) // stores the empty list and sets no quick actions
             ZadWidgetsPlugin.reloadWidgets()

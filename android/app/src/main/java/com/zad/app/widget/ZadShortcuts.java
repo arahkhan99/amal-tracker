@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.util.Log;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
@@ -11,7 +12,11 @@ import androidx.core.graphics.drawable.IconCompat;
 import com.zad.app.MainActivity;
 import com.zad.app.R;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -24,8 +29,9 @@ import org.json.JSONObject;
  * update(), which works it out again from the same snapshot with WidgetModel (the port of src/widgets.js widgetModel:
  * mode "now", action "log"; src/shortcuts.js logShortcut is the reference) and the unmerged one-tap queue.
  * Each shortcut opens a zad:// link in MainActivity (src/widget-bridge.js handles it).
- * Android limits how often a background app may change its shortcuts, so they are only republished when they differ
- * from what was last published ("shortcutsSig").
+ * Android limits how often a background app may call setDynamicShortcuts (review D), so each shortcut that changed
+ * since the last publish ("shortcutsSig", one line per shortcut) is pushed on its own (pushDynamicShortcut, not
+ * rate-limited on Android 11+), and any no longer in the list is removed.
  */
 public final class ZadShortcuts {
     private static final String TAG = "ZadShortcuts";
@@ -60,6 +66,7 @@ public final class ZadShortcuts {
             WidgetModel model = null;
             try { model = WidgetModel.build(c, now, true); } catch (Exception e) { /* no usable snapshot: "Log a prayer" */ }
             List<ShortcutInfoCompat> list = new ArrayList<>();
+            List<String> lines = new ArrayList<>(); // each shortcut's line of the signature (its rank first)
             StringBuilder sig = new StringBuilder();
             int max = Math.max(1, ShortcutManagerCompat.getMaxShortcutCountPerActivity(c));
             for (int i = 0; i < items.length() && list.size() < max; i++) {
@@ -87,13 +94,33 @@ public final class ZadShortcuts {
                     .setIntent(intent)
                     .setRank(list.size())
                     .build());
-                sig.append(id).append('|').append(shortLabel).append('|').append(longLabel).append('|').append(url).append('|').append(icon).append('\n');
+                String line = (list.size() - 1) + "|" + id + "|" + shortLabel + "|" + longLabel + "|" + url + "|" + icon;
+                lines.add(line);
+                sig.append(line).append('\n');
             }
             String s = sig.toString();
-            if (s.equals(prefs(c).getString(KEY_SIG, null))) return;
-            boolean ok = list.isEmpty() ? removeAll(c) : ShortcutManagerCompat.setDynamicShortcuts(c, list);
-            if (ok) prefs(c).edit().putString(KEY_SIG, s).apply();
-            else Log.w(TAG, "shortcuts not updated (rate limited)");
+            String prev = prefs(c).getString(KEY_SIG, null);
+            if (s.equals(prev)) return;
+            if (list.isEmpty()) {
+                removeAll(c);
+            } else {
+                // Android 7.1-10: pushDynamicShortcut adds through the rate-limited call and drops it silently when
+                // limited, so wait for the next boundary (the signature isn't saved, so it is tried again)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && ShortcutManagerCompat.isRateLimitingActive(c)) {
+                    Log.w(TAG, "shortcuts not updated (rate limited)");
+                    return;
+                }
+                Set<String> before = new HashSet<>(prev == null ? Collections.<String>emptyList() : Arrays.asList(prev.split("\n")));
+                Set<String> ids = new HashSet<>();
+                for (int i = 0; i < list.size(); i++) {
+                    ids.add(list.get(i).getId());
+                    if (!before.contains(lines.get(i))) ShortcutManagerCompat.pushDynamicShortcut(c, list.get(i));
+                }
+                List<String> gone = new ArrayList<>();
+                for (ShortcutInfoCompat x : ShortcutManagerCompat.getDynamicShortcuts(c)) if (!ids.contains(x.getId())) gone.add(x.getId());
+                if (!gone.isEmpty()) ShortcutManagerCompat.removeDynamicShortcuts(c, gone);
+            }
+            prefs(c).edit().putString(KEY_SIG, s).apply();
         } catch (Exception e) {
             Log.w(TAG, "shortcuts update failed", e);
         }

@@ -77,28 +77,39 @@ export function sheetCount(S, key) {
 }
 
 /* ---------- days and windows ---------- */
-/** Jumuʿah, as the app counts it for durūd: Thursday after Maghrib, and all of Friday. */
+/**
+ * The Friday sunnah (al-Kahf, abundant durūd) runs from Thursday's Maghrib to Friday's Maghrib (owner, 1 Jan 2027):
+ * after Friday's Maghrib neither shows or counts as Jumuʿah. false: all of Friday, as before.
+ */
+export const FRIDAY_ENDS_AT_MAGHRIB = true;
+/** Jumuʿah, as the app counts it for al-Kahf and durūd: from Thursday's Maghrib until Friday's (FRIDAY_ENDS_AT_MAGHRIB). */
 export function isJumuah(now, settings) {
-  return now.getDay() === 5 || (now.getDay() === 4 && now >= timesFor(now, settings).Maghrib);
+  const d = now.getDay();
+  if (d === 4) return now >= timesFor(now, settings).Maghrib;
+  return d === 5 && (!FRIDAY_ENDS_AT_MAGHRIB || now < timesFor(now, settings).Maghrib);
 }
 /** Thursday night (the night before Jumuʿah, for Sūrat ad-Dukhān): Thursday from Maghrib until Friday's Fajr. */
 export function isThursdayNight(now, settings) {
   const t = timesFor(now, settings);
   return (now.getDay() === 4 && now >= t.Maghrib) || (now.getDay() === 5 && now < t.Fajr);
 }
-/** The day key Jumuʿah readings are kept under: Friday (Thursday night already belongs to it). */
+/**
+ * The day key Jumuʿah readings and every durūd are kept under: Friday from Thursday's Maghrib (Thursday night already
+ * belongs to it), else the calendar day (Friday evening stays Friday's record, though it is no longer Jumuʿah).
+ */
 export function jumuahKey(now, settings) {
   return now.getDay() === 4 && now >= timesFor(now, settings).Maghrib ? dkey(addDays(now, 1)) : dkey(now);
 }
 /**
  * The day a reading done at `now` belongs to. The night's readings (evening adhkār, Yā-Sīn's evening reading, al-Mulk,
  * al-Wāqiʿah, the Manzil's evening half) run until Fajr, so after midnight they still belong to the evening before;
- * al-Kahf and ad-Dukhān are kept under their Friday. Everything else: the calendar day.
+ * al-Kahf and ad-Dukhān are kept under their Friday, and durūd too from Thursday's Maghrib (the salawāt tick, the
+ * forty's done stamp and day.reads.durud on one day, so Thursday night never counts twice). Else: the calendar day.
  */
 const NIGHT_READS = new Set(["evening", "yasinPm", "mulk", "waqiah"]);
 export function itemDayKey(S, id, now = new Date()) {
   const set = S.settings;
-  if (id === "kahf" || id === "dukhan") return jumuahKey(now, set);
+  if (id === "kahf" || id === "dukhan" || id === "durud") return jumuahKey(now, set);
   const night = NIGHT_READS.has(id) || (id === "manzil" && slotOf(now, set) === "evening");
   return night && now < timesFor(now, set).Fajr ? dkey(addDays(now, -1)) : dkey(now);
 }
@@ -120,7 +131,7 @@ function nativeDone(S, id, now) {
     case "morning": case "evening": return tools(S).adhkar?.[key]?.[id]?.done || 0;
     case "hizb": return hizbWeek(S, now).read?.[manzilFor(now)] || 0;
     case "manzil": return tools(S).manzil?.[key]?.[slotOf(now, set)] || 0;
-    case "durud": return tools(S).durud?.[jumuahKey(now, set)]?.done || readDay(S, key).durud || 0;
+    case "durud": return tools(S).durud?.[key]?.done || readDay(S, key).durud || 0;
     case "kahf": case "dukhan": return readDay(S, jumuahKey(now, set))[id] || 0;
     default: return readDay(S, key)[id] || 0;
   }
@@ -152,7 +163,7 @@ function setNative(S, id, on, now) {
     }
     case "manzil": { const m = ensure(t, "manzil"), slot = slotOf(now, set); put(ensure(m, key), slot, `manzil/${key}/${slot}`); prune(m, store.READER_KEEP.manzil); return; }
     case "durud": {
-      if (!on) store.clearToolStamp(S, `durud/${jumuahKey(now, set)}/done`);
+      if (!on) store.clearToolStamp(S, `durud/${key}/done`);
       put(ensure(ensure(t, "read"), key), "durud", `read/${key}/durud`); prune(t.read, store.READER_KEEP.read); return;
     }
     case "kahf": case "dukhan": { const jk = jumuahKey(now, set); put(ensure(ensure(t, "read"), jk), id, `read/${jk}/${id}`); prune(t.read, store.READER_KEEP.read); return; }
@@ -194,21 +205,21 @@ export function setReadDone(S, id, on, now = new Date()) {
 /**
  * Copy a reading's done state (Hizb, al-Mulk, al-Kahf, the Manzil, durūd) from the reader's own state into the day
  * log (store.setRead), under the day it belongs to: al-Kahf under its Friday, the Manzil done if either half
- * is, durūd on the day of a durūd tick (S.tools.read) and on the Jumuʿah day of a finished forty durūd (S.tools.durud;
- * Thursday night is already Friday). Call after any change to that state (Read's ticks, the Hizb, Manzil and durūd
+ * is, durūd on its day (itemDayKey: Thursday night is already Friday), from a durūd tick (S.tools.read) or the forty
+ * finished (S.tools.durud). Call after any change to that state (Read's ticks, the Hizb, Manzil and durūd
  * readers). The day log then holds every counted reading, so the readers' history can be trimmed (store.backfillReads).
  */
 export function markRead(S, id, now = new Date()) {
   const set = S.settings;
-  if (id === "durud") {
-    const durudOn = k => !!(readDay(S, k).durud || tools(S).durud?.[k]?.done);
-    for (const k of new Set([itemDayKey(S, "durud", now), jumuahKey(now, set)])) store.setRead(S, k, "durud", durudOn(k));
-    return true;
-  }
+  if (id === "durud") return markDurudDay(S, itemDayKey(S, "durud", now));
   if (id === "kahf" || id === "dukhan") return store.setRead(S, jumuahKey(now, set), id, !!readDay(S, jumuahKey(now, set))[id]);
   if (id === "manzil") { const k = itemDayKey(S, "manzil", now), m = tools(S).manzil?.[k]; return store.setRead(S, k, "manzil", !!(m?.morning || m?.evening)); }
   if (id === "hizb" || id === "mulk" || id === "waqiah" || YASIN.includes(id)) return store.setRead(S, itemDayKey(S, id, now), id, nativeDone(S, id, now) > 0);
   return false;
+}
+/** Durūd in day `key`'s log (day.reads.durud) from the readers' state there: a durūd tick or the forty finished. */
+export function markDurudDay(S, key) {
+  return store.setRead(S, key, "durud", !!(readDay(S, key).durud || tools(S).durud?.[key]?.done));
 }
 
 /* ---------- For today ---------- */

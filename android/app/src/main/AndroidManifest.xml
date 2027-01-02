@@ -61,13 +61,13 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/zw_widget_large_info" />
         </receiver>
-        <!-- Boundary tick (next prayer / end of window), and redraws when the clock, time zone or the
-             exact-alarm permission changes -->
+        <!-- Boundary tick (next prayer / end of window, midnight: WidgetUpdater's alarm), and redraws when the clock,
+             time zone or the exact-alarm permission changes (a time-zone change also posts one quiet "Open Zad to
+             update" notice: widget/TimeZoneNotice). No DATE_CHANGED: it isn't delivered to manifest receivers. -->
         <receiver android:name=".widget.WidgetTickReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
                 <!-- The ongoing Now notification and the next boundary tick after a restart or an update -->
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -85,12 +85,19 @@
         <!-- One-tap logging from the widgets and the Now notification: appends to the pending-log queue (src/pending.js merges it) -->
         <receiver android:name=".widget.LogActionReceiver" android:exported="false" />
         <!-- "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE); after a restart it
-             re-arms the stored reminders' Snooze button -->
+             restores the stored reminders (the plugin's restore, run by this receiver) with their buttons at once -->
         <receiver android:name=".widget.ReminderSnooze" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <!-- The notifications plugin's own boot receiver is taken out: it restored the reminders with buttons that open
+             the app. widget/ReminderSnooze runs the same restore itself and then gives them their buttons
+             (tests/plugin-coupling.test.js checks this line). -->
+        <receiver
+            android:name="com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver"
+            tools:node="remove" />
         <!-- Quick Settings tile: "Log ʿAsr · On time" -->
         <service
             android:name=".widget.ZadTileService"
@@ -133,15 +140,17 @@
     <!-- Prayer reminders (@capacitor/local-notifications, src/notify.js) -->
     <!-- Show the reminders (asked at runtime on Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Re-arm the scheduled reminders after the phone restarts (the plugin's boot receiver), and redraw the
+    <!-- Restore the scheduled reminders after the phone restarts (widget/ReminderSnooze), and redraw the
          widgets and the optional Now notification (WidgetTickReceiver). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- On-time reminders. Pre-granted on Android 12-13; on Android 14+ the user allows it under
-         "Alarms & reminders". Without it the plugin falls back to an inexact alarm
-         (setAndAllowWhileIdle), so a reminder can arrive a few minutes late. Not capped with
-         maxSdkVersion: the plugin needs it declared on every version to check or ask for it.
-         USE_EXACT_ALARM is deliberately not used: Google Play reserves it for alarm-clock and
-         calendar apps. -->
+    <!-- On-time reminders. Pre-granted on Android 12-13; on Android 14+ it is off until the user allows it
+         under "Alarms & reminders" (the app offers this once in set-up). Without it the reminders are
+         inexact alarms (setAndAllowWhileIdle, the plugin's and widget/ReminderSnooze's): they come in Doze
+         too, but the system may deliver one up to about an hour late when it was set hours ahead
+         (ReminderSnooze.INEXACT_USE_WINDOW switches its reminders to a 10-minute window instead, which
+         waits through deep Doze). Not capped with maxSdkVersion: the plugin
+         needs it declared on every version to check or ask for it. USE_EXACT_ALARM is deliberately not
+         used: Google Play reserves it for alarm-clock and calendar apps. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- The notifications plugin declares WAKE_LOCK but never takes a wake lock (its alarms are
          RTC_WAKEUP, which the system covers while the receiver runs), so drop it. -->

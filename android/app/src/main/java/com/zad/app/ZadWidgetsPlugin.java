@@ -28,7 +28,8 @@ import org.json.JSONObject;
  *   one-tap log can cancel them at once (widget/ReminderCanceller).
  * - armSnooze({ ids }) / snooze({ json }): the reminders' buttons that don't open the app: Snooze ("Snooze 10 min",
  *   or the length chosen in Settings) and, since 31 Dec 2026, In congregation / On time (widget/ReminderSnooze,
- *   widget/LogActionReceiver). armSnooze takes every reminder with buttons, not only those with Snooze.
+ *   widget/LogActionReceiver). armSnooze takes every reminder with buttons, not only those with Snooze, and the
+ *   make-up nudge (extra.pub: its neutral lock-screen version).
  * - Event "pendingChanged": a one-tap log was queued while the app runs (pendingChanged()), so it merges at once.
  * - getPending() → { logs: [...], tasbih: [...] }: the one-tap queue the widgets, tile and notification wrote, and the
  *   tasbīḥ queue (the tasbīḥ widget and the counting notification: widget/TasbihActionReceiver).
@@ -49,6 +50,8 @@ public class ZadWidgetsPlugin extends Plugin {
     @Override
     public void load() {
         live = new java.lang.ref.WeakReference<>(this);
+        // The "Prayer reminders" and "Quiet notes" channels, before the web app schedules anything on them (created once)
+        com.zad.app.widget.ReminderSnooze.ensureChannels(getContext());
     }
 
     /**

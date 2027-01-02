@@ -186,9 +186,9 @@ describe("voiceDecision (the rule Siri's App Intents port)", () => {
     const M = fresh(); M.excusedMode = { since: KEY };
     expect(voiceDecision(M, {}, now)).toMatchObject({ ok: false, reason: "excused", message: nothing });
   });
-  it("names Friday's Zuhr Jumuʿah", () => {
+  it("names Friday's Zuhr Jumuʿah and logs it in congregation (as ZadVoice.swift and the app's one tap)", () => {
     const S = fresh(), fri = addDays(DAY, 1), now = after(T(S, fri).Dhuhr, 5);
-    expect(voiceDecision(S, { prayer: "Dhuhr" }, now).message).toBe("Jumuʿah logged, on time.");
+    expect(voiceDecision(S, { prayer: "Dhuhr" }, now)).toMatchObject({ ok: true, status: "congregation", message: "Jumuʿah logged, in congregation." });
   });
 });
 

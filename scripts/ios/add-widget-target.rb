@@ -12,8 +12,8 @@
 # snapshot, queue and logging rules for both), and AppIntents linked weakly (the app still supports iOS 15).
 #
 # Idempotent: if the ZadWidget target already exists, its settings are left alone and only the wiring
-# (sources, embed phase, target dependency, App sources and entitlements) is checked and completed. A second run
-# changes nothing.
+# (sources, resources, embed phase, target dependency, App sources and entitlements) is checked and completed. A
+# second run changes nothing.
 
 require 'xcodeproj'
 
@@ -29,6 +29,9 @@ WIDGET_SOURCES = %w[ZadWidget.swift WidgetModel.swift ZadActions.swift TasbihMod
 APP_SHARED_SOURCES = %w[WidgetModel.swift ZadActions.swift].freeze # in ZadWidget/
 APP_OWN_SOURCES = %w[ZadVoice.swift].freeze # in App/
 APP_WEAK_FRAMEWORKS = %w[AppIntents].freeze
+# Copied into ZadWidget.appex (its Resources phase): the extension's own privacy manifest (App Store: every bundle
+# declares its required-reason APIs; the widget uses the App Group's UserDefaults, 1C8F.1)
+WIDGET_RESOURCES = %w[PrivacyInfo.xcprivacy].freeze
 WIDGET_INFO_PLIST = 'Info.plist'
 WIDGET_ENTITLEMENTS = 'ZadWidget.entitlements'
 APP_ENTITLEMENTS = 'App/App.entitlements' # relative to ios/App
@@ -68,6 +71,10 @@ end
 fail!("project not found: #{PROJECT_PATH}") unless File.directory?(PROJECT_PATH)
 
 [*WIDGET_SOURCES, WIDGET_INFO_PLIST, WIDGET_ENTITLEMENTS].each do |f|
+  path = File.join(SRC_ROOT, WIDGET_DIR, f)
+  fail!("missing #{path}") unless File.file?(path)
+end
+WIDGET_RESOURCES.each do |f|
   path = File.join(SRC_ROOT, WIDGET_DIR, f)
   fail!("missing #{path}") unless File.file?(path)
 end
@@ -171,6 +178,17 @@ WIDGET_SOURCES.each do |f|
   changed = true
 end
 
+# The widget's resources (its privacy manifest) in its Copy Bundle Resources phase (a target from an older run lacks it)
+WIDGET_RESOURCES.each do |f|
+  ref = find_or_add_file_ref(widget_group, f)
+  # Filed as Xcode files a new .xcprivacy (xcodeproj may not know the extension)
+  ref.last_known_file_type ||= 'text.xml'
+  next if widget.resources_build_phase.files_references.include?(ref)
+  log "adding #{f} to #{WIDGET} Resources"
+  widget.resources_build_phase.add_file_reference(ref, true)
+  changed = true
+end
+
 # --- App target: Siri's App Intents and the quick actions (App/ZadVoice.swift) and the shared widget code -------
 
 APP_SHARED_SOURCES.each do |f|
@@ -264,6 +282,8 @@ if c_widget
   problems << "#{WIDGET} is not an app extension" unless c_widget.product_type == 'com.apple.product-type.app-extension'
   sources = c_widget.source_build_phase.files_references.map { |f| f&.path }
   WIDGET_SOURCES.each { |f| problems << "#{f} is not in #{WIDGET} Sources" unless sources.include?(f) }
+  resources = c_widget.resources_build_phase.files_references.map { |f| f&.path }
+  WIDGET_RESOURCES.each { |f| problems << "#{f} is not in #{WIDGET} Resources" unless resources.include?(f) }
   problems << "#{APP_TARGET} does not depend on #{WIDGET}" unless c_app.dependencies.any? { |d| d.target == c_widget }
   embedded = c_app.copy_files_build_phases.any? do |p|
     p.dst_subfolder_spec == PLUGINS_SUBFOLDER_SPEC && p.files_references.include?(c_widget.product_reference)

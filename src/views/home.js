@@ -10,9 +10,10 @@ import * as store from "../store.js";
 import { witrShown as witrShownFor } from "../witr.js";
 import { logged as feel } from "../haptics.js"; // a light tap, a firmer one for congregation, "success" for the fifth
 import { PRAYERS, DOW, MON, fmt12, dkey, parseKey, addDays, daysBetween, esc } from "../util.js";
-import { timesFor, currentWindow, windowEnd, ishaBestBefore, madeUpDeadline, canStillMakeUp, excusedSoFar, METHOD_SHORT, FALLBACK_LOCATION } from "../times.js";
+import { timesFor, currentWindow, windowEnd, ishaBestBefore, madeUpDeadline, canStillMakeUp, excusedSoFar, METHOD_SHORT, FALLBACK_LOCATION, hijriDayDate } from "../times.js";
 import { canLog, logAllowed, madeUpAllowed } from "../logging.js";
 import { hijriLabel, currentHijri } from "../hijri.js";
+import { committeeRev } from "../hijri-committees.js";
 import * as st from "../stats.js";
 import { isOn, navTabs } from "../features.js";
 import { madhhabOf, tierLabel, TIERS, itemById } from "../rules/madhhab.js";
@@ -331,7 +332,7 @@ A.prayerSheet = (p, key = todayKey()) => showSheet(() => {
   let sub = `${dayLabel(key)}${fmt12(t)}`;
   if (cur === "madeup" && day.at?.[p]) sub += ` · ${HOME.madeUpAt(fmt12(new Date(day.at[p])))}`;
   else if (cur === "missed" || NOW() >= end) sub += ` · ${HOME.endedAt(fmt12(end))}`;
-  const best = p === "Isha" ? TIMES.bestBefore(fmt12(ishaBestBefore(d, settings()))) : "";
+  const bb = p === "Isha" ? ishaBestBefore(d, settings()) : null, best = bb ? TIMES.bestBefore(fmt12(bb)) : ""; // null: none (A10)
   // Jumuʿah (today.isJumuahRow): congregation first for everyone, and on time reads "Prayed Zuhr instead"
   const zuhr = isJumuahRow(S, key, p) ? TODAY.jumuahZuhr : null;
   const opts = store.genderOf(S) === "m" || zuhr ? ["congregation", "ontime", "madeup", "missed"] : ["ontime", "congregation", "madeup", "missed"];
@@ -718,7 +719,7 @@ function countdown(f, now) {
     return TODAY.leftShort(hm(cur.end - now));
   }
   // after ʿIshāʾ is logged, before midnight: "Tomorrow 5:48 AM · begins in 7 h 12 min"
-  if (f.key !== todayKey()) return TODAY.beginsTomorrow(fmt12(f.time), hm(f.time - now));
+  if (f.tomorrow) return TODAY.beginsTomorrow(fmt12(f.time), hm(f.time - now)); // (not f.key: last night's ʿIshāʾ can be next after midnight, A4)
   return TODAY.beginsInShort(hm(f.time - now));
 }
 
@@ -818,9 +819,17 @@ function heroHTML(h, focus, now) {
   return `${stage}<div class="zt-qc">${qiblaBtn()}</div>`;
 }
 
-/** The Hijri date, worked out once a day (it is the slowest part of the top row). */
+/**
+ * The Hijri date in progress (it changes at Maghrib: times.hijriDayDate), worked out once per Hijri day (it is the
+ * slowest part of the top row). The key also has the committee cache's revision, so a committee decision fetched
+ * after the first draw shows at once (review A3).
+ */
 let hijri = { k: "", v: "" };
-const hijriToday = now => { const k = dkey(now) + "|" + JSON.stringify(currentHijri()); if (hijri.k !== k) hijri = { k, v: hijriLabel(now) }; return hijri.v; };
+const hijriToday = now => {
+  const day = hijriDayDate(now, S.settings), k = dkey(day) + "|" + JSON.stringify(currentHijri()) + "|" + committeeRev();
+  if (hijri.k !== k) hijri = { k, v: hijriLabel(day) };
+  return hijri.v;
+};
 function topBar(now) {
   const cal = `<button type="button" class="zt-ib" aria-label="${esc(TODAY.calendar)}" onclick="A.calOpen()">${ic("cal", "i")}</button>`;
   const name = (S.profile?.name || "").trim(), hj = hijriToday(now);

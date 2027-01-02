@@ -20,7 +20,8 @@ import org.json.JSONObject;
  * One-tap logging from the home-screen widgets and the ongoing "Now" notification (the Quick Settings tile calls
  * log() directly). It appends to the pending-log queue (WidgetStore) and redraws every surface at once, so they move
  * straight on to the next prayer; the app merges the queue on its next open or resume (src/pending.js) with the same
- * rules. Nothing is logged before its prayer has begun (the same rule as the app); a stale button just redraws.
+ * rules. A tap logs only what the widget would offer at that moment (the prayer whose time is in and still open: not
+ * before it begins nor after its time ends); a stale button just redraws.
  * The widgets offer no Undo (a mistaken tap is put right in the app), but "undo" is still accepted and queued as
  * before (pending.js and the overlay still apply it).
  *
@@ -195,8 +196,13 @@ public class LogActionReceiver extends BroadcastReceiver {
             WidgetStore.append(c, date, prayer, "undo", src, now);
             return true;
         }
-        // Buttons only show once a prayer has begun, but a widget can be stale: check again
-        if (!WidgetModel.begun(WidgetStore.read(c), date, prayer, now)) return false;
+        // A widget, the tile or the Now notification can be stale (its redraw can come after a boundary): log only what
+        // they would offer right now, worked out afresh (as iOS ZadActions.log): this prayer on this day is the one
+        // whose time is in and open (mode "now"), with the log buttons for a log, remembrance for "remember".
+        // Otherwise (not begun yet, its time over, already logged) the tap only redraws.
+        WidgetModel m = WidgetModel.build(c, now, true);
+        if (m == null || !"now".equals(m.mode) || !prayer.equals(m.focusP) || !date.equals(m.focusDate)
+            || !("remember".equals(status) ? "remember" : "log").equals(m.action)) return false;
         WidgetStore.append(c, date, prayer, status, src, now);
         // Logged (or remembrance ticked on an excused day): its "has begun" / "ends soon" reminders are no longer wanted
         ReminderCanceller.cancel(c, date, prayer);

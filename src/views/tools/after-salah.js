@@ -13,10 +13,16 @@ import { bandBar } from "../../band.js";
 import { fillBtn } from "./adhkar.js";
 
 /* ---------- which prayer just passed ---------- */
-/** { prayer, key, at }: the latest fard whose time has begun. Before Fajr it is last night's ʿIshāʾ (dated yesterday). */
+/**
+ * { prayer, key, at }: the latest fard whose time has begun. Before Fajr it is last night's ʿIshāʾ (dated yesterday),
+ * or last night's Maghrib while that ʿIshāʾ hasn't begun (high latitudes in summer: after midnight, review A4).
+ */
 export function lastPrayer(now = NOW()) {
   const t = timesFor(now, S.settings);
-  if (now < t.Fajr) { const y = addDays(now, -1); return { prayer: "Isha", key: dkey(y), at: timesFor(y, S.settings).Isha }; }
+  if (now < t.Fajr) {
+    const y = addDays(now, -1), yt = timesFor(y, S.settings), p = now >= yt.Isha ? "Isha" : "Maghrib";
+    return { prayer: p, key: dkey(y), at: yt[p] };
+  }
   for (let i = PRAYERS5.length - 1; i >= 0; i--) if (now >= t[PRAYERS5[i]]) return { prayer: PRAYERS5[i], key: dkey(now), at: t[PRAYERS5[i]] };
   return { prayer: "Fajr", key: dkey(now), at: t.Fajr };
 }

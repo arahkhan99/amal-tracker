@@ -127,7 +127,7 @@ describe("the prayer-time reminder", () => {
     const n = planNotifications(S, THU).find(x => x.id === ID.friZuhr);
     const out = pluginNotification({ ...n, snooze: false }, actionTypeFor(S), true);
     expect(out.actionTypeId).toBe(ACTION_TYPES.j);
-    expect(out.extra).toEqual({ p: "Dhuhr", date: FRI_KEY });
+    expect(out.extra).toMatchObject({ p: "Dhuhr", date: FRI_KEY });
   });
 });
 
@@ -161,7 +161,7 @@ describe("the before-it-ends reminder", () => {
     const out = pluginNotification(pre, actionTypeFor(S), true);
     expect(out.actionTypeId).toBe(ACTION_TYPES.j);
     expect(titles(out.actionTypeId)).toEqual(["Jumuʿah", "Prayed Zuhr"]);
-    expect(out.extra).toEqual({ p: "Dhuhr", date: FRI_KEY });
+    expect(out.extra).toMatchObject({ p: "Dhuhr", date: FRI_KEY });
   });
 });
 

@@ -18,6 +18,18 @@ struct TbStep: Decodable {
     let name: String?
     let target: Int?
     let rounds: Int?
+
+    private enum CodingKeys: String, CodingKey { case unit, name, target, rounds }
+    /// name, target and rounds read leniently: a value of the wrong type (a target that isn't a whole number) is nil,
+    /// never failing the whole tasbīḥ part. A step without a usable target makes its tasbīḥ a free count (TbDef.isFree), as
+    /// src/tasbih-widget.js buildTasbihSnapshot sends it (free: a step lacks a whole target above 0).
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        unit = try c.decode(String.self, forKey: .unit)
+        name = try? c.decodeIfPresent(String.self, forKey: .name)
+        target = try? c.decodeIfPresent(Int.self, forKey: .target)
+        rounds = try? c.decodeIfPresent(Int.self, forKey: .rounds)
+    }
 }
 
 struct TbDef: Decodable {
@@ -71,9 +83,10 @@ enum TasbihStore {
 enum TasbihQueue {
     static let key = "tasbihQueue"
     /// The most entries the queue holds (src/tasbih-widget.js TB_QUEUE_MAX, Android WidgetStore.MAX_TB: keep them the
-    /// same; about 1.6 MB of JSON when full, within a widget extension's memory). Once full a tap is refused and the
-    /// widget says "Open Zad to keep counting": an older, counted tap is never dropped.
-    static let maxEntries = 10000
+    /// same; about 330 KB of JSON when full, as every tap reads and writes the whole queue in a widget extension's
+    /// small memory and time). Once full a tap is refused and the widget says "Open Zad to keep counting": an older,
+    /// counted tap is never dropped.
+    static let maxEntries = 2000
 
     static func isFull(_ entries: [[String: Any]]) -> Bool { entries.count >= maxEntries }
 
@@ -131,9 +144,12 @@ struct TbEntry {
               let kind = o["kind"] as? String else { return nil }
         self.id = id; self.def = def; self.kind = kind; self.at = atN.doubleValue
         if kind == "tbsel" {
+            // null / missing, or a whole number 0…9 (JS Number.isInteger: never a JSON true / false, which
+            // JSONSerialization also hands over as an NSNumber)
             if o["step"] == nil || o["step"] is NSNull {
                 step = nil
-            } else if let s = o["step"] as? NSNumber, s.doubleValue == s.doubleValue.rounded(), s.intValue >= 0, s.intValue < 10 {
+            } else if let s = o["step"] as? NSNumber, CFGetTypeID(s as CFTypeRef) != CFBooleanGetTypeID(),
+                      s.doubleValue == s.doubleValue.rounded(), s.doubleValue >= 0, s.doubleValue < 10 {
                 step = s.intValue
             } else { return nil }
             unit = ""; delta = 0; day = ""

@@ -16,7 +16,8 @@ import com.zad.app.R;
  * The optional ongoing "Now" notification (Android; off by default, snapshot.ongoingNow from More → Widgets):
  * "ʿAsr · ends 16:05" with a live countdown and the one-tap buttons (brothers: Jamāʿah and On time; sisters:
  * On time; on Jumuʿah, for everyone it shows for, Jumuʿah and Prayed Zuhr), or "Zuhr begins 11:50" when nothing is open (also straight
- * after a tap logs the open prayer: no Undo here, a mistaken tap is put right in the app). Low importance and silent; redrawn with the widgets at every boundary (WidgetUpdater).
+ * after a tap logs the open prayer: no Undo here, a mistaken tap is put right in the app; and on an excused day, so
+ * the full version never tells one either). Low importance and silent; redrawn with the widgets at every boundary (WidgetUpdater).
  * It is always private (privacy audit 24 Dec 2026, C1): a secure lock screen that hides sensitive content shows the
  * public version, the Show times only one (the prayer whose time is in and when it ends, or the next one, with no
  * buttons), so nothing there tells what is logged, that the day is excused, or (by the buttons) brother or sister.
@@ -43,6 +44,9 @@ final class NowNotification {
         String json = WidgetStore.read(c);
         if (!WidgetModel.flag(json, "ongoingNow") || !allowed(c)) { nm.cancel(ID); return; }
         WidgetModel full = WidgetModel.build(c, now, true);
+        // An excused day (remembrance not ticked): the next prayer, exactly as after a log, never "ʿAsr · ends 16:05"
+        // without buttons, which would tell the day is excused (privacy review B1). Remembrance stays on the widget.
+        if (full != null && "remember".equals(full.action) && !full.showNextInstead()) full = null;
         if (full == null) { nm.cancel(ID); return; }
         ensureChannel(c);
         boolean timesOnly = WidgetModel.flag(json, "showTimesOnly");
