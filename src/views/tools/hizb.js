@@ -1,5 +1,5 @@
 /* Al-Hizb al-Aʿzam: weekly overview (HZ1) and the continuous reader (HR1). Saturday = manzil 1. */
-import { A, S, $, NOW, esc, I, T, open, redraw, part, persist, prune, prefs, toast, openSheet, head, info, COMMON, APP, arNum, dayName, minutesFor, wordCount, weekKey, dkey, topIn, store } from "./core.js";
+import { A, S, $, NOW, esc, I, T, open, redraw, part, persist, prune, prefs, toast, openSheet, head, info, COMMON, arNum, minutesFor, wordCount, weekKey, dkey, topIn, store } from "./core.js";
 import { manzilFor, weekDates, weekRangeLabel, HIZB_WEEK_START } from "../../times.js";
 import { commit } from "../../app.js";
 import { TT } from "./strings-tools.js";

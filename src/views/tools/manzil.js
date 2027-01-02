@@ -1,6 +1,6 @@
 /* Manzil reader: the protective passages, rendered from the Quran data (IndoPak text, optional Pickthall).
    The data file holds references only. Reading is ticked per day, morning and evening. */
-import { A, S, NOW, todayKey, esc, I, T, redraw, part, persist, prune, prefs, toast, COMMON, store } from "./core.js";
+import { A, S, NOW, esc, I, T, redraw, part, persist, prune, prefs, toast, store } from "./core.js";
 import { MANZIL, MANZIL_META, manzilAyahCount, manzilRef } from "../../tools/data/manzil.js";
 import { timesFor } from "../../times.js";
 import { fmt12 } from "../../util.js";

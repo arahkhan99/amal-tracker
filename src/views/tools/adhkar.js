@@ -1,6 +1,6 @@
 /* Morning and evening adhkār reader (AR1: list with tap counters). */
 import { tick as hTick, done as hDone } from "../../haptics.js";
-import { A, S, $, NOW, todayKey, esc, I, T, open, redraw, part, persist, prune, prefs, tickAmal, untickAmal, amalIs, toast, openSheet, headWords, markSwaps, info, store, COMMON, APP, topIn } from "./core.js";
+import { A, S, $, NOW, esc, I, T, redraw, part, persist, prune, prefs, tickAmal, untickAmal, amalIs, toast, openSheet, headWords, markSwaps, info, store, COMMON, topIn } from "./core.js";
 import { ADHKAR, VIRTUES_APPROVED, partText } from "../../tools/data/adhkar.js";
 import { timesFor } from "../../times.js";
 import { fmt12 } from "../../util.js";

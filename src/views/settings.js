@@ -3,9 +3,9 @@
  * What Zad shows · Appearance · Help & feedback · Privacy & data · About, each with a short summary on the right and
  * opening a page with "‹ Settings" in the band (Features, Sunnah prayers and the help pages one level further down).
  * Sheets for the rest. "Carry Qurʾān position forward" is gone: always on (store.normalize). */
-import { S, UI, A, $, $$, NOW, onRender, commit, toast, openSheet, closeSheet, replaceState, glossBtn, systemIsDark } from "../app.js";
+import { S, UI, A, $, NOW, onRender, commit, toast, openSheet, closeSheet, replaceState, glossBtn, systemIsDark } from "../app.js";
 import * as store from "../store.js";
-import { PRAYERS, esc, dkey, addDays, fmt12 } from "../util.js";
+import { esc, dkey, fmt12 } from "../util.js";
 import { METHODS, METHOD_SHORT, FALLBACK_LOCATION, timesFor, hijriNowLabel, HIGH_LAT_RULES, HIGH_LAT_FROM, highLatOf } from "../times.js";
 import { isNative, pageUrl, currentPosition, cityName, searchCity, saveFile, pickFile, biometryAvailable, authenticate, requestNotifications, notificationsGranted } from "../platform.js";
 import { refreshWidgets, addTile } from "../widget-bridge.js";
@@ -18,9 +18,9 @@ import * as feat from "../features.js";
 import { madhhabOptions, madhhabInfo, catalogue, DAY_NAFL, tierLabel, chipLabel, witrLabel, madhhabOf } from "../rules/madhhab.js";
 import {
   SETTINGS as T, APP, COMMON, MADHHAB_UI, ASR_UI, SUNNAH_UI, EXCUSED, MAKEUPS, FEATURE,
-  STATUS, prayerName, WITR_STATUS, DEED_NAME, NAV,
+  prayerName, NAV,
 } from "../strings.js";
-import { SETTINGS_X, GUIDE, GENDER, TRAVEL, FEEDBACK, DEEDS, NAFL, SUNNAH_NAME } from "../strings.js";
+import { SETTINGS_X, GUIDE, GENDER, TRAVEL, DEEDS, NAFL, SUNNAH_NAME } from "../strings.js";
 import { locationSummary, locationUnset } from "../travel.js";
 import { NAFL_ADDON } from "../rules/madhhab.js";
 import { qiblaDegrees } from "./qibla-page.js";
@@ -28,7 +28,7 @@ import { excusedSoFar } from "../times.js";
 import { helpPage } from "./help.js";
 import { featureRow as pvFeatureRow, settingsGroup as pvGroup, pvIcon } from "./provisions.js";
 import { helpIsNew } from "../guide.js";
-import { setHijriSource, currentHijri, normalizeHijri, hijriLabel, hijriParts, calendarAvailable, calcParts, CALENDARS, HIJRI_MONTHS } from "../hijri.js";
+import { setHijriSource, currentHijri, normalizeHijri, hijriParts, calendarAvailable, calcParts, CALENDARS, HIJRI_MONTHS } from "../hijri.js";
 import { COMMITTEES, committeeById, committeeData, regionCache, editorMonths, plausibleStart, monthId } from "../hijri-committees.js";
 import { hijriEditors, refreshHijriCommittee, saveCommitteeMonth } from "../cloud.js";
 import { setCrashReporting, crashSupported } from "../crash.js";
@@ -44,6 +44,10 @@ import { bandHead, bandCover } from "../band.js";
 // Ramadan (views/ramadan.js): its page from the middle of Shaʿbān until Eid, and the hidden preview in About
 import { ramadanSettingsShown, ramadanSettingsPage, ramadanSettingsValue, previewUnlocked, previewValue } from "./ramadan.js";
 import { RAMADAN } from "../strings.js";
+import { ramadanSettings } from "../ramadan.js";
+import { goalsOn } from "../goals.js";
+import * as GD from "../goals-data.js";
+import { settingsOf as tbSettings } from "../tasbih.js";
 import { navRegister, locOf } from "../nav.js";
 import { markBackedUp, nudgeOn, setNudgeOn } from "../backup-nudge.js";
 import { backupName, backupText } from "../backup-file.js";
@@ -736,12 +740,19 @@ function snoozeRow(st) {
   const segs = SNOOZE_MINS.map(x => `<button class="${cur === x ? "on" : ""}" aria-pressed="${cur === x}" onclick="A.setSnooze(${x})">${esc(COMMON.minutes(x))}</button>`).join("");
   return `<div class="srow" id="snoozeRow"><div class="srow-main static">${tile("history")}<span class="t"><b>${esc(T.snoozeLen)}</b>${T.snoozeLenSub ? `<small>${esc(T.snoozeLenSub)}</small>` : ""}</span></div><div class="leadseg"><div class="seg" role="group" aria-label="${esc(T.snoozeLen)}">${segs}</div></div></div>`;
 }
+/** The reminders set elsewhere: Ramadan's (in their season, Settings → Ramadan), a goal's, the tasbīh counter's. */
+function otherRemindersOn() {
+  const r = ramadanSettings(S);
+  if (ramadanSettingsShown() && r.mode !== "off" && (r.suhoorAlert || r.iftarAlert || r.oddNights)) return true;
+  if (goalsOn(S) && GD.liveGoals(S, dkey(NOW())).some(g => g.rem)) return true;
+  return !!tbSettings(S).remind && feat.toolVisible(S, "adhkar");
+}
 function remindersPage() {
   const st = S.settings;
   const lead = [5, 10, 15, 30].map(x => `<button class="${+st.leadMin === x ? "on" : ""}" aria-pressed="${+st.leadMin === x}" onclick="A.setLead(${x})">${esc(COMMON.minutes(x))}</button>`).join("");
   const plat = Capacitor.getPlatform(), widgets = plat === "android" || plat === "ios";
   // the two headings only when there are widget settings too (the page title says Reminders already)
-  const anyOn = st.preQada || st.prayerAlerts || st.evening || st.seerahNotify !== false || (feat.isOn(S, "makeups") && st.makeupNudge !== false);
+  const anyOn = st.preQada || st.prayerAlerts || st.evening || st.seerahNotify !== false || (feat.isOn(S, "makeups") && st.makeupNudge !== false) || otherRemindersOn();
   // Prayer time alerts first: the main switch (UI review B14)
   const g = [group(widgets ? T.groups.reminders : "", [
     ...(notifAllowed === false && anyOn ? [navRow({ icon: "bell", title: T.notifOffTitle, sub: T.notifOffSub, onclick: "A.notifAllow()", id: "notifOffRow" })] : []),

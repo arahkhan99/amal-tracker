@@ -79,7 +79,17 @@ initLargeTitles(); // the slim title bar when a page's big title scrolls away (l
 // calendar or Qibla goes back; UI review C22); Tab stays inside an open sheet, as in the tour (C21); Enter/Space
 // activate non-button elements with role=button
 const SHEET_FOCUSABLE = "button:not([disabled]),input:not([disabled]),select,textarea,a[href],[tabindex]:not([tabindex='-1'])";
+// the age screen (views/age-gate.js) covers everything, a sheet under it too
+const ageGateUp = () => $("#agegate")?.hidden === false;
 document.addEventListener("keydown", e => {
+  // while it stands, no key reaches what is under it (closing a sheet, going back); Tab stays on its own buttons
+  if (ageGateUp()) {
+    if (e.key !== "Tab") return;
+    const f = [...$("#agegate").querySelectorAll("button:not([disabled])")], i = f.indexOf(document.activeElement);
+    e.preventDefault();
+    if (f.length) f[i < 0 ? (e.shiftKey ? f.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    return;
+  }
   const sheetOn = $("#scrim").classList.contains("on");
   if (e.key === "Escape" && sheetOn) { e.preventDefault(); closeSheet(); return; }
   const t = e.target;

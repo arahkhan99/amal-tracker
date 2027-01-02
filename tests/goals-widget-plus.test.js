@@ -167,10 +167,11 @@ describe("applyGoalsQueue (the app's merge)", () => {
     expect(S.days[TODAY].gu).toBe(ahead + 1);
     expect(S.days[TODAY].u).toBeGreaterThan(ahead);
     expect(S.days[TODAY].first).toBe(+NOWD - 60000);
-    // a normal clock: stamped at the merge
+    // a normal clock: stamped with the tap's time (final review #4), not the merge's
     const S2 = withGoals();
     applyGoalsQueue(S2, [entry("b", "gc", "plus")], { now: new Date(+NOWD + 7000) });
-    expect(S2.days[TODAY].gu).toBe(+NOWD + 7000);
+    expect(S2.days[TODAY].gu).toBe(+NOWD + 1000);
+    expect(S2.days[TODAY].gs.gc).toEqual([+NOWD + 1000, 1]);
     // the cloud merge then keeps the widget's number over an older copy
     const older = { g: { gc: 0 }, gu: +NOWD };
     expect(GD.mergeDayG(S2.days[TODAY], older).g.gc).toBe(1);

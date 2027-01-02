@@ -26,7 +26,7 @@
  * on a timer. Status is never colour alone: met is a filled disc with a tick, exceeded the same inside a gold ring, not
  * met an empty ring with an arc, not counted a dotted ring; every mark has its words in the row's label.
  */
-import { S, UI, A, NOW, todayKey, commit, openSheet as openSheetRaw, closeSheet, toast, render } from "../app.js";
+import { S, A, NOW, todayKey, commit, openSheet as openSheetRaw, closeSheet, toast, render } from "../app.js";
 import { dkey, parseKey, addDays, esc, MON, MON3 } from "../util.js";
 import { weekDates } from "../times.js";
 import { GOALS as G, COMMON, prayerName, READ } from "../strings.js";

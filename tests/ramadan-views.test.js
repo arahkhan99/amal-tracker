@@ -114,6 +114,16 @@ describe("logging the fast", () => {
     toasts.at(-1)[1].undo();
     expect(S.qada.fasts).toBe(0);
   });
+  it("Sadaqat al-Fitr given: stamped (store.setFitr), so another phone's later edit of the day keeps it", () => {
+    clock.now = new Date(2027, 2, 6, 10);
+    const key = "2027-03-06";
+    A.rmFitr(key);
+    expect(S.days[key].fitr).toBe(true);
+    expect(S.days[key].at["v:fitr"]).toBeGreaterThan(0);
+    const other = { prayers: { Dhuhr: "ontime" }, amal: {}, note: "", u: S.days[key].u + 1000 };
+    expect(store.mergeDay(S.days[key], other).fitr).toBe(true);
+    expect(store.mergeDay(other, S.days[key]).fitr).toBe(true);
+  });
   it("the hayd reason is offered only while excused days are on", () => {
     S.settings.excusedDays = false;
     A.rmFastSheet("2027-02-19");

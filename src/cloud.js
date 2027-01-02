@@ -777,10 +777,12 @@ export const HIJRI_MONTHS = 3, HIJRI_EVERY = 12 * 3600e3;
 /**
  * Fetch a committee's newest months (HIJRI_MONTHS: the month now, the one before and one an editor set ahead) and (signed in) whether
  * this user can edit them, and add them to the cache (older months stay as cached). Quiet on failure: the cache stays.
- * Reading every month document on every start grew with each month (review finding 11).
+ * Reading every month document on every start grew with each month (review finding 11). Nothing is read while the
+ * under-13 age screen stands (age.uploadsBlocked: Zad contacts no server then); the cached months stay.
  */
 export async function refreshHijriCommittee(id) {
   if (!id || !(cloud.available || cloud.user)) return false; // signed out too (the months are public), once Firebase is set up
+  if (uploadsBlocked()) return false; // under 13 (age.js)
   try {
     const { fs, db } = await firebase();
     const user = cloud.user; // the committee document (its editors) is for signed-in users only; the months are public

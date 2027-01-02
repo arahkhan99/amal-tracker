@@ -2,9 +2,9 @@ import { PRAYERS, dkey, ymKey, roundCoord, parseKey, addDays } from "./util.js";
 import { DEED_NAME, DEED_HINT } from "./strings.js";
 import { DEFAULT_MADHHAB, MADHHABS, asrMethod, madhhabOf, witrInQada, sunnahFor, sunnahAllowed, itemById, chipLabel, tierLabel, witrLabel, witrRule, DAY_NAFL } from "./rules/madhhab.js";
 import { defaultFeatures, normalizeFeatures } from "./features.js";
-import { mergeTb, tbChanged } from "./tasbih.js";
-import { normalizeGoals, mergeGoals, mergeDayG, dayGChanged } from "./goals-data.js";
-import { ramadanInfo, ramadanOn, FAST_STATUSES, FAST_REASONS } from "./ramadan.js";
+import { mergeTb } from "./tasbih.js";
+import { normalizeGoals, mergeGoals, mergeDayG } from "./goals-data.js";
+import { ramadanInfo, ramadanOn, previewOn, FAST_STATUSES, FAST_REASONS } from "./ramadan.js";
 
 const KEY = "amal-tracker-v1";
 /** Data version. 2 = madhhab, new statuses, sunnah logging, Witr, excused days, feature modules (Nov 2026). */
@@ -293,7 +293,7 @@ export function flushSave() {
 }
 
 /* ---------- edit stamps ----------
- * Every merge stamp (S.updatedAt, day.u, day.at[...], day.tbu, day.gu, goal u) goes through nextStamp: the later of the
+ * Every merge stamp (S.updatedAt, day.u, day.at[...], day.tbu / tbs, day.gu / gs, goal u) goes through nextStamp: the later of the
  * clock and one past the stamp it replaces. So after a clock that was ahead is put right, a new edit still comes out
  * later than the one it replaces (it used to lose to it in the cloud merge, review finding 3). */
 export const nextStamp = (prev, now = Date.now()) => Math.max(Number(now) || 0, (Math.abs(Number(prev)) || 0) + 1);
@@ -306,8 +306,11 @@ export function touchDay(day, now = Date.now()) { if (day) day.u = nextStamp(day
  *   "Fajr" ... "Isha"  day.at[p] (also "made up at")      "Witr" day.at.Witr      "x" (excused day) day.at.x
  *   "n" (note) day.at.n                                    "s:<sunnah id>" the value itself: day.sunnah[id] = ms
  *   "r:<prayer>" the value itself: day.remember[p] = ms    "a:<deed id>" day.amal[id].t
+ *   "v:fast" a Ramadan day's fast (fast, fastWhy, fastAuto) day.at["v:fast"]      "v:fitr" Sadaqat al-Fitr day.at["v:fitr"]
  * (a cleared sunnah chip, remembrance or deed: day.at["s:<id>"] / ["r:<p>"] / ["a:<id>"] = -ms). Older app versions
- * read those values by truthiness (true or a time) and never see the stamps. `after`: a stamp the new one must pass
+ * read those values by truthiness (true or a time) and never see the stamps. The day's own values ("v:") have a
+ * prefix because a version from before them reads a key without one as a prayer's; one with a prefix it doesn't know it
+ * leaves alone (the copy edited last keeps it). `after`: a stamp the new one must pass
  * (restoreDay). Also moves day.u on. Returns the day.
  */
 /** A field's stamp as stored (see markKey): pass it as markKey's `after` when the value is changed first. */
@@ -412,8 +415,11 @@ export function applyGender(S, g, { todayKey: key, excusedPrayers = [], undoHome
  *   reads?: { hizb: true, mulk: true, kahf: true, manzil: true, yasinAm: true, yasinPm: true, durud: true } // readings done in Read and the readers (setRead, backfillReads; points.readsByDay)
  *   quran?: { pages: ["indopak15:12"], sec: { [phone]: s }, manual: [{ id, unit, n, at, e } | { id, del }] } // Qurʾān goal reading (src/quran-goal.js, mergeQuranDay)
  *   tb?: { "fatimah.subhan": 33, ... }, tbu?: ms  // tasbīh counts of the day by unit, and when they changed (src/tasbih.js, mergeTb)
+ *   tbs?: { "fatimah.subhan": [ms, 33] }  // each unit's own stamp, with the count it stamped (src/tasbih.js)
  *   tba?: { "three.durud": 300, "c-k3f9": 33, ... } // the tasbīh amounts that day was said at (src/tasbih.js), merged with tb
  *   g?: { [goalId]: n }, gu?: ms       // personal goals' numbers entered by hand, and when they changed (src/goals-data.js, mergeDayG)
+ *   gs?: { [goalId]: [ms, n] }         // each goal's own stamp, with the number it stamped (src/goals-data.js)
+ *   fast?, fastWhy?, fastAuto?, fitr?  // a Ramadan day's fast and Sadaqat al-Fitr (src/ramadan.js; setFast, setFitr)
  *   first?: ms                        // when the user first logged anything for this day; set once (markLogged)
  *   u: ms                              // last edit, for cloud merges
  * }
@@ -537,8 +543,17 @@ export function setFast(S, key, status, why = null, now = new Date(), { auto = f
     if (status === "notFasting") day.fastWhy = FAST_REASONS.includes(why) ? why : "other"; else delete day.fastWhy;
     if (auto) day.fastAuto = true; else { delete day.fastAuto; markLogged(day, now); }
   } else { delete day.fast; delete day.fastWhy; delete day.fastAuto; }
-  day.u = Date.now();
+  markKey(day, "v:fast", !!status, now.getTime()); // its own stamp, so another phone's later edit of the day keeps it
+  touchDay(day);
   return true;
+}
+/** Sadaqat al-Fitr given (or not) on day `key` (day.fitr), stamped for the merge. A user log (day.first). Caller commits. */
+export function setFitr(S, key, on, now = new Date()) {
+  const day = ensureDay(S, key);
+  if (on) { day.fitr = true; markLogged(day, now); } else delete day.fitr;
+  markKey(day, "v:fitr", !!on, now.getTime());
+  touchDay(day);
+  return day;
 }
 /** The fast logged for a day: { status: "fasted" | "notFasting" | null, why }. */
 export function fastOf(S, key) {
@@ -617,7 +632,8 @@ export function setExcusedDay(S, key, on, now = new Date(), { keepFast = false }
     day.excused = true;
     for (const p of PRAYERS) if (day.prayers[p] === "missed") setPrayer(S, key, p, null, now);
     if (day.witr === "missed") setWitr(S, key, null, now);
-    if (!day.fast && ramadanOn(S)) setFast(S, key, "notFasting", "hayd", now, { auto: true });
+    // not in the hidden Ramadan preview: its Ramadan days are pretend, and a make-up fast would be real (and sync)
+    if (!day.fast && ramadanOn(S) && !previewOn()) setFast(S, key, "notFasting", "hayd", now, { auto: true });
   } else {
     delete day.excused;
     if (day.fastAuto && !keepFast) setFast(S, key, null, null, now, { auto: true });
@@ -950,10 +966,12 @@ export function lastDetail(S, id, beforeKey, strict = true) {
  *
  * DAYS (mergeDay), each field by its own stamp in day.at (markKey): a prayer by at[p] (when it was logged; minus when
  *   it was cleared, a tombstone), Witr (with witrQ / witrAuto) by at.Witr, the excused flag by at.x, the note by at.n,
- *   each sunnah chip by at["s:<id>"], each good deed by at["a:<id>"], each remembrance by at["r:<prayer>"]. So a prayer
+ *   each sunnah chip by at["s:<id>"], each good deed by at["a:<id>"], each remembrance by at["r:<prayer>"], a Ramadan
+ *   day's fast (fast, fastWhy, fastAuto) by at["v:fast"], Sadaqat al-Fitr by at["v:fitr"]. So a prayer
  *   logged on one phone and another prayer, a deed or a note on the other, on the same day, all stay. day.first keeps the
  *   earlier stamp, day.quran and day.reads join both copies (reads minus the ones unticked since, clearedReads), day.tb
- *   (with day.tba) by tbu (src/tasbih.js mergeTb: the later phone's count of the same unit wins, by design), day.g by gu.
+ *   unit by unit (day.tbs, else tbu; src/tasbih.js mergeTb: the later phone's count of the same unit wins, by design;
+ *   day.tba with the later tbu), day.g goal by goal (day.gs, else gu; src/goals-data.js mergeDayG).
  *   Fields this version doesn't know come from the copy edited last (day.u).
  *   Older app versions don't stamp: a field neither copy stamped is taken from the copy edited last (day.u), exactly as
  *   before; a field whose value disagrees with its stamp was changed by such a version after the stamp, so it counts as
@@ -964,11 +982,12 @@ export function lastDetail(S, id, beforeKey, strict = true) {
  * EVERYTHING ELSE (profile, settings, the deeds list, make-ups, excused mode, ...) is merged three ways against `base`,
  *   what the cloud held at this phone's last sync (syncBase, kept by cloud.js with what it last saw): a field changed on
  *   one side only is taken from that side; changed on both, from the side saved last (S.updatedAt). settings.features,
- *   settings.tasbih and settings.provisions go key by key, the deeds list (S.amalList) and the custom tasbīhāt
+ *   settings.tasbih, settings.provisions and settings.ramadan go key by key, the deeds list (S.amalList) and the custom tasbīhāt
  *   (settings.tasbih.custom) item by item by id, so adding, renaming or removing one on each phone all stay.
  *   Make-up balances: base + both phones' changes. A prayer marked missed adds to its balance on the phone that marked
  *   it, so the balance is corrected by the merged days' missed prayers (missCounts): a Fajr marked missed on both
- *   phones counts once, and a missed one changed to prayed on the other phone comes off again. The make-up logs (month,
+ *   phones counts once, and a missed one changed to prayed on the other phone comes off again. The make-up fasts the
+ *   same way, by the Ramadan days logged not fasting (from a base that counted them: miss.fasts). The make-up logs (month,
  *   day, added) add both phones' changes for the days the base covers, else keep the higher number.
  *   Without a base (first sync of this account on this phone, or after the record was lost): `prefer` ("local" |
  *   "remote", see firstSyncChoice; else the side saved last) wins each field that differs, lists join by id, the logs
@@ -1090,13 +1109,17 @@ function mergeList3(a, b, base, hasBase, aWins) {
 /* ----- make-ups ----- */
 export const QADA_BAL = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha", "Witr", "fasts"];
 const QADA_LOGS = ["monthLog", "dayLog", "addedLog"];
-/** The missed prayers the days hold, per make-up balance (their +1 on the phone that marked them): { Fajr, ..., Witr }. */
+/**
+ * The missed prayers the days hold, per make-up balance (their +1 on the phone that marked them): { Fajr, ..., Witr,
+ * fasts } (fasts: the Ramadan days logged not fasting, setFast).
+ */
 export function missCounts(days) {
-  const m = { Fajr: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0, Witr: 0 };
+  const m = { Fajr: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0, Witr: 0, fasts: 0 };
   for (const d of Object.values(isObj(days) ? days : {})) {
     if (!isObj(d)) continue;
     if (isObj(d.prayers)) for (const p of PRAYERS) if (d.prayers[p] === "missed") m[p]++;
     if (d.witr === "missed" && d.witrQ) m.Witr++;
+    if (d.fast === "notFasting") m.fasts++;
   }
   return m;
 }
@@ -1149,20 +1172,23 @@ function mergeLog(a, b, z, logFrom, hasBase, isMonth) {
 }
 /**
  * S.qada of two copies: each balance is base + this phone's change + the other's, corrected by the merged days'
- * missed prayers (a miss both phones counted counts once; one undone on the other phone comes off). Without a base:
- * the preferred side's balance, corrected the same way for the days the other side brought. Logs: mergeLog. Other
- * fields (goal, fastGoal, ...): three ways.
+ * missed prayers and not-fasting days (a miss both phones counted counts once; one undone on the other phone comes off).
+ * Without a base: the preferred side's balance, corrected the same way for the days the other side brought. The fasts
+ * are corrected only with counts that include them (a base or a cloud count from before miss.fasts: as before, not
+ * corrected). Logs: mergeLog. Other fields (goal, fastGoal, ...): three ways.
  */
 function mergeQada(L, R, base, aWins, miss) {
   const a = isObj(L.qada) ? L.qada : {}, b = isObj(R.qada) ? R.qada : {};
   const hasBase = isObj(base?.qada), z = hasBase ? base.qada : {};
   const own = Object.fromEntries([...QADA_BAL, ...QADA_LOGS].map(k => [k, () => undefined]));
   const out = merge3Obj(a, b, z, hasBase, aWins, own);
+  const fin = v => typeof v === "number" && Number.isFinite(v);
   for (const k of QADA_BAL) {
-    const p = k === "fasts" ? null : k;
-    const mM = p ? miss.merged[p] || 0 : 0, mA = p ? miss.local[p] || 0 : 0, mB = p ? miss.remote[p] || 0 : 0;
-    const v = hasBase ? num(a[k]) + num(b[k]) - num(z[k]) + (mM - mA - mB + (p ? num(base.miss?.[p]) : 0))
-      : aWins ? num(a[k]) + (mM - mA) : num(b[k]) + (mM - mB);
+    const mM = num(miss.merged?.[k]), mA = num(miss.local?.[k]), mB = num(miss.remote?.[k]), mZ = num(base?.miss?.[k]);
+    // prayers: always counted; fasts: only once the other side's count (and the base's) has them
+    const known = k !== "fasts" || (fin(miss.remote?.[k]) && (!hasBase || fin(base?.miss?.[k])));
+    const v = hasBase ? num(a[k]) + num(b[k]) - num(z[k]) + (known ? mM - mA - mB + mZ : 0)
+      : aWins ? num(a[k]) + (mM - mA) : num(b[k]) + (known ? mM - mB : 0);
     out[k] = Math.max(0, Math.round(v));
   }
   for (const k of QADA_LOGS) out[k] = orderLike(mergeLog(a[k], b[k], hasBase ? z[k] : null, base?.logFrom, hasBase, k === "monthLog"), (aWins ? a : b)[k]);
@@ -1206,18 +1232,32 @@ const FIELD = {
     get: (d, id) => { const v = d.amal?.[id]; if (!isObj(v)) return undefined; const { t, ...rest } = v; return rest; },
     stamp: (d, id, k) => (isObj(d.amal?.[id]) ? tsOf(d.amal[id].t) ?? d.at?.[k] : d.at?.[k]),
   },
+  v: { get: (d, id) => DAY_VALUES[id].get(d), stamp: (d, id, k) => d.at?.[k] },
 };
-/** The field of a stamp key: ["p", "Fajr"], ["Witr"], ["x"], ["n"], ["s", id], ["a", id], ["r", prayer]; null if unknown. */
+/** The day's own values stamped as "v:<id>" (group v): get = the content, put = write it (undefined: remove it). */
+const DAY_VALUES = {
+  fast: {
+    get: d => (d.fast ? { fast: d.fast, ...(d.fastWhy ? { fastWhy: d.fastWhy } : {}), ...(d.fastAuto ? { fastAuto: d.fastAuto } : {}) } : undefined),
+    put: (o, v) => { delete o.fast; delete o.fastWhy; delete o.fastAuto; if (v) Object.assign(o, clone(v)); },
+  },
+  fitr: { get: d => (d.fitr ? true : undefined), put: (o, v) => { if (v) o.fitr = true; else delete o.fitr; } },
+};
+/** The field of a stamp key: ["p", "Fajr"], ["Witr"], ["x"], ["n"], ["s", id], ["a", id], ["r", prayer], ["v", "fast"];
+ *  null if unknown (a newer version's: left as the copy edited last has it). */
 function fieldOf(k) {
   const i = k.indexOf(":");
-  if (i > 0) { const g = k.slice(0, i); return FIELD[g] && g !== "p" ? [g, k.slice(i + 1)] : null; }
+  if (i > 0) {
+    const g = k.slice(0, i), id = k.slice(i + 1);
+    if (g === "v") return Object.prototype.hasOwnProperty.call(DAY_VALUES, id) ? ["v", id] : null;
+    return FIELD[g] && g !== "p" ? [g, id] : null;
+  }
   if (k === "Witr" || k === "x" || k === "n") return [k];
   return ["p", k];
 }
 const rawStamp = (d, g, id, k) => FIELD[g]?.stamp(d, id, k);
 /** The keys of every field either copy has (values or stamps). */
 function fieldKeys(list) {
-  const keys = new Set(["Witr", "x", "n"]);
+  const keys = new Set(["Witr", "x", "n", ...Object.keys(DAY_VALUES).map(id => "v:" + id)]);
   for (const d of list) {
     for (const p of Object.keys(isObj(d.prayers) ? d.prayers : {})) keys.add(p);
     for (const [m, g] of [["remember", "r"], ["sunnah", "s"], ["amal", "a"]]) for (const id of Object.keys(isObj(d[m]) ? d[m] : {})) keys.add(`${g}:${id}`);
@@ -1255,6 +1295,7 @@ function putField(out, g, id, v, w, k, s, always) {
   else if (g === "Witr") { delete out.witr; delete out.witrQ; delete out.witrAuto; if (v) { out.witr = v.witr; if (v.witrQ) out.witrQ = v.witrQ; if (v.witrAuto) out.witrAuto = v.witrAuto; } }
   else if (g === "x") { if (v) out.excused = true; else delete out.excused; }
   else if (g === "n") out.note = v;
+  else if (g === "v") DAY_VALUES[id].put(out, v);
   else {
     const map = g === "r" ? "remember" : g === "s" ? "sunnah" : "amal";
     if (present) {
@@ -1303,15 +1344,12 @@ export function mergeDay(a, b, gone) {
   }
   // day.reads (the readings Provisions count): both copies', minus the ones unticked since
   if (a.reads || b.reads || gone) { const r = joinReads(a.reads, b.reads, gone); if (Object.keys(r).length) out.reads = r; else delete out.reads; }
-  // day.tb (tasbīh counts) by their own stamp; day.tba (that day's tasbīh amounts) goes with the later tbu
-  if (a.tb || b.tb) { const m = mergeTb(a, b); if (m) { out.tb = m.tb; out.tbu = m.tbu; } }
-  if (a.tba !== undefined || b.tba !== undefined) {
-    const ta = num(a.tbu), tb = num(b.tbu);
-    const src = ta > tb ? a : tb > ta ? b : a.tba === undefined ? b : b.tba === undefined ? a : canonStr(a.tba) >= canonStr(b.tba) ? a : b;
-    if (src.tba !== undefined) out.tba = clone(src.tba); else delete out.tba;
-  }
-  // day.g (numbers entered by hand for personal goals) by their own stamp (gu)
-  if (a.g || b.g) { const m = mergeDayG(a, b); if (m) { out.g = m.g; out.gu = m.gu; } }
+  // day.tb (tasbīh counts) unit by unit by their own stamps, and day.tba (that day's tasbīh amounts) as mergeTb joins
+  // them (the later tbu's; equal: the higher per unit), so both phones keep the same amounts
+  const put = (k, v) => { if (v === undefined || v === null) delete out[k]; else out[k] = v; };
+  if (a.tb || b.tb) { const m = mergeTb(a, b); if (m) { out.tb = m.tb; out.tbu = m.tbu; put("tbs", m.tbs); put("tba", m.tba); } }
+  // day.g (numbers entered by hand for personal goals) goal by goal by their own stamps
+  if (a.g || b.g) { const m = mergeDayG(a, b); if (m) { out.g = m.g; out.gu = m.gu; put("gs", m.gs); } }
   out.u = Math.max(ua, ub);
   if (!same(out, newer)) out.u += 1; // differs from both: an older version (whole days by u) takes it
   return out;
@@ -1380,7 +1418,7 @@ function mergeCore(local, remote, { base = null, prefer = null, remoteMiss = nul
     out.profile = merge3Obj(local.profile, R.profile, Z.profile, hasBase, aWins);
     const sub = (x, y, z) => merge3Obj(x, y, z, hasBase, aWins);
     out.settings = merge3Obj(local.settings, R.settings, Z.settings, hasBase, aWins, {
-      features: sub, provisions: sub,
+      features: sub, provisions: sub, ramadan: sub,
       tasbih: (x, y, z) => merge3Obj(x, y, z, hasBase, aWins, { custom: (p, q, r) => mergeList3(p, q, r, hasBase, aWins) }),
     });
     out.amalList = mergeList3(local.amalList, R.amalList, Z.amalList, hasBase, aWins);
@@ -1407,7 +1445,8 @@ export const FUTURE_SLACK = 10 * 60e3;
  * ahead wrote them, and they would beat every real later edit. cloud.js passes the server's time of the write
  * (savedAt) + FUTURE_SLACK for what it reads, and this phone's own clock + FUTURE_SLACK for its own state (a stamp
  * can't be later than now: it was written while the clock was ahead). Changes `st` in place; returns how many moved.
- * Covers S.updatedAt, goals' u, and each day's u, at[...] (sign kept), tbu, gu and first.
+ * Covers S.updatedAt, goals' u, and each day's u, at[...] (sign kept), tbu, gu, first and each unit's / goal's stamp
+ * (tbs, gs).
  */
 export function clampStamps(st, max, { days = true, main = true, shift = 0, to = max } = {}) {
   if (!isObj(st) || !(max > 0)) return 0;
@@ -1431,6 +1470,8 @@ export function clampStamps(st, max, { days = true, main = true, shift = 0, to =
     // the stamps kept in the values (markKey): a sunnah chip's or remembrance's time, a deed's t
     for (const m of ["sunnah", "remember"]) if (isObj(d[m])) for (const k of Object.keys(d[m])) if (typeof d[m][k] === "number") d[m][k] = cap(d[m][k]);
     if (isObj(d.amal)) for (const v of Object.values(d.amal)) if (isObj(v) && typeof v.t === "number") v.t = cap(v.t);
+    // a tasbīh unit's or a goal's own stamp: [ms, count]
+    for (const m of ["tbs", "gs"]) if (isObj(d[m])) for (const v of Object.values(d[m])) if (Array.isArray(v) && typeof v[0] === "number") v[0] = cap(v[0]);
   }
   return n;
 }

@@ -34,6 +34,10 @@
  *                                       A unit undone back to 0 stays, as 0, so a merge can't bring its count back.
  *   S.days[key].tbu = ms                when tb last changed: tb's own clock for the merge (day.u moves too, so an
  *                                       older app version, which merges whole days by u, still takes the new counts).
+ *   S.days[key].tbs = { "<unit>": [ms, n] }   each unit's own stamp, with the count it stamped (1 Jan 2027; addCount
+ *                                       writes it for every unit of the day, with tbu for one that has none yet). A
+ *                                       count changed since by an older version (which doesn't stamp units) no longer
+ *                                       matches it, so that unit goes by tbu, as before.
  *   S.days[key].tba = { "<unit>": n | [n, rounds] }   the amounts in effect that day (1 Jan 2027), for the units in
  *                                       tb only: a preset step only when not its default (Durūd 300), a custom tasbīh
  *                                       always (n its target, [n, rounds] with rounds over 1, 0 a free count). Written
@@ -50,10 +54,12 @@
  *   rule of the night readings (reading.itemDayKey). The tasbīh after a late ʿIshāʾ stays with that evening, and a
  *   counter in use at midnight doesn't drop back to 0 half way through a round.
  *
- * MERGE (mergeTb, called by store.mergeCore for each day): tb has its own stamp (tbu). Of two copies of a day's tb,
- *   the one with the later tbu wins for every unit both have; a unit only one copy has is kept (counting on two
- *   phones offline: neither phone's dhikr is lost); with equal stamps the higher count per unit. Not "max per unit"
- *   always: Undo lowers a count, and the cloud still holds the count from before the Undo, which max would put back.
+ * MERGE (mergeTb, called by store.mergeDay for each day): each unit has its own stamp (tbs). Of two copies of a day's
+ *   tb, the later stamp wins for each unit both have (one copy without a stamp for it, counts from before tbs: the copy
+ *   with the later tbu, as before); a unit only one copy has is kept (counting on two phones offline: neither phone's
+ *   dhikr is lost); with equal stamps the higher count. So Tasbīh Fātimah on one phone and Durūd on the other, the same
+ *   day, both stay. Not "max per unit" always: Undo lowers a count, and the cloud still holds the count from before
+ *   the Undo, which max would put back.
  *   Two phones counting the same unit offline on the same day: the later phone's count of that unit wins (counts
  *   can't be summed without a count per phone, which isn't worth its size). tba goes whole with the later tbu (an
  *   amount stamp bumps tbu too); with equal stamps the two are joined, the higher number per unit (symmetric). A copy
@@ -83,6 +89,7 @@
  */
 import { timesFor } from "./times.js";
 import { dkey, addDays } from "./util.js";
+import { pickEntry } from "./goals-data.js";
 
 /** The presets, in list order. counts: "set" (the whole set is one good deed) or "step" (each step is one). */
 export const PRESETS = [
@@ -226,9 +233,12 @@ export function stampAmounts(S, key, now = Date.now()) {
   if (!isObj(day) || !isObj(day.tb)) return false;
   const next = amountsNow(S, day.tb);
   if (isObj(day.tba) && canon(tbaOf(day)) === canon(next)) return false;
-  day.tba = next; day.tbu = now; day.u = now;
+  // never back past the stamps they replace (a clock that was ahead, put right), as every merge stamp (store.nextStamp)
+  day.tba = next; day.tbu = nextStamp(day.tbu, now); day.u = nextStamp(day.u, now);
   return true;
 }
+/** store.nextStamp (not imported: the store imports this module): the later of `now` and one past `prev`. */
+const nextStamp = (prev, now) => Math.max(Number(now) || 0, (Math.abs(Number(prev)) || 0) + 1);
 /**
  * Before an amount or a custom target changes: every day with counts but no stored amounts (from before tba) keeps
  * the amounts of the moment, the ones it has been counted at so far, so the change doesn't re-count it. No stamp:
@@ -342,14 +352,23 @@ export function addCount(S, unit, delta, key, now = Date.now()) {
   if (delta < 0 && !had) return 0;
   const day = (S.days[key] ||= { prayers: {}, amal: {}, note: "" });
   const n = Math.max(0, (had || 0) + Math.trunc(delta));
-  day.tb = { ...(isObj(day.tb) ? day.tb : {}), [unit]: n };
+  // each unit's own stamp (day.tbs, the merge): the day's other units keep theirs (with tbu when they have none yet)
+  const prev = isObj(day.tb) ? day.tb : {}, tbu = Number(day.tbu) || 0, tbs = {};
+  for (const u of Object.keys(prev)) {
+    if (u === unit) continue;
+    const s = unitStamp(day, u) ?? tbu;
+    if (s > 0) tbs[u] = [s, cleanCount(prev[u])];
+  }
+  // stamps never go back: after a clock that was ahead is put right, the new count is still the later one (merge)
+  tbs[unit] = [laterStamp(unitStamp(day, unit) ?? (unit in prev ? tbu : 0), now), n];
+  day.tb = { ...prev, [unit]: n };
+  day.tbs = tbs;
   if (isObj(day.tba)) {
     const a = tbaOf(day), v = amountNow(settingsOf(S), unit);
     if (v === undefined) delete a[unit]; else a[unit] = v;
     day.tba = a;
   } else day.tba = amountsNow(S, day.tb);
-  // stamps never go back: after a clock that was ahead is put right, the new count is still the later one (merge)
-  day.tbu = laterStamp(day.tbu, now);
+  day.tbu = Math.max(laterStamp(day.tbu, now), tbs[unit][0]);
   day.u = laterStamp(day.u, now);
   return n;
 }
@@ -529,26 +548,39 @@ function joinTba(x, y) {
   return out;
 }
 /**
- * Two copies of a day's counts joined (see the header): { tb, tbu, tba? }, or null when neither copy has any.
- * Symmetric: mergeTb(a, b) and mergeTb(b, a) give the same, so two phones merging the same copies agree. tba (the
- * day's amounts) is the later tbu's copy (with equal stamps both joined); left out when that copy has none.
+ * Two copies of a day's counts joined (see the header): { tb, tbu, tbs?, tba? }, or null when neither copy has any.
+ * Symmetric: mergeTb(a, b) and mergeTb(b, a) give the same, so two phones merging the same copies agree. Each unit by
+ * its own stamp (unitStamp) when both copies have one, else by tbu as before; tbs only when a copy has some (then for
+ * every unit: the winner's stamp, or its copy's tbu). tba (the day's amounts) is the later tbu's copy (with equal
+ * stamps both joined); left out when that copy has none.
  */
 export function mergeTb(a, b) {
   const ta = isObj(a?.tb) ? a.tb : null, tb = isObj(b?.tb) ? b.tb : null;
   if (!ta && !tb) return null;
-  const ua = Number(a?.tbu) || 0, ub = Number(b?.tbu) || 0, out = {};
+  const ua = Number(a?.tbu) || 0, ub = Number(b?.tbu) || 0, out = {}, st = {};
+  const stamped = (ta && isObj(a.tbs)) || (tb && isObj(b.tbs));
   for (const u of [...new Set([...Object.keys(ta || {}), ...Object.keys(tb || {})])].sort()) {
     const x = ta && u in ta ? cleanCount(ta[u]) : null, y = tb && u in tb ? cleanCount(tb[u]) : null;
-    out[u] = x == null ? y : y == null ? x : ua > ub ? x : ub > ua ? y : Math.max(x, y);
+    const [v, s] = pickEntry(x, y, x == null ? null : unitStamp(a, u), y == null ? null : unitStamp(b, u), ua, ub);
+    out[u] = v;
+    if (stamped && s > 0) st[u] = [s, v];
   }
   // a copy with no counts has no say in the amounts either
   const xa = ta ? tbaOf(a) : null, xb = tb ? tbaOf(b) : null;
   const tba = !ta ? xb : !tb ? xa : ua > ub ? xa : ub > ua ? xb : joinTba(xa, xb);
-  return tba ? { tb: out, tbu: Math.max(ua, ub), tba } : { tb: out, tbu: Math.max(ua, ub) };
+  const m = { tb: out, tbu: Math.max(ua, ub) };
+  if (stamped) m.tbs = st;
+  if (tba) m.tba = tba;
+  return m;
 }
-/** Whether a merged { tb, tbu, tba? } differs from what day `d` holds. */
-export const tbChanged = (d, m) => !!m && (canon(m.tb) !== canon(isObj(d?.tb) ? d.tb : null) || m.tbu !== (Number(d?.tbu) || 0)
-  || !!m.tba !== !!tbaOf(d) || canon(m.tba) !== canon(tbaOf(d)));
+/**
+ * A unit's own stamp on day `d` (ms), or null: none, or the count it stamped isn't the count there now (an older app
+ * version, which doesn't stamp units, changed it since: it goes by tbu then, as before).
+ */
+export function unitStamp(d, u) {
+  const s = isObj(d?.tbs) ? d.tbs[u] : undefined;
+  return Array.isArray(s) && Number.isFinite(s[0]) && s[0] > 0 && isObj(d.tb) && u in d.tb && cleanCount(d.tb[u]) === s[1] ? s[0] : null;
+}
 
 /* ---------- custom tasbīhāt ---------- */
 const newId = () => (Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).replace(/[^a-z0-9]/g, "");

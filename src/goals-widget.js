@@ -243,8 +243,9 @@ const byTime = (a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 /**
  * Apply goals queue entries to S (pure apart from S). seen: [[id, seenAt]] from earlier merges (never applied twice).
  * A "plus" adds its step to the goal's hand-entered number on its day, a "tick" sets it to 1 when it is 0 (already
- * ticked: a no-op, still merged), both through GD.setManual stamped now (day.gu / day.u only move forward, so the
- * cloud merge keeps them); the day's first log (day.first) is the tap's time, as a prayer log from a widget.
+ * ticked: a no-op, still merged), both through GD.setManual stamped with the tap's time (e.at, at most now; the goal's
+ * stamp, day.gu and day.u only move forward); the day's first log (day.first) is the tap's time, as a prayer log from a
+ * widget.
  * Refused (and cleared): malformed; "unknown": no such goal, deleted, not entered by hand, or not running that day;
  * "future": a day after tomorrow (a broken clock).
  * Returns { processed (ids to clear), applied, refused: [{ id, reason }], changed, seen }.
@@ -275,7 +276,9 @@ export function applyGoalsQueue(S, entries, { seen = [], now = new Date() } = {}
     const before = GD.manualOn(S, g.id, e.day);
     if (e.op === "tick" && before > 0) { done(e); continue; }
     const hadFirst = S.days?.[e.day]?.first > 0;
-    GD.setManual(S, g.id, e.day, e.op === "tick" ? 1 : before + e.delta, stamp);
+    // stamped with the tap's time (never after this merge; setManual never goes back past the stamp it replaces), so
+    // a number entered later on another phone stays the later one in the cloud merge
+    GD.setManual(S, g.id, e.day, e.op === "tick" ? 1 : before + e.delta, Math.min(e.at, stamp));
     const d = S.days[e.day];
     if (!hadFirst && d.first > 0 && e.at < d.first) d.first = e.at;
     changed = true;

@@ -19,8 +19,10 @@ import "../css/ramadan.css";
 import { S, A, NOW, todayKey, commit, toast, openSheet, closeSheet, render } from "../app.js";
 import * as store from "../store.js";
 import { timesFor } from "../times.js";
-import { dkey, addDays, parseKey, fmt12, esc, DOW, MON } from "../util.js";
-import { RAMADAN as R, COMMON, TODAY, APP, WEEK_UI } from "../strings.js";
+import { addDays, parseKey, fmt12, esc, DOW, MON } from "../util.js";
+import { RAMADAN as R, COMMON, TODAY, APP, WEEK_UI, SETTINGS_X } from "../strings.js";
+import { isNative, notificationsGranted, requestNotifications } from "../platform.js";
+import { reschedule } from "../notify.js";
 import { ramadanNow, ramadanInfo, ramadanOn, ramadanSettings, suhoorEnd, SUHOOR_MARGINS, SUHOOR_MARGIN_ON, inSeason, isEid, shawwalDay, dailyCard, fitrDue, ramadanKeys, fastsSummary, previewShiftFor, setPreviewShift, previewOn, ramadanHijri, FAST_REASONS } from "../ramadan.js";
 import { contentOn, loadRamadanContent, ramadanContent, dayCard, dua, eidCard, line } from "../ramadan-content.js";
 import { committeeById } from "../hijri-committees.js";
@@ -143,8 +145,7 @@ function fitrCard(now, key) {
 }
 /** "I've given it": day.fitr on today, and the Charity deed ticked (one good deed, as any charity that day). */
 A.rmFitr = (key = todayKey()) => {
-  const snap = snapshotDays(S, key), day = store.ensureDay(S, key);
-  day.fitr = true; store.markLogged(day, NOW()); day.u = Date.now();
+  const snap = snapshotDays(S, key), day = store.setFitr(S, key, true, NOW()); // stamped: another phone's edit keeps it
   if (S.amalList.some(a => a.id === "sadaqah") && !day.amal.sadaqah?.done) store.setAmal(S, key, "sadaqah", true, R.fitrTitle);
   commit(); toast(R.fitrDone, undoOf(snap));
 };
@@ -291,11 +292,18 @@ export function ramadanSummaryCard(now = NOW()) {
 /* ---------- Settings → Ramadan ---------- */
 /** Whether Settings shows Ramadan now: from 15 Shaʿbān until Eid day (ramadan.inSeason), or with the preview on. */
 export const ramadanSettingsShown = (now = NOW()) => inSeason(now) || previewOn();
-A.rmSet = (k, v) => {
+A.rmSet = async (k, v) => {
   const r = (S.settings.ramadan ||= {});
   if (k === "mode") r.mode = r.mode === "off" ? "auto" : "off";
   else r[k] = typeof v === "boolean" ? v : !ramadanSettings(S)[k];
   commit();
+  // a reminder switched on (or Ramadan mode, with its reminders): ask for notifications when they aren't allowed yet,
+  // as Settings → Reminders' switches do (the user's own tap)
+  const s = ramadanSettings(S), any = s.suhoorAlert || s.iftarAlert || s.oddNights;
+  const on = k === "mode" ? s.mode !== "off" && any : ["suhoorAlert", "iftarAlert", "oddNights"].includes(k) && s[k];
+  if (on && isNative() && !(await notificationsGranted())) {
+    if (await requestNotifications()) reschedule(S); else toast(SETTINGS_X.notifDenied);
+  }
 };
 /** The suhūr margin: no argument switches it on (SUHOOR_MARGIN_ON) or off; 5 / 10 / 15 picks the minutes. */
 A.rmMargin = n => {
@@ -347,7 +355,7 @@ function applyPreview(n) {
 A.rmPreview = n => {
   if (!applyPreview(n)) return;
   writePv({ unlocked: true, n });
-  commit(); // redraws, and plans the reminders for the pretend dates (this run only)
+  commit(); // redraws; the reschedule plans no Ramadan reminders while the preview is on (pretend dates: notify.js)
   A.rmPreviewSheet();
 };
 A.rmPreviewStep = d => { const cur = pv().n; const n = cur === "eid" ? 30 : cur == null ? 1 : cur; A.rmPreview(Math.max(0, Math.min(30, n + d))); };

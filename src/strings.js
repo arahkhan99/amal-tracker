@@ -1890,7 +1890,7 @@ export const GOALS = {
     durud: "Counted from the durūd count in Good deeds and the Tasbīh counter.",
     tasbih: "Counted by the Tasbīh counter.",
     makeup: "Counted from the make-ups you mark in Make-ups.",
-    fast: "Tick it on Today’s Good deeds, or later from the calendar. A make-up fast counts too.",
+    fast: "Tick it on Today’s Good deeds, or later from the calendar. A make-up or Ramadan fast counts too.",
     mutalaah: "Add your study on Today’s Good deeds, or later from the calendar.",
     custom: "Name it, choose a unit, and add it on Today’s Good deeds.",
   },

@@ -515,7 +515,9 @@ describe("the backup stays small", () => {
     }
     const docs = yearDocs(S.days);
     const max = Math.max(...docs.map(x => byteSize(x.json)));
-    expect(max).toBeLessThan(80 * 1024); // a year of five daily goals entered by hand ≈ 65 KB: far under the 700 KB budget
+    // a year of five daily goals entered by hand ≈ 125 KB with each goal's own stamp (day.gs, final review #4; 65 KB
+    // before it): still far under the 700 KB budget
+    expect(max).toBeLessThan(140 * 1024);
     const perDay = byteSize(JSON.stringify(S.days[dkey(new Date(2020, 5, 5))].g));
     expect(perDay).toBeLessThan(120);
   });

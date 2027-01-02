@@ -48,14 +48,15 @@ describe("counting", () => {
     expect(tb.positionOf(tb.defOf(S, "fatimah"), tb.countsFor(S, KEY))).toMatchObject({ sets: 1, step: 0, n: 21, inRound: 21 });
   });
 
-  it("stamps tb's own clock and the day's u, and writes nothing else", () => {
+  it("stamps tb's own clock, the unit's own stamp and the day's u, and writes nothing else", () => {
     const S = fresh();
     tb.tap(S, "tahlil", { key: KEY, now: 1767000000000 });
     const d = S.days[KEY];
     expect(d.tbu).toBe(1767000000000);
     expect(d.u).toBe(1767000000000);
     expect(d.first).toBeUndefined(); // not a log of the day (store.markLogged)
-    expect(Object.keys(d).sort()).toEqual(["amal", "note", "prayers", "tb", "tba", "tbu", "u"]);
+    expect(d.tbs).toEqual({ tahlil: [1767000000000, 1] }); // the unit's own stamp, with the count it stamped (merge)
+    expect(Object.keys(d).sort()).toEqual(["amal", "note", "prayers", "tb", "tba", "tbs", "tbu", "u"]);
   });
 
   it("custom: rounds end on every target, the set at target × rounds; a free count never ends", () => {

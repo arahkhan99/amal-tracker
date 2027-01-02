@@ -1,5 +1,5 @@
 /* Forty durūd: list (DL1, numbered rows) and a one-at-a-time reader. */
-import { A, S, NOW, esc, I, T, open, redraw, part, persist, prune, prefs, tickAmal, untickAmal, amalIs, toast, openSheet, headWords, head, info, COMMON, APP, store } from "./core.js";
+import { A, S, NOW, esc, I, T, open, redraw, part, persist, prune, prefs, tickAmal, untickAmal, toast, openSheet, headWords, head, info, COMMON, store } from "./core.js";
 import { DURUD, DURUD_META } from "../../tools/data/durud.js";
 import { commit } from "../../app.js";
 import { TT } from "./strings-tools.js";

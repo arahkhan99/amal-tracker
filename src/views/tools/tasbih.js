@@ -352,7 +352,8 @@ if (typeof document !== "undefined") document.addEventListener("visibilitychange
  * pocket lock on (that is what it is for); elsewhere the buttons set the volume as usual. Native side: the ZadVolume
  * plugin (Android MainActivity.dispatchKeyEvent, only while enabled; iOS the system volume watched with a hidden
  * MPVolumeView and put back after each press, ZadBridgeViewController.swift). It sends "press" events. A press while a
- * sheet is open over the counter, or on the set-done screen, counts nothing. Calls chained, as wake().
+ * sheet is open over the counter, behind the app lock or the age screen, or on the set-done screen, counts nothing
+ * (volumeCounts). Calls chained, as wake().
  */
 let volP = null, volL = null, volQ = Promise.resolve();
 const volumeKeys = on => (volQ = volQ.then(() => volumeNow(on)).catch(() => {}));
@@ -370,11 +371,14 @@ async function volumeNow(on) {
     }
   } catch (e) { console.warn("tasbih volume", e); } // an older native build without the plugin: the buttons set the volume
 }
-function onVolume() {
-  if (T.screen !== "tasbih" || !document.getElementById("tb-cnt")) return;
-  if (document.getElementById("scrim")?.classList.contains("on")) return; // a sheet is open over the counter
-  doTap({ key: true });
+/** Whether a volume press counts now: the counter is open and in front (no sheet over it, not behind the app lock or
+ *  the age screen, views/age-gate.js). */
+export function volumeCounts() {
+  if (T.screen !== "tasbih" || !document.getElementById("tb-cnt")) return false;
+  if (document.getElementById("scrim")?.classList.contains("on")) return false; // a sheet is open over the counter
+  return document.getElementById("lock")?.hidden !== false && document.getElementById("agegate")?.hidden !== false;
 }
+function onVolume() { if (volumeCounts()) doTap({ key: true }); }
 
 /* ---------- counting ---------- */
 /**

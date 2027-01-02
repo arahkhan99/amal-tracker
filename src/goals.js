@@ -14,7 +14,7 @@
  *   durud    the durūd count of the day (the salawāt count, or the Tasbīh counter's durūd: the higher, never both)
  *   tasbih   a Tasbīh counter unit (src/tasbih.js countsFor: day.tb)
  *   makeup   make-up prayers or fasts done that day (qada.dayLog)
- *   fast     a fast (you add it; a make-up fast that day counts too)
+ *   fast     a fast (you add it; a make-up fast that day counts too, and a Ramadan day logged fasted: day.fast)
  *   mutalaah study pages or minutes (you add it)
  *   custom   your own count and unit (you add it)
  * "You add it" (goal.mode "manual", and the last three always) reads the numbers entered by hand (day.g).
@@ -133,7 +133,7 @@ export const SOURCES = {
   makeup: { kind: "auto", icon: () => "undo",
     amount(S, key, g) { return { v: S.qada?.dayLog?.[key]?.[g.p?.k === "fasts" ? "fasts" : "prayers"] || 0 }; } },
   fast: { kind: "manual", icon: () => "leaf", binary: () => true,
-    amount(S, key, g) { return { v: GD.manualOn(S, g.id, key) > 0 || S.qada?.dayLog?.[key]?.fasts > 0 ? 1 : 0 }; } },
+    amount(S, key, g) { return { v: GD.manualOn(S, g.id, key) > 0 || S.qada?.dayLog?.[key]?.fasts > 0 || S.days?.[key]?.fast === "fasted" ? 1 : 0 }; } },
   mutalaah: { kind: "manual", icon: () => "pen" },
   custom: { kind: "manual", icon: () => "target" },
 };

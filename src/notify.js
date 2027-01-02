@@ -8,7 +8,7 @@ import { NOTIFY, PRAYER_NAME, prayerName } from "./strings.js";
 import { isOn, toolVisible } from "./features.js";
 import { goalReminders } from "./goals.js";
 import { settingsOf as tbSettings, setsDone, dayKey as tbDayKey } from "./tasbih.js";
-import { ramadanInfo, ramadanOn, ramadanSettings, suhoorEnd } from "./ramadan.js";
+import { ramadanInfo, ramadanOn, ramadanSettings, suhoorEnd, previewOn } from "./ramadan.js";
 import { line } from "./ramadan-content.js";
 import { RAMADAN } from "./strings.js";
 
@@ -143,7 +143,8 @@ export const canSnooze = (at, end, min = SNOOZE.min) => +at + min * 60000 <= +en
  * 1000 / 2000 / 5000 + slot * 10 + the prayer's index, slot 0 = today … 6, and 7 = yesterday (so at most 1074, 2074, 5074).
  */
 export function planNotifications(S, now = new Date()) {
-  const st = S.settings, out = [], jumuah = st.jumuah !== false, min = snoozeMinOf(st), since = S.excusedMode?.since, rOn = ramadanOn(S);
+  // rOn: no Ramadan reminders while the hidden preview is on: its dates are pretend (this app run only)
+  const st = S.settings, out = [], jumuah = st.jumuah !== false, min = snoozeMinOf(st), since = S.excusedMode?.since, rOn = ramadanOn(S) && !previewOn();
   // excused now (today flagged, or excused mode on): last night's ʿIshāʾ gets no reminder either
   const excusedNow = !!getDay(S, dkey(now)).excused || (!!since && dkey(now) >= since);
   for (let i = excusedNow ? 0 : -1; i < DAYS_AHEAD; i++) {
@@ -190,15 +191,17 @@ export function planNotifications(S, now = new Date()) {
     });
     if (i < 0) continue; // yesterday: only last night's prayer reminders (its check-in and sīrah moment are past)
     const rm = rOn ? ramadanInfo(date) : null;
+    const excusedDay = !!day.excused || (!!since && dkey(date) >= since);
     if (st.evening) {
       const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 21, 30);
       const key = dkey(date);
-      // a Ramadan day whose fast isn't logged yet: the same check-in, "Log today's fast and prayers" (spec §7)
-      const fastOpen = !!rm?.day && !day.fast;
+      // a Ramadan day whose fast isn't logged yet: the same check-in, "Log today's fast and prayers" (spec §7); not on
+      // an excused day (no fast to keep)
+      const fastOpen = !!rm?.day && !day.fast && !excusedDay;
       const unlogged = PRAYERS.filter(p => !statusIn(p)).length + amalForDay(S, key).filter(a => !day.amal[a.id]?.done).length + (fastOpen ? 1 : 0);
       if (at > now && unlogged) out.push({ id: 3000 + i, at, title: NOTIFY.eveningTitle, body: fastOpen ? RAMADAN.eveningFastBody : NOTIFY.eveningBody });
     }
-    if (rm) out.push(...ramadanReminders(S, date, i, t, rm, now, !!day.excused || (!!since && dkey(date) >= since)));
+    if (rm) out.push(...ramadanReminders(S, date, i, t, rm, now, excusedDay));
     // Friday sīrah moment: Settings → Reminders → "Friday sīrah moment" (settings.seerahNotify, on unless switched off)
     if (st.seerahNotify !== false && date.getDay() === 5) {
       const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 9, 0);
@@ -221,7 +224,8 @@ export function planNotifications(S, now = new Date()) {
  *   8300      Sadaqat al-Fitr: day 27 at 10:00, once                  only with its reviewed text (src/ramadan-content.js)
  * No suhūr or iftār reminder on an excused day (hayd / nifās: no fast to keep); the odd nights stay (duʿāʾ and dhikr
  * are open to her). The titles and bodies never say why. Plain words only; a reviewed line replaces the body once the
- * scholar approves it. Ramadan mode Off: none. A committee's decision reschedules (cloud.refreshHijriCommittee).
+ * scholar approves it. Ramadan mode Off: none; the hidden preview on (ramadan.previewOn): none either, its dates are
+ * pretend. A committee's decision reschedules (cloud.refreshHijriCommittee).
  */
 export const RAMADAN_IDS = { suhoor: 8000, iftar: 8100, odd: 8200, fitr: 8300 };
 function ramadanReminders(S, date, i, t, rm, now, excused) {
@@ -246,17 +250,17 @@ function ramadanReminders(S, date, i, t, rm, now, excused) {
 /**
  * The tasbīh counter's daily reminder (1 Jan 2027, opt-in: settings.tasbih.remind "HH:MM", set in the counter's
  * settings): one "Tasbīh" notification a day at that time, ids 8500+ (a day each). None while the Adhkār tool is
- * hidden, and none today once a set is done today (the reschedule after each commit takes it away). Excused days
- * too (dhikr). A tap opens the counter (extra.open, onAction).
+ * hidden, and none on a day whose tasbīh day (tasbih.dayKey of the reminder's own time) already has a set done (the
+ * reschedule after each commit takes it away): a set said after midnight, before Fajr, belongs to the night before
+ * and leaves today's reminder alone. Excused days too (dhikr). A tap opens the counter (extra.open, onAction).
  */
 export function tasbihReminders(S, now = new Date(), days = DAYS_AHEAD) {
   const at0 = tbSettings(S).remind;
   if (!at0 || !toolVisible(S, "adhkar")) return [];
   const [h, m] = at0.split(":").map(Number), out = [];
-  const doneToday = setsDone(S, tbDayKey(S, now), now).length > 0;
   for (let i = 0; i < days; i++) {
     const d = addDays(now, i), at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
-    if (at <= now || (i === 0 && doneToday)) continue;
+    if (at <= now || setsDone(S, tbDayKey(S, at), now).length > 0) continue;
     out.push({ id: TASBIH_REMINDER_BASE + i, at, title: NOTIFY.tasbihTitle, body: NOTIFY.tasbihBody, open: "tasbih" });
   }
   return out;

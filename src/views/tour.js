@@ -262,7 +262,8 @@ function env() {
 }
 function start() {
   starting = false;
-  if (steps || UI.view !== "home" || !tourDue(S) || $("#scrim")?.classList.contains("on") || !$("#lock")?.hidden) return;
+  // not under a sheet, the app lock or the age screen (views/age-gate.js): it waits for the next redraw
+  if (steps || UI.view !== "home" || !tourDue(S) || $("#scrim")?.classList.contains("on") || !$("#lock")?.hidden || $("#agegate")?.hidden === false) return;
   steps = tourSteps(S, env()); idx = 0;
   returnFocus = document.activeElement;
   el = document.createElement("div");

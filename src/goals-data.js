@@ -36,10 +36,13 @@
  * the day and are cut into the year documents with it:
  *   S.days[key].g  = { [goalId]: n }            small integers; a number put back to 0 stays as 0, so a merge can't revive it
  *   S.days[key].gu = ms                         when g last changed: g's own clock for the merge (mergeDayG)
+ *   S.days[key].gs = { [goalId]: [ms, n] }      each goal's own stamp, with the number it stamped (1 Jan 2027): a number
+ *                                               changed since by an older version (which doesn't stamp) goes by gu
  *
  * MERGE (two phones): goals one by one by their own u (a deletion too: its u is when); "Not now" keeps the later date; a day's
- * g like day.tb (src/tasbih.js mergeTb): the copy with the later gu wins for the goals both have, a goal only one copy
- * has is kept.
+ * g like day.tb (src/tasbih.js mergeTb), goal by goal: the later of the goal's own stamps (gs) wins when both copies have
+ * one, else the copy with the later gu (numbers from before gs); a goal only one copy has is kept. So a number changed on
+ * one phone and another goal's on the other, the same day, both stay.
  * Goals never add Provisions points (points.js knows nothing of them): the deeds they count already earn theirs, and
  * counting them twice would reward the same deed twice.
  */
@@ -156,26 +159,47 @@ export function mergeGoals(a, b, now = Date.now()) {
 }
 
 /**
- * Two copies of a day's hand-entered numbers ({ g, gu }): the later gu wins for each goal both have; a goal only one copy
- * has is kept (two phones offline: neither entry is lost); equal stamps keep the higher number. Null when neither has g.
+ * One entry of two copies (x, y: the values, null when a copy hasn't it; sx, sy: their own stamps or null; ua, ub: the
+ * copies' whole stamps, gu / tbu): [value, stamp]. Only one copy has it: that one. Both stamped: the later stamp (equal:
+ * the higher value). Otherwise the later whole stamp, as before there were entry stamps (equal: the higher value). The
+ * stamp is the winner's own, else its copy's whole stamp. Symmetric. Used for day.g here and day.tb (src/tasbih.js).
+ */
+export function pickEntry(x, y, sx, sy, ua, ub) {
+  const ex = sx ?? ua, ey = sy ?? ub;
+  if (y == null) return [x, ex];
+  if (x == null) return [y, ey];
+  const [ca, cb] = sx != null && sy != null ? [sx, sy] : [ua, ub];
+  if (ca !== cb) return ca > cb ? [x, ex] : [y, ey];
+  return x !== y ? (x > y ? [x, ex] : [y, ey]) : [x, Math.max(ex, ey)];
+}
+/**
+ * A goal's own stamp on day `d` (ms), or null: none, or the number it stamped isn't the number there now (an older app
+ * version, which doesn't stamp goals, changed it since: it goes by gu then, as before).
+ */
+export function goalStamp(d, id) {
+  const s = isObj(d?.gs) ? d.gs[id] : undefined;
+  return Array.isArray(s) && Number.isFinite(s[0]) && s[0] > 0 && Number.isFinite(d.g?.[id]) && d.g[id] === s[1] ? s[0] : null;
+}
+/**
+ * Two copies of a day's hand-entered numbers ({ g, gu, gs? }), goal by goal: by the goals' own stamps (day.gs) when both
+ * copies have one, else the later gu as before; a goal only one copy has is kept (two phones offline: neither entry is
+ * lost); equal stamps keep the higher number. gs only when a copy has some. Null when neither has g.
  */
 export function mergeDayG(a, b) {
   const ga = isObj(a?.g) ? a.g : null, gb = isObj(b?.g) ? b.g : null;
   if (!ga && !gb) return null;
   const ua = Number(a?.gu) || 0, ub = Number(b?.gu) || 0;
-  const g = {};
+  const stamped = (ga && isObj(a.gs)) || (gb && isObj(b.gs));
+  const g = {}, gs = {};
   for (const id of [...new Set([...Object.keys(ga || {}), ...Object.keys(gb || {})])].sort()) {
-    const va = ga?.[id], vb = gb?.[id];
-    const okA = Number.isFinite(va), okB = Number.isFinite(vb);
-    if (okA && okB) g[id] = ua > ub ? va : ub > ua ? vb : Math.max(va, vb);
-    else if (okA) g[id] = va;
-    else if (okB) g[id] = vb;
+    const va = Number.isFinite(ga?.[id]) ? ga[id] : null, vb = Number.isFinite(gb?.[id]) ? gb[id] : null;
+    if (va == null && vb == null) continue;
+    const [v, s] = pickEntry(va, vb, va == null ? null : goalStamp(a, id), vb == null ? null : goalStamp(b, id), ua, ub);
+    g[id] = v;
+    if (stamped && s > 0) gs[id] = [s, v];
   }
-  return { g, gu: Math.max(ua, ub) };
+  return stamped ? { g, gu: Math.max(ua, ub), gs } : { g, gu: Math.max(ua, ub) };
 }
-const canon = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, o[k]]));
-/** Whether the joined numbers differ from what day `d` holds (store.mergeCore then moves u one step on). */
-export const dayGChanged = (d, m) => !!m && (canon(m.g) !== canon(isObj(d?.g) ? d.g : null) || m.gu !== (Number(d?.gu) || 0));
 
 /* ---------- changes (all take S and change it in place; the caller saves with commit()) ---------- */
 /** A merge stamp that never goes back: the clock, or one past the stamp it replaces (a clock that was ahead, put right). */
@@ -297,15 +321,26 @@ export function restoreGoal(S, goal, now = Date.now()) {
 export const manualOn = (S, id, key) => { const v = S?.days?.[key]?.g?.[id]; return Number.isFinite(v) ? v : 0; };
 /**
  * Set the number entered by hand for goal `id` on day `key` (a whole number, 0 or more; 0 stays as 0 so a sync can't
- * bring the old number back). A user log of the day (day.first), like the other logs. Caller commits.
+ * bring the old number back). A user log of the day (day.first), like the other logs. `now`: when it was entered (a
+ * widget's tap: the tap's time); the goal's stamp (day.gs) never goes back past the one it replaces, and the day's
+ * other numbers are stamped too (with gu when they have no stamp of their own yet). Caller commits.
  */
 export function setManual(S, id, key, n, now = Date.now()) {
   const v = Math.max(0, Math.min(100000, Math.round(Number(n) || 0)));
   S.days ||= {};
   const day = (S.days[key] ||= { prayers: {}, amal: {}, note: "" });
   if (manualOn(S, id, key) === v && day.g && id in day.g) return v;
-  day.g = { ...(isObj(day.g) ? day.g : {}), [id]: v };
-  day.gu = Math.max(now, (Number(day.gu) || 0) + 1);
+  const prev = isObj(day.g) ? day.g : {}, gu = Number(day.gu) || 0, gs = {};
+  for (const k of Object.keys(prev)) {
+    if (k === id || !Number.isFinite(prev[k])) continue;
+    const s = goalStamp(day, k) ?? gu;
+    if (s > 0) gs[k] = [s, prev[k]];
+  }
+  const own = goalStamp(day, id) ?? (Number.isFinite(prev[id]) ? gu : 0);
+  gs[id] = [later(own, now), v];
+  day.g = { ...prev, [id]: v };
+  day.gs = gs;
+  day.gu = Math.max(later(gu, now), gs[id][0]);
   if (v > 0 && !(day.first > 0)) day.first = now;
   day.u = later(day.u, Date.now());
   return v;

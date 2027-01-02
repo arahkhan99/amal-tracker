@@ -8,7 +8,7 @@
  * prompt straight from the times screen; no pre-ask sheet), madhhab and ʿAsr (store.setMadhhab), how you read
  * (guide.applyReading), features, the make-ups estimate and goal, reminders permission (prayerAlerts), crash
  * reports (native, opt-in), and the Karachi default for new installs. */
-import { S, UI, A, $, NOW, todayKey, onRender, commit, go, toast, openSheet, closeSheet } from "../app.js";
+import { S, UI, A, $, NOW, todayKey, onRender, commit, go, toast, openSheet } from "../app.js";
 import * as store from "../store.js";
 import * as feat from "../features.js";
 import { PRAYERS, esc, MON, fmt12 } from "../util.js";
@@ -509,9 +509,10 @@ A.updateNotes = () => {
   if (S.profile && notesDue(S)) { markNotesSeen(S); commit(); }
   openSheet(notesBody(UPDATE_NOTES));
 };
-/** After start: the update notes once, when due, on Today with nothing else open (a tour, a sheet). Seen = shown. */
+/** After start: the update notes once, when due, on Today with nothing else open (a tour, a sheet, the age screen of
+ *  views/age-gate.js, which covers everything). Seen = shown. */
 export function showNotesIfDue() {
-  if (!notesDue(S) || UI.view === "onboard" || A.tourActive?.() || $("#scrim").classList.contains("on")) return;
+  if (!notesDue(S) || UI.view === "onboard" || A.tourActive?.() || $("#scrim").classList.contains("on") || $("#agegate")?.hidden === false) return;
   A.updateNotes();
 }
 

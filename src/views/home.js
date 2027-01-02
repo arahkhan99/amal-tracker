@@ -31,7 +31,7 @@ import { NAFL_ADDON } from "../rules/madhhab.js";
 import { qiblaDegrees } from "./qibla-page.js";
 import { registerReset, setHTML } from "./chapters.js";
 import { tourDue } from "../guide.js";
-import { READ, NAFL, SUNNAH_NAME, MEASURE } from "../strings.js";
+import { READ, NAFL, SUNNAH_NAME } from "../strings.js";
 import { ROW_SWIPE, MENU } from "../strings.js";
 import { openMenu } from "../ctx-menu.js";
 import { swipeAct } from "../gestures.js";

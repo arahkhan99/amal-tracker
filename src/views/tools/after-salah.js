@@ -1,8 +1,8 @@
 /* Adhkār after Salāh: the poster's list with tap counters, a 33·33·33·1 tasbīh counter, Āyat al-Kursī and the Quls
    (3× after Fajr and Maghrib, 1× otherwise). Qurʾānic parts come from the Quran data (IndoPak + Pickthall). */
 import { tick as hTick, done as hDone } from "../../haptics.js";
-import { A, S, $, NOW, esc, I, T, open, redraw, part, persist, prune, prefs, toast, headWords, COMMON, APP, dkey, addDays, topIn, store } from "./core.js";
-import { AFTER_SALAH, AFTER_SALAH_META, PRAYERS5, unitsFor, qulsCount } from "../../tools/data/after-salah.js";
+import { A, S, $, NOW, esc, I, T, redraw, part, persist, prune, prefs, toast, headWords, dkey, addDays, topIn, store } from "./core.js";
+import { AFTER_SALAH, PRAYERS5, unitsFor, qulsCount } from "../../tools/data/after-salah.js";
 import { timesFor } from "../../times.js";
 import { fmt12 } from "../../util.js";
 import { PRAYER_NAME } from "../../strings.js";

@@ -1,6 +1,6 @@
 /* Qurʾān: mushaf picker (MP2) and the page reader with tap-for-bars (QR-A). Text, fonts and
    pages come from src/tools/quran-data.js (public/quran). Nothing is typed by hand here. */
-import { A, S, $, NOW, todayKey, esc, I, T, open, redraw, part, persist, toast, openSheet, closeSheet, head, info, COMMON, APP, arNum, store } from "./core.js";
+import { A, S, $, NOW, todayKey, esc, I, T, open, redraw, part, persist, toast, openSheet, closeSheet, head, info, COMMON, store } from "./core.js";
 import { createTracker } from "../../quran-track.js";
 import { addAutoPages, addAutoSec, dayReading } from "../../quran-goal.js";
 import { quranFont } from "./qtext.js";
@@ -9,7 +9,7 @@ import { FLAG_SVG } from "../../feedback.js";
 import { TT } from "./strings-tools.js";
 import { doneBar } from "./donebar.js";
 import { offerReaderGoal } from "../goals.js";
-import { listMushafs, getMushaf, getSurahs, getPage, getPageTranslation, getQuranCredits, loadMushafFont, pageForJuz, pageForSurah, juzForPage, manzilForPage, DEFAULT_MUSHAF } from "../../tools/quran-data.js";
+import { listMushafs, getMushaf, getSurahs, getPage, getPageTranslation, getQuranCredits, loadMushafFont, pageForJuz, pageForSurah, DEFAULT_MUSHAF } from "../../tools/quran-data.js";
 import { readerPages, stepSpread, spreadFirst, TABLET_QUERY, SPREAD_QUERY } from "../../tools/quran-spread.js";
 import { tick as hTick } from "../../haptics.js";
 import { timesFor } from "../../times.js";
