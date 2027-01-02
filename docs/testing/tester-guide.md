@@ -43,11 +43,12 @@ One or two things a day is plenty. Log your prayers every day as you normally wo
 
 ## 4. Report a problem
 
-In Zad: **Settings → Help & feedback → Send feedback / Report a mistake**, choose **Something's not working**, and say
+In Zad: **Settings → Help & feedback → Report a problem** (also in **Settings → About**), and say
 what you did, what happened, and what you expected. Tick **Include app version and device** so we know which phone it was.
 
-A screenshot helps a lot. The form can't attach one, so take a screenshot (usually power + volume down) and email it
-to **zadapp.team@gmail.com** with a line saying what it shows.
+A screenshot helps a lot: take one (usually power + volume down), then tap **Add a screenshot** in the form. Zad shrinks it
+and removes the hidden details before sending. Not signed in? Zad opens your share sheet: pick your email app and send it to
+**zadapp.team@gmail.com**.
 
 A mistake in a translation, an āyah, a hadīth or a duʿāʾ: choose **Mistake in content**, or use **Report** in the Qurʾān reader.
 
@@ -66,7 +67,7 @@ A mistake in a translation, an āyah, a hadīth or a duʿāʾ: choose **Mistake 
 - Cloud backup is optional. If you turn it on, your records are stored under your own account, and you can delete them at any time
   from **Settings → Privacy & data**.
 - Feedback sends only what you write (and your app version and device, if you tick it). Your prayer log and notes are never sent.
-- Screenshots you email may show your records: crop them if you prefer.
+- A screenshot may show your records: crop it first if you prefer.
 - Full details: [Privacy Policy](https://arahkhan99.github.io/amal-tracker/privacy.html).
 
 ## 7. Thank you
