@@ -10,7 +10,7 @@ import * as store from "../store.js";
 import { witrShown as witrShownFor } from "../witr.js";
 import { logged as feel, marked } from "../haptics.js"; // a light tap, a firmer one for congregation, "success" for the fifth
 import { PRAYERS, DOW, MON, fmt12, dkey, parseKey, addDays, daysBetween, esc } from "../util.js";
-import { timesFor, currentWindow, windowEnd, ishaBestBefore, madeUpDeadline, canStillMakeUp, excusedSoFar, METHOD_SHORT, FALLBACK_LOCATION, hijriDayDate } from "../times.js";
+import { timesFor, currentWindow, windowEnd, ishaBestBefore, madeUpDeadline, canStillMakeUp, excusedSoFar, METHOD_SHORT, FALLBACK_LOCATION, hijriDayDate, isAdjusted } from "../times.js";
 import { canLog, logAllowed, madeUpAllowed } from "../logging.js";
 import { hijriLabel, currentHijri } from "../hijri.js";
 import { committeeRev } from "../hijri-committees.js";
@@ -1011,7 +1011,7 @@ function restHTML(now, key, lean) {
   if (store.isExcusedDay(S, key)) parts.push(excusedFoot(key));
   if (lean) parts.push(wantMore());
   const loc = S.settings.location || FALLBACK_LOCATION;
-  parts.push(`<div class="zt-fill"></div><p class="zt-foot sm">${esc(HOME.chipLegendFoot(loc.label, METHOD_SHORT[S.settings.method] || S.settings.method, S.settings.asr === "hanafi" ? T.ASR_UI.hanafi : T.ASR_UI.standard, false))}</p>`);
+  parts.push(`<div class="zt-fill"></div><p class="zt-foot sm">${esc(HOME.chipLegendFoot(loc.label, METHOD_SHORT[S.settings.method] || S.settings.method, S.settings.asr === "hanafi" ? T.ASR_UI.hanafi : T.ASR_UI.standard, false, isAdjusted(S.settings)))}</p>`);
   return parts.join("");
 }
 

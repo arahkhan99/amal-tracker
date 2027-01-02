@@ -6,7 +6,7 @@
 import { S, UI, A, $, NOW, onRender, commit, toast, openSheet, closeSheet, replaceState, glossBtn, systemIsDark } from "../app.js";
 import * as store from "../store.js";
 import { esc, dkey, fmt12 } from "../util.js";
-import { METHODS, METHOD_SHORT, FALLBACK_LOCATION, timesFor, hijriNowLabel, HIGH_LAT_RULES, HIGH_LAT_FROM, highLatOf } from "../times.js";
+import { METHODS, METHOD_SHORT, FALLBACK_LOCATION, timesFor, hijriNowLabel, HIGH_LAT_RULES, HIGH_LAT_FROM, highLatOf, ADJUST_KEYS, ADJUST_MAX, adjustOf, isAdjusted } from "../times.js";
 import { isNative, pageUrl, currentPosition, cityName, searchCity, saveFile, pickFile, biometryAvailable, authenticate, requestNotifications, notificationsGranted } from "../platform.js";
 import { refreshWidgets, addTile } from "../widget-bridge.js";
 import { cloud, signIn, signOut, sync, deleteAccount, keepAccount } from "../cloud.js";
@@ -97,6 +97,7 @@ const P = {
   play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',
   checkc: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M13.5 13.2a3 3 0 1 0 0 5.4 3.6 3.6 0 0 1 0-5.4z"/>',
 };
 const svg = (k, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
@@ -302,6 +303,25 @@ const highLatShown = () => Math.abs(+(S.settings.location || FALLBACK_LOCATION).
 A.highLatSheet = () => openSheet(`<h3>${esc(T.highLat)}</h3><p>${esc(T.highLatLead)}</p><div class="opts">
   ${HIGH_LAT_RULES.map(k => `<button class="opt ${highLatOf(S.settings) === k ? "sel" : ""}" onclick="A.setHighLat('${k}')"><div><b>${esc(T.highLatOpts[k])}</b>${T.highLatSubs[k] ? `<small>${esc(T.highLatSubs[k])}</small>` : ""}</div></button>`).join("")}</div>`);
 A.setHighLat = k => { if (!HIGH_LAT_RULES.includes(k)) return; S.settings.highLat = k; closeSheet(); commit(); toast(ASR_UI.updated); };
+/* Adjust times (settings.timeAdjust, times.js adjustOf): − / + a minute per time, today's adjusted time beside it */
+A.adjustSheet = () => {
+  const adj = adjustOf(S.settings), t = timesFor(NOW(), S.settings);
+  const rows = ADJUST_KEYS.map(k => {
+    const n = adj[k] || 0, name = prayerName(k);
+    return `<div class="adj-row"><span class="adj-t"><b>${esc(name)}</b><small>${t[k] ? fmt12(t[k]) : ""}</small></span>
+      <span class="adj-step"><button onclick="A.stepAdjust('${k}',-1)" aria-label="${esc(T.adjustEarlier(name))}"${n <= -ADJUST_MAX ? " disabled" : ""}>−</button><b class="${n ? "" : "z"}">${esc(T.adjustMin(n))}</b><button onclick="A.stepAdjust('${k}',1)" aria-label="${esc(T.adjustLater(name))}"${n >= ADJUST_MAX ? " disabled" : ""}>+</button></span></div>`;
+  }).join("");
+  openSheet(`<div class="sheet-head"><h3>${esc(T.adjust)}</h3><button class="link-btn" onclick="A.closeSheet()">${esc(COMMON.done)}</button></div>
+    <p>${esc(T.adjustLead)}</p><div class="adj-list">${rows}</div>
+    <div class="cta"><button class="btn ghost" onclick="A.resetAdjust()"${isAdjusted(S.settings) ? "" : " disabled"}>${esc(T.adjustReset)}</button></div>`);
+};
+function saveAdjust(adj) {
+  S.settings.timeAdjust = adjustOf({ timeAdjust: adj });
+  if (!Object.keys(S.settings.timeAdjust).length) delete S.settings.timeAdjust;
+  commit(); A.adjustSheet();
+}
+A.stepAdjust = (k, d) => { if (ADJUST_KEYS.includes(k)) { const a = adjustOf(S.settings); saveAdjust({ ...a, [k]: (a[k] || 0) + d }); } };
+A.resetAdjust = () => saveAdjust({});
 A.asrSheet = () => openSheet(`<h3>${esc(ASR_UI.title)}</h3><p>${esc(ASR_UI.lead)}</p><div class="opts">
   <button class="opt ${S.settings.asr === "shafi" ? "sel" : ""}" onclick="A.setAsrOpt('shafi')"><div><b>${esc(ASR_UI.standard)}</b><small>${esc(ASR_UI.standardSub)}</small></div></button>
   <button class="opt ${S.settings.asr === "hanafi" ? "sel" : ""}" onclick="A.setAsrOpt('hanafi')"><div><b>${esc(ASR_UI.hanafi)}</b><small>${esc(ASR_UI.hanafiSub)}</small></div></button></div>
@@ -673,7 +693,7 @@ function mainPage() {
   ${PLUS_PAGE_SHOWN ? card([navRow({ icon: "leaf", title: X.plusRow, onclick: "A.settingsPage('plus')" })]) : ""}
   ${ramadanSettingsShown() ? card([navRow({ icon: "moon", tone: "green", title: RAMADAN.settingsRow, value: ramadanSettingsValue(), onclick: "A.settingsPage('ramadan')", id: "ramadanRow" })]) : ""}
   ${card([
-    navRow({ icon: "pin", tone: "green", title: X.pages.times, value: `${city(st.location)} · ${info.name}`, onclick: "A.settingsPage('times')", id: "timesRow" }),
+    navRow({ icon: "pin", tone: "green", title: X.pages.times, value: `${city(st.location)} · ${info.name}`, sub: isAdjusted(st) ? T.adjustedSub : "", onclick: "A.settingsPage('times')", id: "timesRow" }),
     navRow({ icon: "mosque", tone: "green", title: X.pages.tracking, value: feat.isOn(S, "makeups") ? `${S.qada.goal} ${X.perMonth}` : "", onclick: "A.settingsPage('tracking')", id: "trackingRow" }),
     navRow({ icon: "bell", title: X.pages.reminders, value: X.nOn(remindersOn(st)), onclick: "A.settingsPage('reminders')", id: "remindersRow" }),
     navRow({ icon: "toggles", title: X.pages.shows, value: FEATURE.count(on, of), onclick: "A.settingsPage('shows')", id: "showsRow" }),
@@ -699,7 +719,7 @@ function youPage() {
   ])}<div class="space"></div>`;
 }
 
-/* ---------- Prayer times: location (+ travel), method, madhhab & ʿAsr (one row), Hijri date, Jumuʿah, Qibla ---------- */
+/* ---------- Prayer times: location (+ travel), method, high latitudes, Adjust times, madhhab & ʿAsr (one row), Hijri date, Jumuʿah, Qibla ---------- */
 function timesPage() {
   const st = S.settings, loc = st.location, info = madhhabInfo(madhhabOf(S));
   return `${head(X.pages.times)}${group("", [
@@ -709,8 +729,9 @@ function timesPage() {
     // that didn't record its source gets a hint (opening the location sheet) instead of the switch.
     ...(loc?.source === "gps" ? [switchRow({ icon: "refresh", tone: "green", title: TRAVEL.row, sub: TRAVEL.rowSub, key: "autoLocation", on: st.autoLocation !== false })]
       : loc?.source === "unknown" ? [navRow({ icon: "refresh", tone: "green", title: TRAVEL.row, sub: TRAVEL.unknownHint, onclick: "A.locationSheet()" })] : []),
-    navRow({ icon: "compass", tone: "green", title: T.method, value: METHOD_SHORT[st.method] || st.method, onclick: "A.methodSheet()" }),
+    navRow({ icon: "compass", tone: "green", title: T.method, value: METHOD_SHORT[st.method] || st.method, sub: isAdjusted(st) ? T.adjustedSub : "", onclick: "A.methodSheet()" }),
     ...(highLatShown() ? [navRow({ icon: "moon", tone: "green", title: T.highLat, value: T.highLatShort[highLatOf(st)] || T.highLatOpts[highLatOf(st)], onclick: "A.highLatSheet()", id: "highLatRow" })] : []),
+    navRow({ icon: "clock", tone: "green", title: T.adjust, value: isAdjusted(st) ? T.adjustCount(Object.keys(adjustOf(st)).length) : T.adjustNone, onclick: "A.adjustSheet()", id: "adjustRow" }),
     // the madhhab sets ʿAsr (store.setMadhhab); the sheet also has ʿAsr on its own, for a different time
     navRow({ icon: "book", tone: "green", title: X.madhhabAsr, sub: `${ASR_UI.title} · ${asrName(st)}`, value: info.name, onclick: "A.madhhabSheet()", id: "madhhabRow" }),
     navRow({ icon: "calendar", tone: "green", title: H.title, value: hijriSummary(), onclick: "A.hijriSheet()" }),

@@ -221,7 +221,7 @@ export const HOME = {
   prayedOf: (n, m) => `${n}/${m}`,
   prayedWord: "prayed",
   reflectionSrc: src => `${src} · A new āyah or hadīth each morning`,
-  chipLegendFoot: (loc, method, asr, chips = true) => `${loc} · ${method} · ${asr} ʿAsr${chips ? " · hold a chip for details" : ""}`,
+  chipLegendFoot: (loc, method, asr, chips = true, adjusted = false) => `${loc} · ${method} · ${asr} ʿAsr${adjusted ? " · adjusted" : ""}${chips ? " · hold a chip for details" : ""}`,
   wantMoreTitle: "Want more from Zad?",
   wantMoreSub: "Sunnah prayers, Good Deeds, make-ups, reading and weekly reminders are in Settings → Features.",
 };
@@ -803,6 +803,11 @@ export const SETTINGS = {
   highLatSubs: { nearestNormal: "Recommended", nearest: "Times of the nearest day they occur", auto: "Chosen by latitude" },
   // the Prayer times row's value (the full names don't fit there)
   highLatShort: { nearestNormal: "Normal night", nearest: "Nearest day", middle: "Middle of night", seventh: "One-seventh" },
+  // Prayer times: minutes added to each time (times.js adjustOf, settings.timeAdjust)
+  adjust: "Adjust times", adjustLead: "Match your local masjid’s timetable.", adjustReset: "Reset all",
+  adjustNone: "None", adjustCount: n => `${n} adjusted`, adjustedSub: "Times adjusted",
+  adjustMin: n => (n ? `${n > 0 ? "+" : "−"}${Math.abs(n)} min` : "0 min"),
+  adjustEarlier: p => `${p} one minute earlier`, adjustLater: p => `${p} one minute later`,
   whyZad: "Why Zad",
 };
 
