@@ -34,7 +34,7 @@ import { hijriEditors, refreshHijriCommittee, saveCommitteeMonth } from "../clou
 import { setCrashReporting, crashSupported } from "../crash.js";
 import { clearPhone } from "../reset.js";
 import { TEXT_SIZES, AR_SIZES, textSizeIndex, arSizeIndex, setSize, applyScales, matchesPhone, setMatchPhone } from "../appearance.js";
-import { TEXT_MATCH } from "../strings.js";
+import { TEXT_MATCH, HIJRI_UI } from "../strings.js";
 import { plusPage } from "./plus.js";
 import { goalOf } from "../quran-goal.js";
 import { goalSummary } from "./quran-goal.js";
@@ -199,9 +199,9 @@ function appearancePage() {
     <p class="ap-lab" id="apModeL">${esc(T.mode)}</p><div class="ap-seg" role="radiogroup" aria-labelledby="apModeL">${opt("system")}${opt("light")}${opt("dark")}</div>
     ${cur === "system" ? `<p class="sfoot">${esc(X.appearanceFollow(systemIsDark()))}</p>` : ""}
     <p class="ap-lab">${esc(X.textSize)}</p><div class="card ap-card">
-      <div class="ap-match"><span class="t"><b>${esc(TEXT_MATCH.match)}</b><small>${esc(TEXT_MATCH.matchSub)}</small></span><button type="button" id="apMatch" class="switch${matchesPhone(S) ? " on" : ""}" role="switch" aria-checked="${matchesPhone(S)}" aria-label="${esc(TEXT_MATCH.match)}" onclick="A.textMatch()"></button></div>
+      <div class="ap-match"><span class="t"><b>${esc(TEXT_MATCH.match)}</b>${TEXT_MATCH.matchSub ? `<small>${esc(TEXT_MATCH.matchSub)}</small>` : ""}</span><button type="button" id="apMatch" class="switch${matchesPhone(S) ? " on" : ""}" role="switch" aria-checked="${matchesPhone(S)}" aria-label="${esc(TEXT_MATCH.match)}" onclick="A.textMatch()"></button></div>
       ${sizeSlider("text", textSizeIndex(S), TEXT_SIZES.length, X.textSize, "A", "A", matchesPhone(S) ? "match" : "")}
-      <p class="ap-smp">${esc(prayerName("Asr"))} · ${esc(asr)}<small>${esc(matchesPhone(S) ? TEXT_MATCH.noteMatch : TEXT_MATCH.noteOwn)}</small></p></div>
+      <p class="ap-smp">${esc(prayerName("Asr"))} · ${esc(asr)}${(matchesPhone(S) ? TEXT_MATCH.noteMatch : TEXT_MATCH.noteOwn) ? `<small>${esc(matchesPhone(S) ? TEXT_MATCH.noteMatch : TEXT_MATCH.noteOwn)}</small>` : ""}</p></div>
     <p class="ap-lab">${esc(X.arSize)}</p><div class="card ap-card">${sizeSlider("ar", arSizeIndex(S), AR_SIZES.length, X.arSize, "ع", "ع", "ar-a")}
       <p class="ar ap-arsample" lang="ar" dir="rtl">${esc(GUIDE.previewAr)}</p><p class="ap-smp"><small>${esc(X.arSizeNote)}</small></p></div>
   </div><div class="space"></div>`;
@@ -288,22 +288,7 @@ A.setAsrOpt = v => { store.setAsr(S, v); closeSheet(); commit(); toast(ASR_UI.up
 /* ---------- Hijri date (S.settings.hijri = { method, committee, adjust }) ---------- */
 // No saved choice yet: the region default (CHC in the US and Canada, Umm al-Qura elsewhere).
 setHijriSource(() => S.settings.hijri || { ...hijriRegion(), adjust: 0 });
-const H = {
-  title: "Hijri date",
-  lead: "How Zad works out today's Hijri date. Moon sighting can differ from the calendar by a day.",
-  today: "Today",
-  calcGroup: "Calculated", committeeGroup: "Follow a moon-sighting committee",
-  methods: { umalqura: ["Umm al-Qura", "The Saudi calendar. Works offline."], civil: ["Civil (tabular)", "A fixed 30/29-day pattern. Works offline."], tbla: ["Astronomical tabular", "Fixed pattern with the astronomical epoch. Works offline."] },
-  committeeSub: "One decision per month, shared with everyone who follows it.",
-  suggested: "Suggested", defaultTag: "Default",
-  adjustTitle: "Adjust by days", adjustNote: "Applies on top of the method above. Use it if your community started the month a day earlier or later.",
-  srcCommittee: n => "From " + n, srcFallback: n => n + " has no decision for this month yet. Using the calculated date plus its last difference.", srcNone: n => "No data from " + n + " yet. Using the calculated date.",
-  needSignIn: "Sign in (Settings → Cloud backup) to fetch the latest decisions. Saved decisions work offline.",
-  editorRow: "Update this month's start",
-  edTitle: "Update this month's start", edLead: "Pick the Gregorian date of the 1st of the month, as decided by the committee.",
-  edMonth: "Month", edDate: "Date of the 1st", edNote: "Note (optional)", edSaved: "Month start saved", edFailed: "Couldn't save. Check your connection.", edBad: "That date is more than 3 days from the calculated start. Check it.", edNeedDate: "Pick a date.",
-  edUnavailable: "This device can't work out today's Hijri date, so the month to update can't be chosen here.",
-};
+const H = HIJRI_UI;
 const hijriSummary = () => {
   const h = currentHijri();
   const base = h.method === "committee" ? (committeeById(h.committee)?.short || "Committee") : H.methods[h.method][0];
@@ -613,7 +598,7 @@ function naflGroupS() {
 function featuresPage() {
   const rows = feat.featureRows(S).map(r => `<div class="srow ${r.on ? "" : "off"}"><div class="srow-main static">${tile(FEATURE_ICON[r.id], r.on ? "green" : "grey")}<span class="t"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span>${r.locked ? `<span class="lockic">${svg("lock")}</span>` : `<button class="switch${r.on ? " on" : ""}" role="switch" aria-checked="${r.on}" aria-label="${esc(r.name)}" onclick="A.featToggle('${r.id}')"></button>`}</div></div>${r.id === "progress" ? pvFeatureRow(tone => `<span class="ic ${tone}">${pvIcon("bag", "")}</span>`) : ""}`).join("");
   const toolsOn = feat.isOn(S, "tools");
-  const tools = toolsOn ? `<section class="sgroup" id="set-tools"><h2>${esc(X.toolsHead)}</h2><div class="card scard">${feat.toolRows(S).map(r => `<div class="srow ${r.visible ? "" : "off"}"><div class="srow-main static">${tile(TOOL_ICON[r.id], r.visible ? "green" : "grey")}<span class="t"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span><button class="switch${r.visible ? " on" : ""}" role="switch" aria-checked="${r.visible}" aria-label="${esc(r.name)}" onclick="A.toolToggle('${r.id}')"></button></div></div>`).join("")}</div><p class="sfoot">${esc(X.toolsLead)}</p></section>` : "";
+  const tools = toolsOn ? `<section class="sgroup" id="set-tools"><h2>${esc(X.toolsHead)}</h2><div class="card scard">${feat.toolRows(S).map(r => `<div class="srow ${r.visible ? "" : "off"}"><div class="srow-main static">${tile(TOOL_ICON[r.id], r.visible ? "green" : "grey")}<span class="t"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span><button class="switch${r.visible ? " on" : ""}" role="switch" aria-checked="${r.visible}" aria-label="${esc(r.name)}" onclick="A.toolToggle('${r.id}')"></button></div></div>`).join("")}</div>${X.toolsLead ? `<p class="sfoot">${esc(X.toolsLead)}</p>` : ""}</section>` : "";
   const tabs = feat.navTabs(S);
   // Today · Read · Progress (Community only with Zad Plus). With one tab only there is no bar at all.
   const barIds = ["home", "tools", "progress", ...(feat.plusOn(S) ? ["community"] : [])];
@@ -664,7 +649,7 @@ function mainPage() {
 /* ---------- You: name, Brother / Sister, cloud backup, sign in / out ---------- */
 function youPage() {
   const name = S.profile.name || "";
-  return `${head(X.pages.you)}<p class="spage-lead">${esc(X.youSub)}</p>${group("", [
+  return `${head(X.pages.you)}${X.youSub ? `<p class="spage-lead">${esc(X.youSub)}</p>` : ""}${group("", [
     navRow({ icon: "user", title: T.yourName, value: name || T.notSet, onclick: "A.nameSheet()" }),
     navRow({ icon: "user", tone: "green", title: GENDER.row, value: genderVal(store.genderOf(S)), onclick: "A.genderSheet()" }),
     ...(cloud.available ? [navRow({ icon: "cloud", tone: "green", title: T.cloud, sub: cloudStatus(), onclick: "A.cloudSheet()", id: "cloudRow" })] : []),
@@ -710,7 +695,7 @@ function trackingPage() {
 function snoozeRow(st) {
   const cur = snoozeMinOf(st);
   const segs = SNOOZE_MINS.map(x => `<button class="${cur === x ? "on" : ""}" aria-pressed="${cur === x}" onclick="A.setSnooze(${x})">${esc(COMMON.minutes(x))}</button>`).join("");
-  return `<div class="srow" id="snoozeRow"><div class="srow-main static">${tile("history")}<span class="t"><b>${esc(T.snoozeLen)}</b><small>${esc(T.snoozeLenSub)}</small></span></div><div class="leadseg"><div class="seg" role="group" aria-label="${esc(T.snoozeLen)}">${segs}</div></div></div>`;
+  return `<div class="srow" id="snoozeRow"><div class="srow-main static">${tile("history")}<span class="t"><b>${esc(T.snoozeLen)}</b>${T.snoozeLenSub ? `<small>${esc(T.snoozeLenSub)}</small>` : ""}</span></div><div class="leadseg"><div class="seg" role="group" aria-label="${esc(T.snoozeLen)}">${segs}</div></div></div>`;
 }
 function remindersPage() {
   const st = S.settings;

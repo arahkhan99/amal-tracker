@@ -39,10 +39,10 @@ describe("Read → For today", () => {
     expect(h).toContain(`onclick="A.readOpen('yasinPm')"`);
     expect(h).toContain(`onclick="A.readTick('yasinPm')"`);
   });
-  it("ends with the voluntary note", () => {
+  it("no voluntary note (cut in the copy pass, 1 Jan 2027)", () => {
     const h = R.today(clock.now);
-    expect(h).toContain(esc(TT.voluntary));
-    expect(h.indexOf(esc(TT.voluntary))).toBeGreaterThan(h.indexOf("rd-list"));
+    expect(TT.voluntary).toBe("");
+    expect(h).not.toContain("rd-vol");
   });
   it("durūd shows n of 40 and when it was last read", () => {
     S.tools.durud = { "2026-11-13": { read: [1, 2, 3], done: 1 }, "2026-11-20": { read: Array.from({ length: 12 }, (_, i) => i + 1) } };

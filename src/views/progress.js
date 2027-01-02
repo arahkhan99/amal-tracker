@@ -230,13 +230,15 @@ function sunnahWeek(ser) {
   body += `<p class="pr-gh">${esc(WITR_UI.rowLabel[m])}</p>` + gridRow(WITR_UI.chip(store.witrChip(S, ser[0].key).rakahs || 3), ws, wd, wdue, false);
   return sec(esc(PROG.sunnahWeek), esc(PROGRESS.apartFromFard), "sunnah") + `<div class="zt-card pad pr-grid">${gridHead(ser)}${body}</div>${tierKey(sr)}`;
 }
+// the legend repeated the grid's own headings (copy pass, 1 Jan 2027); the ⓘ on the heading explains the tiers
+const SHOW_TIER_KEY = false;
 function tierKey(sr) {
   const m = madhhabOf(S), rows = [];
   if (sr.items.some(x => x.display === "solid")) rows.push(`<b>${esc(TIER.muakkadah.gloss)}.</b> ${esc(TIER.muakkadah.line)}`);
   if (sr.items.some(x => x.display === "outline")) rows.push(`<b>${esc(TIER.ghayr.gloss)}.</b> ${esc(TIER.ghayr.line)}`);
   rows.push(`<b>${esc(m === "hanafi" ? WITR_UI.name : TIER.sunnah.gloss)}.</b> ${esc(WITR_UI.line[m])}`); // Hanafī: just "Witr" (no tier word)
   if (S.settings.sunnahNafl) rows.push(`<b>${esc(TIER.nafl.gloss)}.</b> ${esc(TIER.nafl.line)}`);
-  return `<ul class="pr-tiers">${rows.map(r => `<li>${r}</li>`).join("")}</ul>`;
+  return SHOW_TIER_KEY ? `<ul class="pr-tiers">${rows.map(r => `<li>${r}</li>`).join("")}</ul>` : "";
 }
 
 function deedList(from, end) {

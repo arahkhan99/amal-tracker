@@ -144,7 +144,7 @@ describe("Read → For today, layout C: only the daily readings", () => {
   it("nothing chosen: a short note and Choose your daily readings (the Good deeds sheet's Choose daily deeds)", () => {
     S.settings.dailyDeeds = ["sadaqah"];
     const h = R.today(clock.now);
-    expect(h).toContain("Everything else stays in the Qurʾān and Adhkār chapters.");
+    expect(h).toContain(esc(READ.dailyEmpty)); // copy pass (1 Jan 2027): one short line
     expect(h).toMatch(/onclick="A\.dailyChoose\(\)">Choose your daily readings</);
     expect(h).not.toContain("rd-now");
   });
@@ -279,7 +279,7 @@ describe("Settings → Reminders: Snooze length", () => {
     st.prayerAlerts = true; delete st.snoozeMin;
     let h = page("reminders");
     const row = h.slice(h.indexOf('id="snoozeRow"'));
-    expect(row).toContain(`<b>${esc(SETTINGS.snoozeLen)}</b><small>${esc(SETTINGS.snoozeLenSub)}</small>`);
+    expect(row).toContain(`<b>${esc(SETTINGS.snoozeLen)}</b>`); // no sub-line since the copy pass (1 Jan 2027)
     expect([...row.matchAll(/onclick="A\.setSnooze\((\d+)\)"/g)].slice(0, 5).map(m => +m[1])).toEqual([5, 10, 15, 20, 30]);
     expect(row).toContain('<button class="on" aria-pressed="true" onclick="A.setSnooze(10)">10 min</button>');
     // it sits right under Prayer time alerts

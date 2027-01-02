@@ -149,7 +149,7 @@ describe("the tour on Today", () => {
     for (const c of ["at-ontime", "at-cong", "at-more"]) expect(h).toContain(`class="tour-sw ${c}"`);
     expect(h).toContain('<span class="nm">ʿAsr</span>'); // the prayer that's in now
     expect(h).toContain(TOUR.rowP.brother);
-    expect(TOUR.rowP.brother).toMatch(/Keep going if you prayed with the congregation/);
+    expect(TOUR.rowP.brother).toMatch(/further for congregation/);
     expect(h).toContain(TOUR.leftP(false)); // excused days are off for brothers
     expect(h).not.toContain("excused</b>");
     expect(h).toContain(TOUR.tapP);
@@ -174,9 +174,9 @@ describe("the tour on Today", () => {
     expect(rm).toMatch(/.tour-sw.anim{display:none}/);
     expect(rm).toMatch(/.tour-sw-frames{display:grid}/);
   });
-  it("Read mentions the sīrah story with the weekly āyah, hadīth and duʿāʾ", () => {
-    expect(TOUR.readP).toContain("āyah, hadīth, duʿāʾ and sīrah story each week");
-    expect(TOUR.readLine("")).toContain("āyah, hadīth, duʿāʾ and sīrah story each week");
+  it("Read mentions the weekly readings (copy pass: one short line)", () => {
+    expect(TOUR.readP).toContain("new readings each week");
+    expect(TOUR.readLine("")).toContain("new readings each week");
   });
   it("the calendar step shows a week and a day ahead with its real prayer times", () => {
     const el = startTour(); A.tourNext(); A.tourNext();
@@ -252,12 +252,12 @@ describe("first-open tips (calendar, Progress)", () => {
     for (const f of calls.render) f();
     expect(root.innerHTML).toContain('data-tip="cal"');
     expect(root.innerHTML).toContain(TOUR.tipCal[0]);
-    expect(root.innerHTML).not.toContain(CALENDAR.tapDayAll); // the tip says it
+    expect(CALENDAR.tapDayAll).toBe(""); // the copy pass (1 Jan 2027) dropped the footer tap line; the tip says it once
     A.firstTipGot("cal");
     expect(S.settings.help.tips.cal).toBe(true);
     for (const f of calls.render) f();
     expect(root.innerHTML).not.toContain('data-tip="cal"');
-    expect(root.innerHTML).toContain(CALENDAR.tapDayAll);
+    expect(root.innerHTML).toContain("prayed this month");
     G.replayTour(S);
     expect(G.tipDue(S, "cal")).toBe(true);
   });
@@ -288,14 +288,14 @@ describe("two small fixes on Today", () => {
     expect(css).toMatch(/\.zt-pill em \.nw\{white-space:nowrap\}/);
   });
   it("How statuses work puts swiping first, with tapping and press and hold as also working", () => {
-    expect(GUIDE.stLead(true)).toMatch(/^Each prayer gets one status. On Today, swipe a prayer right for on time, and keep going for congregation. Swipe left for every other choice./);
-    expect(GUIDE.stLead(true)).toContain("Tapping also works: once for on time, again for congregation, a third time to clear it.");
-    expect(GUIDE.stLead(false)).toMatch(/^Each prayer gets one status. On Today, swipe a prayer right for on time, and left for every other choice./);
+    expect(GUIDE.stLead(true)).toMatch(/^Swipe a prayer right for on time, further for congregation, and left for the rest./);
+    expect(GUIDE.stLead(true)).toContain("Or tap it: once for on time, again for congregation, again to clear.");
+    expect(GUIDE.stLead(false)).toMatch(/^Swipe a prayer right for on time, and left for the rest./);
     expect(GUIDE.stLead(false)).not.toContain("congregation");
-    for (const c of [true, false]) expect(GUIDE.stLead(c)).toContain("Press and hold, or ⋯, also has every choice.");
+    for (const c of [true, false]) expect(GUIDE.stLead(c)).toContain("Press and hold for every choice.");
     expect(GUIDE.prayerP).toBeUndefined(); expect(GUIDE.prayerAltP).toBeUndefined();
   });
   it("Help's Replay row says what the tour covers", () => {
-    expect(GUIDE.replaySub).toBe("A one-minute look at Today, the calendar, Read and Progress");
+    expect(GUIDE.replaySub).toBe("About a minute"); // copy pass (1 Jan 2027)
   });
 });

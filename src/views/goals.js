@@ -354,7 +354,7 @@ A.glPause = (id, draft = null) => {
   openSheet(`<div class="z-sh gl-sh"><div class="z-lhd"><div><h3>${esc(G.pauseTitle(GL.goalName(S, g)))}</h3><p class="z-sub">${esc(G.pauseLead)}</p></div>${closeBtn()}</div>
     <div class="gl-grp" role="radiogroup" aria-label="${esc(G.pause)}">${opt("week", G.pauseWeek, G.until(week))}${opt("date", G.pauseUntilDate, PZ.mode === "date" && PZ.to ? G.until(PZ.to) : "", ic("chev", "i gl-chev"))}${opt("open", G.pauseOpen, "")}</div>${date}
     <div class="z-shfoot"><button class="z-pbtn z-full gl-big-btn" data-f="gl-pz-go" onclick="A.glPauseGo()">${esc(G.pauseBtn)}</button></div>
-    <p class="z-fine gl-center">${esc(G.pauseFoot)}</p></div>`);
+    ${G.pauseFoot ? `<p class="z-fine gl-center">${esc(G.pauseFoot)}</p>` : ""}</div>`);
 };
 A.glPauseGo = () => {
   const todayK = todayKey(), to = PZ.mode === "week" ? dkey(addDays(parseKey(todayK), 7)) : PZ.mode === "date" ? (document.getElementById("glPzTo")?.value || PZ.to) : "";
@@ -382,7 +382,7 @@ A.glNew = () => {
     const [t, s] = G.tpl[it.id] || [it.id, ""];
     return `<button type="button" class="gl-trow" data-f="gl-t-${it.id}" onclick="A.glTpl('${it.id}')">${tile(it.icon)}<span class="t"><b>${esc(t)}</b><small>${esc(s)}</small></span>${ic("chev", "i gl-chev")}</button>`;
   }).join("")}</div>`).join("");
-  openSheet(`<div class="z-sh gl-sh"><div class="z-lhd"><div><h3>${esc(G.newGoal)}</h3><p class="z-sub">${esc(G.newSub)}</p></div>${closeBtn()}</div>${body}</div>`);
+  openSheet(`<div class="z-sh gl-sh"><div class="z-lhd"><div><h3>${esc(G.newGoal)}</h3>${G.newSub ? `<p class="z-sub">${esc(G.newSub)}</p>` : ""}</div>${closeBtn()}</div>${body}</div>`);
 };
 A.glTpl = id => {
   const it = GL.templates(S).flatMap(g => g.items).find(x => x.id === id); if (!it) return;
@@ -504,7 +504,7 @@ function drawSet() {
   } else h += `<p class="gl-hint">${esc(d.pattern === "days" ? G.allDaysNote : G.goodWeekNote)}</p>`;
   // fills in by itself / you add it
   if (src.kind === "both") {
-    h += `<p class="gl-lab">${esc(G.counted)}</p>` + seg([["", G.auto], ["manual", G.manual]], d.mode === "manual" ? "manual" : "", k => `A.glSet({mode:'${k}'})`, G.counted) + `<p class="gl-hint">${esc(d.mode === "manual" ? G.manualHint : G.autoHint)}</p>`;
+    h += `<p class="gl-lab">${esc(G.counted)}</p>` + seg([["", G.auto], ["manual", G.manual]], d.mode === "manual" ? "manual" : "", k => `A.glSet({mode:'${k}'})`, G.counted) + ((d.mode === "manual" ? G.manualHint : G.autoHint) ? `<p class="gl-hint">${esc(d.mode === "manual" ? G.manualHint : G.autoHint)}</p>` : "");
   }
   // excused days (only where they're offered), the reminder, pause
   const exOn = S.settings.excusedDays !== false;
@@ -607,7 +607,7 @@ export function goalsDeedsGroup(key = todayKey()) {
   return `<div class="lsec">${esc(G.inDeeds)}</div><div class="drows glgrp">${rows}</div>`;
 }
 /** The footnote under the Good deeds sheet when it lists goals. */
-export const goalsDeedsFoot = (key = todayKey()) => (goalsDeedsGroup(key) ? `<p class="note2 glfoot">${esc(G.deedsFoot)}</p>` : "");
+export const goalsDeedsFoot = (key = todayKey()) => (G.deedsFoot && goalsDeedsGroup(key) ? `<p class="note2 glfoot">${esc(G.deedsFoot)}</p>` : "");
 function addBtn(g, key) {
   const st = stepOf(g) === 5 ? 15 : stepOf(g), u = GL.unitOf(S, g);
   const lbl = st === 1 && !u ? G.addStep(1, "") : G.addStep(st, u === "min" ? "min" : "");

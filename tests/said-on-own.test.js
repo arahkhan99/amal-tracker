@@ -237,7 +237,7 @@ describe("adhkār cards: ✓ Done, and the done bar", () => {
     const h = AD.adhkarView();
     expect(h).toContain(`onclick="event.stopPropagation();A.tlFill(${multi().n})"`);
     expect(h).not.toContain(`A.tlFill(${once().n})`);
-    expect(h).toContain("Said them all? Ticks the whole set off");
+    expect(h).toContain("rd-tickl"); // the done bar (its sub-line was cut in the copy pass, 1 Jan 2027)
   });
   it("✓ Done fills the card at once; Undo puts back its count (1 of 3 stays 1 of 3)", () => {
     T.set = "morning";

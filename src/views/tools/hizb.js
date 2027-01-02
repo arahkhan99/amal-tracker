@@ -66,9 +66,9 @@ export function hizbView() {
       <div class="tl-wdays">${days}</div>
       <div class="tl-wfoot"><span><b>${nRead} of 7</b> manzils read this week</span><span>${TT.khatmOnDone}</span></div></div>
     ${resume}${missCard}
-    <div class="tl-sech"><h2>${TT.thisWeek} ${info("manzil")}</h2><span>${TT.tapToRead}</span></div>
+    <div class="tl-sech"><h2>${TT.thisWeek} ${info("manzil")}</h2>${TT.tapToRead ? `<span>${TT.tapToRead}</span>` : ""}</div>
     <div class="tl-card tl-mlist">${rows}</div>
-    <p class="tl-cap">${TT.manzilNote}</p>
+    ${TT.manzilNote ? `<p class="tl-cap">${TT.manzilNote}</p>` : ""}
     <div class="tl-card tl-khatm"><span class="tl-ktick">${I.check}</span><div><b>${TT.khatms}</b><small>${TT.khatmsSub}</small></div><span class="tl-kn">${khatms()}</span></div>
     <div class="space"></div>`;
 }
