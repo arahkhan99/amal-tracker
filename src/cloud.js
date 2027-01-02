@@ -78,7 +78,6 @@ export const SYNC_TIMING = {
 const CONSENT_PENDING_KEY = "zad-consent-pending"; // agreed before a redirect sign-in (web), recorded once it returns
 const APPLE = "apple.com";
 const RELAY = /@privaterelay\.appleid\.com$/i; // "Hide my email" addresses from Sign in with Apple
-let fb = null; // lazily loaded Firebase modules + instances
 // seen: { uid, rev, n (main), hn (head n), fullAt, localAt, pushed: { main, [yyyy] }, remote: { [yyyy]: [hash, days] },
 //   mainHash (the cloud main state's hash as last known), base (store.syncBase: the cloud copy for the next three-way
 //   merge), legacy (when an older version's write was last seen) }, SEEN_KEY
@@ -116,20 +115,66 @@ export function userInfo(u, labelHidden = CONSENT.appleHidden) {
   return { uid: u.uid, email: relay ? labelHidden : u.email || "", relay, provider };
 }
 
-async function firebase() {
-  if (fb) return fb;
-  const [{ initializeApp }, auth, fs] = await Promise.all([import("firebase/app"), import("firebase/auth"), import("firebase/firestore")]);
-  const FirebaseAuthentication = isNative() ? (await import("@capacitor-firebase/authentication")).FirebaseAuthentication : null;
-  const app = initializeApp(firebaseConfig);
-  fb = {
-    auth, fs, FirebaseAuthentication,
+/* ----- loading Firebase (faster start, 1 Jan 2027) -----
+ * The Firebase web SDK (~700 KB: app, auth, firestore) is loaded only when something needs it, never by a static import
+ * (tests/lazy-firebase.test.js checks that no other file imports it). Its three parts come separately:
+ *   fbAuth()      the sign-in (restores a signed-in user at start; sign-in, sign-out, deletion)
+ *   firestore()   the database alone (the public committee months need no sign-in: a signed-out follower loads only this)
+ *   firebase()    both (sync, feedback, deletion, an editor's save)
+ * At start (initCloud) the sign-in is loaded only when this phone may be signed in (maySignedIn: SIGNED_KEY, kept by the
+ * sign-in listener, or traces of an earlier sign-in from before that key existed); everyone else starts without Firebase.
+ * Firestore itself waits for the first sync (0-20 s after start) or a due committee read (at most every HIJRI_EVERY).
+ * The native sign-in plugin (@capacitor-firebase/authentication) is loaded only to sign in, re-confirm or sign out.
+ * Firestore picks up the sign-in when auth is loaded after it (its credentials provider waits for auth's onInit). */
+const SIGNED_KEY = "zad-signed-in"; // "1" / "0": signed in when Firebase last said; missing before this version
+let appP = null, authP = null, storeP = null;
+let started = false, listening = false; // initCloud has run; the sign-in listener is attached
+const fbApp = () => (appP ||= import("firebase/app").then(({ initializeApp }) => initializeApp(firebaseConfig)));
+function fbAuth() {
+  authP ||= Promise.all([fbApp(), import("firebase/auth")]).then(([app, auth]) => ({
+    auth,
     // The browser needs the popup helper for Google sign-in; the Android app signs in natively instead
     a: auth.initializeAuth(app, isNative()
       ? { persistence: auth.indexedDBLocalPersistence }
       : { persistence: [auth.indexedDBLocalPersistence, auth.browserLocalPersistence], popupRedirectResolver: auth.browserPopupRedirectResolver }),
-    db: fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }),
-  };
-  return fb;
+  })).catch(e => { authP = null; throw e; }); // a failed chunk load (offline web) may be tried again
+  return authP.then(f => { if (started && !listening) { listening = true; listen(f); } return f; });
+}
+function firestore() {
+  storeP ||= Promise.all([fbApp(), import("firebase/firestore")])
+    .then(([app, fs]) => ({ fs, db: fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }) }))
+    .catch(e => { storeP = null; throw e; });
+  return storeP;
+}
+async function firebase() {
+  const [{ auth, a }, { fs, db }] = await Promise.all([fbAuth(), firestore()]);
+  return { auth, a, fs, db };
+}
+/** The native sign-in plugin (Google / Apple on the phone); null on the web. */
+const nativeAuth = async () => (isNative() ? (await import("@capacitor-firebase/authentication")).FirebaseAuthentication : null);
+const setSigned = on => { try { localStorage.setItem(SIGNED_KEY, on ? "1" : "0"); } catch (e) { /* ignore */ } };
+/** Whether this phone may be signed in, known without Firebase (see above). Before SIGNED_KEY existed (the first start
+ *  after updating): a phone already set up, or with any trace of a sign-in, loads it once (the listener then writes
+ *  the key). A fresh install can't be signed in yet. A web redirect sign-in coming back and an unfinished deletion
+ *  always load it. */
+function maySignedIn() {
+  try {
+    if (sessionStorage.getItem(CONSENT_PENDING_KEY)) return true;
+  } catch (e) { /* no sessionStorage */ }
+  if (cloud.deletePending) return true;
+  try {
+    const v = localStorage.getItem(SIGNED_KEY);
+    if (v === "1" || v === "0") return v === "1";
+  } catch (e) { return true; } // can't tell: load it, as before
+  return !!(seen || lastUid() || cloud.lastSync || S.profile?.onboarded);
+}
+
+/** Start loading what a sign-in needs (the consent box was ticked: views/consent.js), so the sign-in tap itself
+ *  doesn't wait for the download (a web popup opened too long after the tap is blocked). Quiet on failure. */
+export function prepareSignIn() {
+  if (!firebaseConfig.apiKey || uploadsBlocked()) return;
+  firebase().catch(() => {});
+  nativeAuth().catch(() => {});
 }
 
 export async function initCloud() {
@@ -137,8 +182,18 @@ export async function initCloud() {
   cloud.available = true;
   loadMeta();
   loadSeen();
-  const { auth, a } = await firebase();
+  started = true;
+  registerSyncTriggers();
+  // Signed out (and not coming back from a sign-in): nothing to restore, so no Firebase at start. The committee
+  // months (public) are read by refreshHijri when due, with Firestore alone.
+  if (authP || maySignedIn()) await fbAuth(); // attaches the listener (listen), which restores the sign-in
+  else { cloud.authKnown = true; refreshHijri(); }
+}
+
+/** The sign-in listener: attached once, as soon as the sign-in part is loaded after initCloud (fbAuth). */
+function listen({ auth, a }) {
   auth.onAuthStateChanged(a, u => {
+    setSigned(!!u); // the next start knows whether to load the sign-in (maySignedIn)
     cloud.user = u ? userInfo(u) : null;
     cloud.authKnown = true; // signed in or not is known now (the backup reminder waits for it: views/backup-card.js)
     cloud.consentNeeded = false;
@@ -152,6 +207,9 @@ export async function initCloud() {
     render();
     refreshHijri(); // signed out too: the committee months are public (A19); signed in it also learns the editors
   });
+}
+
+function registerSyncTriggers() {
   // The user's own change: 3 s after the last one (later while backing off after errors)
   // Reader progress (quiet): at most every QUIET_MS after the last sync, and on hide (finding 10)
   onCommit(opts => {
@@ -259,7 +317,7 @@ function webProvider(auth, provider) {
  *  plugin's result. `native` asks the plugin to also sign in its own (native) Firebase session, which iOS needs
  *  to revoke an Apple token. */
 async function nativeCredential(provider, native = false) {
-  const { auth, FirebaseAuthentication } = await firebase();
+  const [{ auth }, FirebaseAuthentication] = await Promise.all([fbAuth(), nativeAuth()]);
   if (provider === "apple") {
     const r = await FirebaseAuthentication.signInWithApple(native ? { skipNativeAuth: false } : undefined);
     const cred = new auth.OAuthProvider(APPLE).credential({ idToken: r.credential?.idToken, rawNonce: r.credential?.nonce });
@@ -281,7 +339,7 @@ export const givenName = n => (typeof n === "string" ? n.trim().split(/\s+/)[0] 
 export async function signIn({ provider = "google", consent = false } = {}) {
   if (consent !== true) throw Object.assign(new Error("consent required"), { code: "zad/consent-required" });
   if (uploadsBlocked()) throw Object.assign(new Error("not available"), { code: "zad/age" }); // under 13 (age.js)
-  const { auth, a, FirebaseAuthentication } = await firebase();
+  const [{ auth, a }, FirebaseAuthentication] = await Promise.all([firebase(), nativeAuth()]);
   signingIn = true;
   try {
     let name = "";
@@ -315,7 +373,7 @@ export async function signIn({ provider = "google", consent = false } = {}) {
 }
 
 export async function signOut() {
-  const { auth, a, FirebaseAuthentication } = await firebase();
+  const [{ auth, a }, FirebaseAuthentication] = await Promise.all([fbAuth(), nativeAuth()]);
   cancelSync();
   if (FirebaseAuthentication) await FirebaseAuthentication.signOut().catch(() => {});
   await auth.signOut(a);
@@ -343,7 +401,7 @@ export class DeleteError extends Error {
  */
 export async function deleteAccount() {
   if (!cloud.user) throw new DeleteError("data", new Error("not signed in"));
-  const { auth, fs, db, a, FirebaseAuthentication } = await firebase();
+  const [{ auth, fs, db, a }, FirebaseAuthentication] = await Promise.all([firebase(), nativeAuth()]);
   const uid = cloud.user.uid;
   // On a retry after "requires recent login", confirm with Google first, while the tap still allows a popup
   let appleToken = "";
@@ -410,9 +468,9 @@ export async function deleteAccount() {
 /** Confirm the sign-in again with the provider the user signed in with. For Apple it returns the token to revoke:
  *  the authorization code on iOS, the OAuth access token on Android and the web ("" if none came back). */
 async function reauthenticate(user) {
-  const { auth } = await firebase();
+  const { auth } = await fbAuth();
   const apple = isAppleUser(user);
-  if (fb.FirebaseAuthentication) {
+  if (isNative()) {
     // iOS revokes through the plugin's native session, so for Apple the plugin signs in natively too
     const { cred, r } = await nativeCredential(apple ? "apple" : "google", apple);
     await auth.reauthenticateWithCredential(user, cred);
@@ -424,7 +482,7 @@ async function reauthenticate(user) {
 
 /** Revoke Sign in with Apple's token for Zad (the Apple ID's "Apps using Apple ID" list drops Zad). */
 async function revokeApple(token) {
-  const { auth, a, FirebaseAuthentication } = await firebase();
+  const [{ auth, a }, FirebaseAuthentication] = await Promise.all([fbAuth(), nativeAuth()]);
   if (FirebaseAuthentication) await FirebaseAuthentication.revokeAccessToken({ token });
   else await auth.revokeAccessToken(a, token);
 }
@@ -784,7 +842,7 @@ export async function refreshHijriCommittee(id) {
   if (!id || !(cloud.available || cloud.user)) return false; // signed out too (the months are public), once Firebase is set up
   if (uploadsBlocked()) return false; // under 13 (age.js)
   try {
-    const { fs, db } = await firebase();
+    const { fs, db } = await firestore(); // the database alone: a signed-out follower needs no sign-in (see "loading Firebase")
     const user = cloud.user; // the committee document (its editors) is for signed-in users only; the months are public
     const recent = fs.query(fs.collection(db, "hijriCommittees", id, "months"), fs.orderBy(fs.documentId(), "desc"), fs.limit(HIJRI_MONTHS));
     const [top, months] = await Promise.all([user ? fs.getDoc(fs.doc(db, "hijriCommittees", id)) : null, fs.getDocs(recent)]);
