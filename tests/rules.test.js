@@ -255,9 +255,9 @@ describe.skipIf(!emulator)("firestore.rules", () => {
       await assertSucceeds(getDoc(doc(bob(), "hijriCommittees/chc-na/months/1448-05")));
       await assertSucceeds(getDocs(collection(bob(), "hijriCommittees/chc-na/months")));
     });
-    it("signed-out users cannot read (they use the offline cache)", async () => {
+    it("signed-out users can read the months (public) but not the committee document (its editors)", async () => {
       await assertFails(getDoc(doc(anon(), "hijriCommittees/chc-na")));
-      await assertFails(getDocs(collection(anon(), "hijriCommittees/chc-na/months")));
+      await assertSucceeds(getDocs(collection(anon(), "hijriCommittees/chc-na/months")));
     });
     it("an editor can add and change a month", async () => {
       await assertSucceeds(setDoc(doc(alice(), "hijriCommittees/chc-na/months/1448-06"), month("alice")));
