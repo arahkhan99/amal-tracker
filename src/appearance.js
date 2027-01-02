@@ -77,6 +77,8 @@ export function applyScales(S, root = typeof document !== "undefined" ? document
   const ui = String(textScale(S)), ar = String(arScale(S));
   if (root.style.getPropertyValue?.("--ui-scale") !== ui) root.style.setProperty("--ui-scale", ui);
   if (root.style.getPropertyValue?.("--ar-scale") !== ar) root.style.setProperty("--ar-scale", ar);
+  // the largest sizes (1.2 and up): rows too narrow for every label drop the optional ones (css/today.css)
+  if (root.dataset) { const big = textScale(S) >= 1.15; if (!!root.dataset.big !== big) { if (big) root.dataset.big = "1"; else delete root.dataset.big; } }
 }
 
 /* ---------- reading the phone's size ---------- */
@@ -118,5 +120,13 @@ export function initPhoneText({ onChange } = {}) {
     if (phone !== was) onChange?.();
   };
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (!document.hidden) read(); });
-  return read();
+  // iPhone: a change made while Zad is open (Control Center's Text Size) arrives at once (ZadText "change")
+  return read().then(() => {
+    if (!plugin?.addListener) return;
+    Promise.resolve(plugin.addListener("change", r => {
+      const was = phone;
+      if (Number(r?.scale) > 0) setPhoneScale(r.scale);
+      if (phone !== was) onChange?.();
+    })).catch(() => {});
+  });
 }

@@ -24,7 +24,8 @@ import { SETUP_X, GUIDE as G, GENDER, WHATS_NEW, TOUR } from "../strings.js";
 import { applyReading, readingOf, READING, queueTour } from "../guide.js";
 import { readPreview } from "./help.js";
 import { REFLECTIONS } from "../reflections.js";
-import { whatsNewBody, markWhatsNewSeen, whatsNewDue } from "./whatsnew.js";
+import { whatsNewBody, markWhatsNewSeen, whatsNewDue, notesDue, markNotesSeen, notesBody } from "./whatsnew.js";
+import { UPDATE_NOTES } from "../strings.js";
 import { pvOn, turnOn, turnOff } from "../provisions.js";
 import "../css/onboarding.css";
 import { bandCover } from "../band.js";
@@ -451,6 +452,17 @@ export function showWhatsNew(next = "home") {
   go("onboard");
 }
 onRender(() => { if (UI.view === "onboard") draw(); });
+
+/** The short "What's new" sheet (views/whatsnew.js): Settings → About, and once after an update (showNotesIfDue). */
+A.updateNotes = () => {
+  if (S.profile && notesDue(S)) { markNotesSeen(S); commit(); }
+  openSheet(notesBody(UPDATE_NOTES));
+};
+/** After start: the update notes once, when due, on Today with nothing else open (a tour, a sheet). Seen = shown. */
+export function showNotesIfDue() {
+  if (!notesDue(S) || UI.view === "onboard" || A.tourActive?.() || $("#scrim").classList.contains("on")) return;
+  A.updateNotes();
+}
 
 /* ---------- lock screen (LK2) ----------
    Drawn only while it shows (main.js lockIfNeeded draws it as it appears): every redraw used to rebuild it, hidden,

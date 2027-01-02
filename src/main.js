@@ -23,6 +23,8 @@ import { initLargeTitles } from "./large-title.js";
 import { initNav, asBack } from "./nav.js";
 import { initRowSwipe } from "./row-swipe.js";
 import { initPhoneText } from "./appearance.js";
+import { menuOpen, closeMenu } from "./ctx-menu.js";
+import { initBack } from "./back.js";
 import { resolveView } from "./routes.js";
 import { syncExcusedMode, crashChoice } from "./store.js";
 import { reschedule } from "./notify.js";
@@ -49,7 +51,7 @@ import "./css/feedback.css";
 import { pvOnOpen } from "./views/provisions.js";
 import "./css/provisions.css";
 import "./css/weekly.css"; // Read → For today: the This week card with the āyah of the week (after tools.css)
-import { startOnboarding, showWhatsNew } from "./views/onboarding.js";
+import { startOnboarding, showWhatsNew, showNotesIfDue } from "./views/onboarding.js";
 import { whatsNewDue } from "./views/whatsnew.js";
 import { initCloud } from "./cloud.js";
 import { uploadsBlocked } from "./age.js";
@@ -66,6 +68,7 @@ import "./css/goals.css"; // personal goals (views/goals.js)
 import "./css/polish.css"; // the polish pass (25 Nov 2026): type scale, radii, iOS-style sheets, grouped Settings
 import "./css/tablet.css";
 import "./css/nav.css"; // screens slide in and out, tabs cross-fade, the edge swipe, row swipes (nav.js, row-swipe.js)
+import "./css/ctx-menu.css"; // long-press menus on a prayer row and a Good deeds row (ctx-menu.js)
 
 // The bottom bar is built by app.js (renderNav, from features.navTabs); its buttons call A.go themselves.
 $("#scrim").onclick = e => { if (e.target.id === "scrim") closeSheet(); };
@@ -81,8 +84,11 @@ document.addEventListener("keydown", e => {
   }
 });
 
-// asBack: the change animates as going back (nav.js); what each press does is unchanged
+// asBack: the change animates as going back (nav.js); what each press does is unchanged.
+// Predictive back (back.js): the handler is only switched on while one of these would take the back, so on Today
+// with nothing open the system's own back (its "back to home" preview) runs. Keep backWanted in step with this list.
 onBackButton(() => asBack(() => {
+  if (menuOpen()) { closeMenu(); return true; } // a long-press menu (ctx-menu.js)
   if (A.tourActive?.()) { A.tourEnd(); return true; } // back skips the tour
   if (UI.view === "tools" && A.toolsBack?.()) return true; // closes a sheet, or steps back inside Tools
   if ($("#scrim").classList.contains("on")) { closeSheet(); return true; }
@@ -93,6 +99,7 @@ onBackButton(() => asBack(() => {
   if (UI.view !== "home") { go("home"); return true; }
   return false;
 }));
+initBack(() => ({ view: UI.view, sheet: $("#scrim").classList.contains("on"), menu: menuOpen(), tour: !!A.tourActive?.() }), { onRender });
 
 // Keep the countdown live and roll over at midnight
 setInterval(() => {
@@ -140,6 +147,8 @@ if (syncExcusedMode(S, todayKey())) commit();
 // A link to a place (#read, #calendar …; old names redirect: #tracker → calendar, #tools → Read) opens there
 // Someone who used Zad before the redesign sees "What's new" once first (views/whatsnew.js); new users never do
 if (S.profile.onboarded) { if (whatsNewDue(S)) showWhatsNew(startView()); else go(startView()); } else startOnboarding();
+// After an update: the short What's new sheet once (views/whatsnew.js notesDue), once the first screen has settled
+setTimeout(showNotesIfDue, 900);
 initNav(); // after the first screen, which is drawn without a transition
 initRowSwipe(); // Today: swipe a prayer row right to log it, left for its options
 // Text size "Match phone" (appearance.js): the phone's text size, read now and each time Zad comes back to the front

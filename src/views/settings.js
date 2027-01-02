@@ -39,6 +39,7 @@ import { plusPage } from "./plus.js";
 import { goalOf } from "../quran-goal.js";
 import { goalSummary } from "./quran-goal.js";
 import { QGOAL } from "../strings.js";
+import { UPDATE_NOTES } from "../strings.js";
 import { bandHead, bandCover } from "../band.js";
 // Ramadan (views/ramadan.js): its page from the middle of Shaʿbān until Eid, and the hidden preview in About
 import { ramadanSettingsShown, ramadanSettingsPage, ramadanSettingsValue, previewUnlocked, previewValue } from "./ramadan.js";
@@ -769,7 +770,7 @@ function dataPage() {
 function aboutPage() {
   return `${head(X.pages.about)}<section class="sgroup"><div class="card scard"><div class="why"><small>${esc(T.whyZad.toUpperCase())}</small><p>${esc(APP.mission)}</p></div>
     <div class="srow"><div class="srow-main static" data-f="version" onclick="A.rmVersionTap()">${tile("info", "grey")}<span class="t"><b>${esc(APP.name)}</b></span><span class="val">${esc(APP.version(APP_VERSION))}</span></div></div>
-    ${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}
+    ${navRow({ icon: "list", title: UPDATE_NOTES.row, onclick: "A.updateNotes()", id: "notesRow" })}${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}
     ${previewUnlocked() ? navRow({ icon: "moon", tone: "grey", title: RAMADAN.previewRow, sub: RAMADAN.previewSub, value: previewValue(), onclick: "A.rmPreviewSheet()", id: "rmPreviewRow" }) : ""}</div>
     <p class="sfoot center">${esc(APP.madeWithCare)}</p></section><div class="space"></div>`;
 }

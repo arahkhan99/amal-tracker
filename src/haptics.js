@@ -6,6 +6,10 @@
  * - tick() / done(): a dhikr counter step, and reaching its count. tick(true) is the Qibla lining up.
  * - twice(): the tasbīḥ counter's end of a round (src/views/tools/tasbih.js): two firm pulses, stronger than done(),
  *   so a round's end can be felt without looking.
+ * - marked(): a good deed, a sunnah or Witr chip ticked (views/home.js).
+ * - press(): a long-press menu opened (src/ctx-menu.js).
+ * The rule (Jan 2027 check): a light tap when something is logged, "success" when a set is complete, a medium tap
+ * for a long press; nothing on scrolling, on opening a sheet, or on a tap that changes nothing.
  * On the web only the counters fall back to a short vibration (what they did before); everything else is silent.
  * Every call is fire-and-forget: a missing plugin or a refused call never gets in the way of the tap itself.
  */
@@ -51,6 +55,12 @@ export function tick(ms = 10) {
 export function done(ms = 25) {
   if (isNative()) success(); else buzz(ms);
 }
+
+/** Something ticked off (a good deed, a sunnah or Witr chip): the same light tap as logging a prayer. Untick: nothing. */
+export function marked() { impact("Light"); }
+
+/** A long-press menu opened (src/ctx-menu.js): one medium tap, as the phone's own menus. Silent on the web. */
+export function press() { impact("Medium"); }
 
 /** The end of a tasbīḥ round: two firm pulses. */
 export function twice() {

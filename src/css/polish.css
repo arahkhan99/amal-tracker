@@ -122,6 +122,9 @@
 
 /* ---------- Settings: inset grouped lists ---------- */
 :root:root .settings .zb-pg{border-radius:0;background:linear-gradient(to bottom,var(--bband-a,transparent),transparent)}
+/* that header sits on the page itself, so it takes the page's inks (the night band's light ink vanished on the
+   light page: Settings pages after dark in light mode, Jan 2027) */
+:root:root .settings .zb-pg{--bink:var(--ink);--bmute:var(--mute)}
 :root:root .settings .zb-t{font-size:var(--t-large)}
 :root:root .zb-done{font-size:var(--t-head);font-weight:600;color:var(--acc2)}
 :root:root[data-theme=dark] .zb-done{color:var(--acc)}

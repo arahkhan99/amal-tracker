@@ -211,6 +211,17 @@ public class ZadTextPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise)
     ]
 
+    /// "change" → { scale }: the text size was changed while Zad is open (Control Center's Text Size), so the web
+    /// app follows at once instead of at the next return to the front.
+    override public func load() {
+        NotificationCenter.default.addObserver(self, selector: #selector(sizeChanged), name: UIContentSizeCategory.didChangeNotification, object: nil)
+    }
+
+    @objc private func sizeChanged() {
+        let body = UIFont.preferredFont(forTextStyle: .body).pointSize
+        notifyListeners("change", data: ["scale": Double(body / 17.0)])
+    }
+
     @objc func get(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             let body = UIFont.preferredFont(forTextStyle: .body).pointSize

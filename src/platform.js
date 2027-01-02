@@ -169,6 +169,15 @@ export function pickFile(accept) {
 }
 
 /* ---------- system bars ---------- */
+/** A safe-area inset in px, measured the way the CSS reads it (Capacitor's variable, else env()). */
+function safeInset(side) {
+  const probe = document.createElement("div");
+  probe.style.cssText = `position:absolute;visibility:hidden;height:var(--safe-area-inset-${side},env(safe-area-inset-${side},0px))`;
+  document.body.appendChild(probe);
+  const h = probe.getBoundingClientRect().height;
+  probe.remove();
+  return h;
+}
 /** Light status-bar icons over the green header (Home, onboarding), dark icons elsewhere. */
 export async function setStatusBar(darkBackground) {
   if (!isNative()) return;
@@ -176,11 +185,20 @@ export async function setStatusBar(darkBackground) {
   // non-zero inset, so the CSS backdrop decides the colour. Older WebViews are inset instead and
   // the ivory window background shows behind the bar, which always needs dark icons.
   // Measure the inset the same way the CSS does (Capacitor's variable, else env())
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:absolute;visibility:hidden;height:var(--safe-area-inset-top,env(safe-area-inset-top,0px))";
-  document.body.appendChild(probe);
-  const inset = probe.getBoundingClientRect().height;
-  probe.remove();
+  const inset = safeInset("top");
+  if (Capacitor.getPlatform() === "android") {
+    // Android (targetSdk 36: always edge-to-edge on 15+): both bars, through Capacitor's SystemBars. Where the page
+    // draws under a bar (its inset is reported) the icons follow Zad's own theme; where the WebView is inset
+    // instead (older WebViews), the window background shows there, which follows the phone's theme (values-night
+    // appBackground), so the icons do too (DEFAULT).
+    const style = on => (on ? (darkBackground ? "DARK" : "LIGHT") : "DEFAULT");
+    try {
+      const { SystemBars } = await import("@capacitor/core");
+      await SystemBars.setStyle({ bar: "StatusBar", style: style(inset > 0) });
+      await SystemBars.setStyle({ bar: "NavigationBar", style: style(safeInset("bottom") > 0) });
+      return;
+    } catch (e) { /* an older Capacitor: the status bar plugin below */ }
+  }
   try {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     await StatusBar.setStyle({ style: darkBackground && inset > 0 ? Style.Dark : Style.Light });

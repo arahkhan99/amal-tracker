@@ -53,6 +53,17 @@ export function otherOptions(S, key, p, now = new Date(), { all = false } = {}) 
   return out;
 }
 
+/**
+ * What a prayer row's long-press menu offers (views/home.js A.rowMenu): the same statuses as its options sheet
+ * (otherOptions, all), the one stored, and Clear when one is stored. null: the row opens its sheet instead (an
+ * excused day has the remembrance sheet; a prayer that hasn't begun only says when it begins).
+ */
+export function rowMenu(S, key, p, now = new Date()) {
+  if (store.isExcusedDay(S, key) || !canLog(S, key, p, now)) return null;
+  const stored = store.getDay(S, key).prayers?.[p] || null;
+  return { statuses: otherOptions(S, key, p, now, { all: true }), stored, clear: !!stored };
+}
+
 /* ---------- undo: snapshot the parts of S a log can touch ---------- */
 const clone = o => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 

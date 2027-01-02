@@ -8,7 +8,7 @@
 import { S, UI, A, $, NOW, todayKey, onRender, commit, render, toast, openSheet, closeSheet, go, avatarBtn } from "../app.js";
 import * as store from "../store.js";
 import { witrShown as witrShownFor } from "../witr.js";
-import { logged as feel } from "../haptics.js"; // a light tap, a firmer one for congregation, "success" for the fifth
+import { logged as feel, marked } from "../haptics.js"; // a light tap, a firmer one for congregation, "success" for the fifth
 import { PRAYERS, DOW, MON, fmt12, dkey, parseKey, addDays, daysBetween, esc } from "../util.js";
 import { timesFor, currentWindow, windowEnd, ishaBestBefore, madeUpDeadline, canStillMakeUp, excusedSoFar, METHOD_SHORT, FALLBACK_LOCATION } from "../times.js";
 import { canLog, logAllowed, madeUpAllowed } from "../logging.js";
@@ -22,7 +22,7 @@ import * as T from "../strings.js";
 import { HOME_X, NOT_YET, TODAY } from "../strings.js";
 import { reportLink } from "../feedback.js";
 import { homeChip as pvChip, homeOffer as pvOffer } from "./provisions.js";
-import { otherOptions, logPrayer, snapshotDays, restoreSnapshot, guideLineDue, makeUpNowOn, makeupsLine, todayRows, todayFocus, rowState, tapHintDue, markTapHint, naflTimes, deedsLine, deedGroups, dailyChoices, setDaily, bandAt, heroOf, tapNext, isJumuahRow } from "../today.js";
+import { otherOptions, logPrayer, snapshotDays, restoreSnapshot, guideLineDue, makeUpNowOn, makeupsLine, todayRows, todayFocus, rowState, tapHintDue, markTapHint, naflTimes, deedsLine, deedGroups, dailyChoices, setDaily, bandAt, heroOf, tapNext, isJumuahRow, rowMenu } from "../today.js";
 import { goalStatus } from "../quran-goal.js";
 import { goalLine } from "./quran-goal.js";
 import { goalsDeedsGroup, goalsDeedsFoot } from "./goals.js";
@@ -31,7 +31,8 @@ import { qiblaDegrees } from "./qibla-page.js";
 import { registerReset, setHTML } from "./chapters.js";
 import { tourDue } from "../guide.js";
 import { READ, NAFL, SUNNAH_NAME, MEASURE } from "../strings.js";
-import { ROW_SWIPE } from "../strings.js";
+import { ROW_SWIPE, MENU } from "../strings.js";
+import { openMenu } from "../ctx-menu.js";
 import { swipeAct } from "../gestures.js";
 import { backupCard } from "./backup-card.js";
 // Ramadan (views/ramadan.js): the card above the list, the daily card's row, the Eid greeting; nothing outside Ramadan
@@ -154,7 +155,7 @@ function toggleChip(el) {
     const next = w.status === "done" ? null : "done";
     if (!logAllowed(S, key, "Isha", next, now)) { notYetToast("Isha", key); return; } // unticking is always allowed
     store.setWitr(S, key, next, now);
-    commit(); return;
+    commit(); if (next) marked(); return;
   }
   if (tickSunnah(el.dataset.chip, key, owner, now)) commit();
 }
@@ -163,6 +164,7 @@ function tickSunnah(id, key, owner = itemById(id, madhhabOf(S))?.prayer, now = N
   const was = store.sunnahDone(S, key, id);
   if (!logAllowed(S, key, owner, !was, now)) { notYetToast(owner, key); return false; } // unticking is always allowed
   if (!store.setSunnah(S, key, id, !was, now)) { toast(id === "maghrib-awwabin" ? NAFL.afterMissed : SUNNAH_UI.notAfterMissed); return false; }
+  if (!was) marked(); // a light tap when ticked, as a logged prayer
   return true;
 }
 
@@ -196,7 +198,8 @@ A.hideGhayr = () => { S.settings.sunnahGhayr = false; closeSheet(); commit(); };
 
 /*
  * One delegated handler for chips and prayer rows (tap) and explainers. A long press on a chip opens its tier sheet
- * (480 ms); on a prayer row (data-tap, the Today page) its options sheet (450 ms, A.rowMore). The click that ends a
+ * (480 ms); on a prayer row (data-tap, the Today page) its long-press menu (450 ms, A.rowMenu; the ⋯ button keeps
+ * the options sheet for keyboards and screen readers). The click that ends a
  * long press is swallowed. A press is cancelled when the finger lifts, moves more than a few pixels or the page
  * scrolls (pointercancel). Taps act at once: no double-tap wait (touch-action: manipulation in css/today.css).
  */
@@ -209,7 +212,7 @@ export function pressStart(el, x = 0, y = 0) {
   const row = el.dataset.tap;
   pressTimer = setTimeout(() => {
     pressed = true; pressAt = null;
-    if (row) A.rowMore(row, el.dataset.key); else A.chipInfo(el.dataset.chip, el.dataset.key, !!el.dataset.witr);
+    if (row) A.rowMenu(row, el.dataset.key, el.closest?.(".zt-row") || el); else A.chipInfo(el.dataset.chip, el.dataset.key, !!el.dataset.witr);
   }, row ? LONG_MS.row : LONG_MS.chip);
 }
 export function pressEnd() { clearTimeout(pressTimer); pressAt = null; }
@@ -265,6 +268,7 @@ A.logTap = (p, status, key = todayKey()) => {
   if (!r.ok) { refused(r, p, key); return; }
   closeSheet();
   commit();
+  feel(S, key, status); // the same haptic as a tap or a swipe (haptics.logged; nothing for Missed)
   const n = pName(p, key);
   toast(status === "missed" && isOn(S, "makeups") ? LOG.missedToast(n) : TODAY.logged(n), undoable(r.snap));
 };
@@ -392,6 +396,7 @@ A.tapAmal = (id, key = todayKey(), from = "") => {
   }
   store.setAmal(S, key, id, true, "");
   commit();
+  marked();
   if (a.detail === "none") toast(DEEDS.doneToast(a.name), undoable(snap));
   else A.detailSheet(id, key, from);
 };
@@ -521,11 +526,48 @@ function deedRow(it, key, from) {
     const nm = SUNNAH_NAME[it.x.key], tm = naflTimes(key, S.settings, NOW());
     sub = NAFL.when[it.x.key](fmt12(tm[it.x.key]));
     tick = `<button class="tick" role="checkbox" aria-checked="${it.done}" aria-label="${esc(nm)}" data-f="nafl-${it.x.key}" onclick="A.naflTick('${it.sid}','${key}')">${tickBox(it.done)}</button>`;
-    return `<div class="drow${it.done ? " dn" : ""}">${tick}<span class="t"><b>${esc(nm)}</b><small>${esc(sub)}</small></span></div>`;
+    return `<div class="drow${it.done ? " dn" : ""}"${deedData(it, from)}>${tick}<span class="t"><b>${esc(nm)}</b><small>${esc(sub)}</small></span></div>`;
   }
-  return `<div class="drow${it.done ? " dn" : ""}">${tick}<span class="t"><b>${name}</b>${sub || extra ? `<small>${esc(sub || "")}${extra}</small>` : ""}</span>${right}</div>`;
+  return `<div class="drow${it.done ? " dn" : ""}"${deedData(it, from)}>${tick}<span class="t"><b>${name}</b>${sub || extra ? `<small>${esc(sub || "")}${extra}</small>` : ""}</span>${right}</div>`;
 }
 A.deedRead = id => { closeSheet(); A.readOpen?.(id); };
+
+/* ---------- a long press on a Good deeds row: its own buttons as a small menu (src/ctx-menu.js) ----------
+   The menu only repeats what the row already has (the tick, Read, Count, the detail), plus "Remove from daily
+   deeds" in the sheet from Today, so each choice runs that row's own button and nothing is counted twice.
+   (Sheets are drawn through zz, so the row's classes carry the z- prefix: .z-tick, .z-rdb …) */
+const deedData = (it, from) => ` data-deed="${esc(it.id)}"${from === "deeds" && it.daily ? ' data-daily="1"' : ""}`;
+function deedMenu(row) {
+  const tick = row.querySelector(".z-tick"), name = row.querySelector(".z-t b")?.textContent || "";
+  if (!tick) return;
+  const done = tick.getAttribute("aria-checked") === "true";
+  const items = [{ label: done ? MENU.notDone : MENU.done, icon: ic("check", ""), run: () => tick.click() }];
+  const icon = b => ic(b.classList.contains("z-rdb") ? "book" : b.classList.contains("z-cnt") ? "plus" : "note", "");
+  for (const b of row.querySelectorAll(".z-rdb,.z-cnt,.z-link")) items.push({ label: b.textContent.trim(), icon: icon(b), run: () => b.click() });
+  const id = row.dataset.deed;
+  if (row.dataset.daily) items.push({ label: MENU.notDaily, icon: ic("close", ""), sep: true, run: () => A.dailyToggle(id) });
+  openMenu(row, items, { label: MENU.deed(name) });
+}
+let deedPress = null, deedFired = 0;
+document.addEventListener("pointerdown", e => {
+  clearTimeout(deedPress?.t); deedPress = null; deedFired = 0;
+  const row = e.target.closest?.("#sheet [data-deed]");
+  if (!row || e.button > 0) return;
+  deedPress = { x: e.clientX, y: e.clientY, t: setTimeout(() => { deedPress = null; deedFired = performance.now(); deedMenu(row); }, LONG_MS.row) };
+});
+document.addEventListener("pointermove", e => {
+  if (deedPress && Math.abs(e.clientX - deedPress.x) + Math.abs(e.clientY - deedPress.y) > 12) { clearTimeout(deedPress.t); deedPress = null; }
+}, { passive: true });
+for (const ev of ["pointerup", "pointercancel", "scroll"]) document.addEventListener(ev, () => {
+  if (deedPress) { clearTimeout(deedPress.t); deedPress = null; }
+  if (ev === "pointerup" && deedFired) deedFired = performance.now(); // the click that ends the press comes next
+}, true);
+// the click that ends a long press on a deed row is not a tap on its tick or Read button
+document.addEventListener("click", e => {
+  if (deedFired && performance.now() - deedFired < 400 && e.target.closest?.("#sheet [data-deed]")) { e.stopPropagation(); e.preventDefault(); }
+  deedFired = 0;
+}, true);
+document.addEventListener("contextmenu", e => { if (e.target.closest?.("#sheet [data-deed]")) e.preventDefault(); });
 A.deedsSheet = (key = todayKey(), back = "") => showSheet(() => {
   const from = back === "day" ? "day" : "deeds", now = NOW();
   const g = deedGroups(S, key, now, { lastRead: S.lastQuran || "" });
@@ -782,6 +824,19 @@ A.rowSwipe = (p, key = todayKey(), want = "ontime") => {
 A.heroPray = (p, key = todayKey()) => A.rowTap(p, key);
 /** Long press or ⋯: every status (A.logSheet with all), or on an excused day the prayer's sheet (remembrance). */
 A.rowMore = (p, key = todayKey()) => (store.isExcusedDay(S, key) ? A.prayerSheet(p, key) : A.logSheet(p, key, true));
+/**
+ * A long press on a prayer row: the same choices as its options sheet (today.rowMenu) in a small menu by the row
+ * (src/ctx-menu.js). An excused day, or a prayer that hasn't begun, opens the sheet as before.
+ */
+A.rowMenu = (p, key = todayKey(), anchor = null) => {
+  const m = anchor && rowMenu(S, key, p, NOW());
+  if (!m) { A.rowMore(p, key); return; }
+  const zuhr = isJumuahRow(S, key, p) ? TODAY.jumuahZuhr : null;
+  const items = m.statuses.map(k => ({ label: k === "ontime" && zuhr ? zuhr.label : TODAY.prayedAs[k], icon: ic(SICON[sk(k)], ""), on: m.stored === k, run: () => A.logTap(p, k, key) }));
+  if (m.clear) items.push({ label: COMMON.clear, icon: ic("close", ""), sep: true, run: () => A.setPrayer(p, null, key) });
+  if (makeUpNowOn(S, key, p, NOW(), { dismissed: mkNowDismissed(key) })) items.push({ label: MENU.mkNowHide, icon: ic("clock", ""), sep: !m.clear, run: () => A.mkNowLater(p) });
+  openMenu(anchor, items, { label: MENU.prayer(pName(p, key)) });
+};
 
 /* ---------- the header: greeting, date, the hero in the arch ---------- */
 /** The slim double-line mihrab arch, open at its foot (static: no animation). */
@@ -865,7 +920,7 @@ function rowHTML(st, now) {
   const tap = st.tap === "none" ? ""
     : `<button type="button" class="zt-tap" data-tap="${p}" data-key="${key}" data-f="row-${rowId(p, key)}" aria-label="${esc(TODAY.rowAria(nm, s0, st.tap, extra, st.jumuah))}"></button>`;
   const wr = witrRow(st);
-  const mk = st.mkNow ? `<button type="button" class="zt-mkn" data-f="mk-${rowId(p, key)}" aria-label="${esc(TODAY.mkNowAria(nm))}" onclick="A.mkNow('${p}','${key}')">${ic("madeup", "i")}${esc(TODAY.mkNow)}</button>` : "";
+  const mk = st.mkNow ? `<button type="button" class="zt-mkn" data-f="mk-${rowId(p, key)}" aria-label="${esc(TODAY.mkNowAria(nm))}" onclick="A.mkNow('${p}','${key}')">${ic("madeup", "i")}<span class="zt-mkl">${esc(TODAY.mkNow)}</span></button>` : "";
   const more = st.begun || !!store.getDay(S, key).prayers?.[p]
     ? `<button type="button" class="zt-srm" data-f="more-${rowId(p, key)}" aria-label="${esc(TODAY.more(nm))}" onclick="A.rowMore('${p}','${key}')">${ic("dots", "i")}</button>` : "";
   return `<div class="zt-row${hl ? " cur" : ""}${st.begun ? "" : " up"}">${tap}${hl ? '<i class="zt-cdot" aria-hidden="true"></i>' : ""}${name}${wr}${mk}<span class="zt-tm">${tmHTML(t)}</span><span class="zt-mkw">${mark}</span>${more}</div>`;
