@@ -8,7 +8,7 @@ import { A, $, toast, openSheet, closeSheet } from "../app.js";
 import { esc } from "../util.js";
 import { pageUrl as page } from "../platform.js";
 import { Capacitor } from "@capacitor/core";
-import { cloud, signOut, agreeConsent } from "../cloud.js";
+import { cloud, signOut, agreeConsent, prepareSignIn } from "../cloud.js";
 import { CONSENT as C, SETTINGS as T, SETUP_X } from "../strings.js";
 import "../css/consent.css";
 
@@ -73,6 +73,9 @@ A.consentTick = el => {
   el.closest("label")?.classList.toggle("on", el.checked);
   const root = el.closest(".cs, .onb") || document;
   for (const b of root.querySelectorAll("[data-consent]")) b.disabled = !el.checked;
+  // Firebase isn't loaded for signed-out people at start (cloud.js "loading Firebase"): ticking the box, the step
+  // before the sign-in tap, starts loading it, so the tap opens the sign-in window at once (popups need the tap)
+  if (el.checked) try { prepareSignIn(); } catch (e) { /* tests' stand-in cloud.js */ }
 };
 
 /** A friendly message for a failed sign-in. */
