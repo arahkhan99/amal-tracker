@@ -51,6 +51,8 @@ import "./css/weekly.css"; // Read → For today: the This week card with the ā
 import { startOnboarding, showWhatsNew } from "./views/onboarding.js";
 import { whatsNewDue } from "./views/whatsnew.js";
 import { initCloud } from "./cloud.js";
+import { uploadsBlocked } from "./age.js";
+import { initAgeGate } from "./views/age-gate.js";
 import { initWidgets } from "./widget-bridge.js";
 // One-tap logs from widgets, notifications and the Quick Settings tile (native queue, same canLog rules; src/pending.js)
 import { mergePendingLogs } from "./pending.js";
@@ -119,14 +121,16 @@ document.addEventListener("visibilitychange", () => {
 
 /* ---------- travel: prayer times follow where you are (src/travel.js; throttled to once per 30 min) ---------- */
 function travelCheck() {
-  if (!S.profile.onboarded) return;
+  // Not while the store says under 13 (age.js): the place-name lookup would send the phone's position out
+  if (!S.profile.onboarded || uploadsBlocked()) return;
   // Its toast waits for unlock when the app lock is up (the check itself runs, so times are right on unlock)
   checkTravel(S, { locationGranted, quietPosition, cityName, commit, toast: afterUnlock.toast }).catch(() => {});
 }
 
 /* ---------- start ---------- */
 // Crash reports (Android app only for now, opt-in per phone: set-up step or Settings → Send crash reports; not asked = off). Keys: app version, view, platform, theme. Nothing personal.
-initCrash({ enabled: crashSupported() && crashChoice() === true, app_version: APP_VERSION, view: UI.view, theme: S.settings.appearance || "system" });
+// Off while the store says under 13 (age.js; views/age-gate.js switches it when that changes)
+initCrash({ enabled: crashSupported() && crashChoice() === true && !uploadsBlocked(), app_version: APP_VERSION, view: UI.view, theme: S.settings.appearance || "system" });
 onRender(() => { crashView(UI.view); crashTheme(S.settings.appearance || "system"); });
 // If excused mode is on, flag every day from its start to today
 if (syncExcusedMode(S, todayKey())) commit();
@@ -153,6 +157,8 @@ function startView() {
 }
 addEventListener("hashchange", () => { const v = resolveView(location.hash); if (S.profile.onboarded && v && v !== "onboard" && v !== UI.view) go(v); });
 lockIfNeeded();
+// The store's age range (US app-store age laws; phone apps only): at first run, then once a day (age.js, views/age-gate.js)
+initAgeGate();
 pvOnOpen(); // the calm level-up sheet, once, if a new level was reached last time
 reschedule(S);
 travelCheck();

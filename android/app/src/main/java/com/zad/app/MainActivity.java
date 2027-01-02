@@ -11,6 +11,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ZadWidgetsPlugin.class);
         // Local plugin: the phone's text size for Text size → Match phone (and the WebView's text zoom held at 100 %)
         registerPlugin(ZadTextPlugin.class);
+        // Local plugin: the age range Google Play holds (Play Age Signals), for src/age.js
+        registerPlugin(ZadAgePlugin.class);
         forgetHandledLaunch(savedInstanceState);
         super.onCreate(savedInstanceState);
     }
