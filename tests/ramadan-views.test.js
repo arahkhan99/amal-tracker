@@ -27,6 +27,8 @@ globalThis.sessionStorage = { getItem: k => (k in mem ? mem["s:" + k] ?? null : 
 const V = await import("../src/views/ramadan.js");
 const RM = await import("../src/ramadan.js");
 const { setHijriSource } = await import("../src/hijri.js");
+const { timesFor } = await import("../src/times.js");
+const { fmt12 } = await import("../src/util.js");
 
 beforeEach(() => {
   S.days = {}; S.qada.fasts = 0; S.settings.ramadan = {};
@@ -150,6 +152,38 @@ describe("Make-ups", () => {
     expect(V.makeupsRamadanCard()).toBe("");
     clock.now = new Date(2027, 4, 1, 12); // Dhu al-Qaʿdah
     expect(V.fastsFromRamadan()).toBe("");
+  });
+});
+
+describe("the suḥūr margin (Settings → Ramadan, off by default)", () => {
+  const tm = d => { const [t, ap] = fmt12(d).split(" "); return `${t}<small>${ap}</small>`; };
+  const page = () => V.ramadanSettingsPage({ head: () => "", group: (t, rows, foot = "") => rows.join("") + foot, switchRow: o => `[${o.key}:${o.on ? "on" : "off"}:${o.sub}]${o.extra || ""}` });
+  it("off: suḥūr ends at Fajr; the switch then the minutes 5 / 10 / 15 (10 first)", () => {
+    const fajr = timesFor(new Date(2027, 1, 20), S.settings).Fajr;
+    clock.now = new Date(2027, 1, 19, 19, 0); // evening: tomorrow's suḥūr is due
+    expect(V.ramadanLead()).toContain(`Suḥūr ends</small><b>${tm(fajr)}</b>`);
+    expect(page()).toContain("[rm-margin:off:End suḥūr a few minutes before Fajr]");
+    A.rmMargin();
+    expect(RM.ramadanSettings(S).suhoorMargin).toBe(10);
+    expect(page()).toContain("[rm-margin:on:Suḥūr ends 10 min before Fajr]");
+    expect(page()).toContain('aria-pressed="true" onclick="A.rmMargin(10)"');
+    expect(page()).toContain("[rm-suhoor:off:30 min before suḥūr ends]");
+    A.rmMargin(15);
+    expect(RM.ramadanSettings(S).suhoorMargin).toBe(15);
+    expect(V.ramadanLead()).toContain(`Suḥūr ends</small><b>${tm(new Date(+fajr - 15 * 60000))}</b>`);
+    A.rmMargin();
+    expect(RM.ramadanSettings(S).suhoorMargin).toBe(0);
+    expect(page()).not.toContain("A.rmMargin(5)");
+  });
+  it("on: the countdown runs to Fajr less the margin; from then the card counts down to ifṭār", () => {
+    S.settings.ramadan = { suhoorMargin: 10 };
+    const fajr = timesFor(new Date(2027, 1, 19), S.settings).Fajr;
+    clock.now = new Date(+fajr - 25 * 60000);
+    expect(V.ramadanLead()).toMatch(/zt-ram-t due"><small>Suḥūr ends<\/small><b>[^]*?<em class="zt-ram-cd">in 15 min/);
+    expect(V.ramadanSig()).toBe("suhoorsuhoor");
+    clock.now = new Date(+fajr - 5 * 60000); // suḥūr has ended, Fajr hasn't begun
+    expect(V.ramadanLead()).toMatch(/zt-ram-t due"><small>Ifṭār/);
+    expect(V.ramadanSig()).toBe("fastiftar"); // Today redraws (views/home.js model)
   });
 });
 

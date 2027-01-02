@@ -3,8 +3,8 @@
  * California's Digital Age Assurance Act, AB 1043, operative 1 Jan 2027). Zad is for 13 and over and never asks for a
  * birthday or an ID. In the phone apps only, Zad asks the store for the age range it already holds: Google Play Age
  * Signals on Android, Apple's Declared Age Range on iPhone (the local plugin "ZadAge": android ZadAgePlugin.java,
- * ios ZadBridgeViewController.swift). It asks at first run and then at most once a day (ageDue), and each time Zad
- * opens while one of the screens below is up (views/age-gate.js).
+ * ios ZadBridgeViewController.swift). It asks each time Zad opens or comes back to the front (the owner, 2 Jan 2027;
+ * at most once a minute, so a store prompt closing can't set off another ask: ageDue, views/age-gate.js).
  * Kept: only the range ("under13" | "13-17" | "18+" | "unknown"), a parent-approval state the store reports
  * ("pending" | "declined") and when it was asked, in this phone's own key (AGE_KEY). Never in S, so never backed up,
  * synced, restored or sent anywhere. Reset all data clears it (reset.js); the next open asks again.
@@ -22,9 +22,9 @@
 
 export const AGE_KEY = "zad-age";
 export const AGE_TIMING = {
-  every: 24 * 3600e3, // ask again after this long (first run: at once)
-  retry: 3600e3, // after a store error that may pass (no connection, Play busy)
-  gated: 60e3, // while a screen is up: each time Zad opens, at most this often (Check again always asks)
+  every: 60e3, // each time Zad opens or comes back to the front, at most this often (first run: at once)
+  retry: 60e3, // after a store error that may pass (no connection, Play busy): the same
+  gated: 60e3, // while a screen is up: the same (Check again always asks)
   timeout: 15e3, // give up on one ask after this long (counts as an error that may pass)
 };
 export const RANGES = ["under13", "13-17", "18+", "unknown"];

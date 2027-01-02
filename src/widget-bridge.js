@@ -8,7 +8,8 @@
  * - addTile(): the system prompt to add the Quick Settings tile (Android 13+).
  * - The tasbīḥ +1 outside the app (src/tasbih-widget.js): the snapshot carries `tasbih` (with the counting session and
  *   the queue ids just merged); nudgeWidgets() after a tap in the counter (saved without a redraw); a nudge still
- *   waiting is sent at once when Zad goes to the background (flushWidgets).
+ *   waiting is sent at once when Zad goes to the background (flushWidgets). The Goals widget's +1 / ✓ likewise: the
+ *   snapshot's goals part carries the goals queue ids just merged (src/goals-widget.js).
  * - refreshWidgets() pushes at once (pending.js calls it after merging the one-tap queue, before clearing it).
  * - Open the right sheet for zad:// links from a widget tap (log sheet, Today, or a tab), an app-icon shortcut
  *   (Qibla, the Qurʾān reader at its saved page, Make-ups) or a voice link (zad://voice: the prayer's log sheet; it
@@ -27,6 +28,7 @@ import { shortcutItems } from "./shortcuts.js";
 import { voiceTarget } from "./voice.js";
 import { mergePendingLogs } from "./pending.js";
 import { getSession, mergedIds } from "./tasbih-widget.js";
+import { glMergedIds } from "./goals-widget.js";
 import { lastOf } from "./tasbih.js";
 import { dkey } from "./util.js";
 import { goalsOn } from "./goals.js";
@@ -41,7 +43,7 @@ function pushSnapshot() {
   if (!S.profile?.onboarded) return Promise.resolve();
   try {
     // Most redraws (the 20 s tick, view switches) change nothing the snapshot reads: skip building it
-    const now = NOW(), tb = { tbSession: getSession(), tbMerged: mergedIds() }, input = snapshotInputSig(S, now, tb);
+    const now = NOW(), tb = { tbSession: getSession(), tbMerged: mergedIds(), glMerged: glMergedIds() }, input = snapshotInputSig(S, now, tb);
     syncShortcuts(now, input);
     if (input === lastInput) return Promise.resolve();
     lastInput = input;

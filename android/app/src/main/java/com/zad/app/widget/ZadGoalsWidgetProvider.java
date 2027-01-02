@@ -5,7 +5,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 
 /**
- * The Goals widget, medium (4x2; src/goals-widget.js, read-only). Registered in AndroidManifest.xml with
+ * The Goals widget, medium (4x2; src/goals-widget.js; a +1 / ✓ on goals entered by hand: GoalsActionReceiver). Registered in AndroidManifest.xml with
  * res/xml/zw_goals_info.xml. Any update goes through WidgetUpdater, which draws it (GoalsUpdater) and keeps the boundary
  * tick running while it is placed (the day turns at midnight).
  */

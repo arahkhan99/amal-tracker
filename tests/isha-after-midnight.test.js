@@ -2,8 +2,9 @@
 // and that ʿIshāʾ it is still last night's Maghrib (not last night's ʿIshāʾ, which hasn't begun), the next prayer is
 // that ʿIshāʾ (not this morning's Fajr), and ʿIshāʾ has no "best before" when the middle of the night comes first.
 // The widgets (widgets.js widgetModel, mirrored in WidgetModel.java / .swift), the Today focus, Siri's target and the
-// "after salah" reader all follow. Place: 55° N, 90° W (Hudson Bay, in the test's Central time zone), MWL, the default
-// high-latitude rule: ʿIshāʾ of 21 June 2027 begins at 01:07 on 22 June, the next Fajr at 01:35.
+// "after salah" reader all follow. Place: 55° N, 90° W (Hudson Bay, in the test's Central time zone), MWL, the literal
+// Nearest day rule (settings.highLat "nearest"; the default, the nearest normal night, keeps ʿIshāʾ before the middle
+// of the night): ʿIshāʾ of 21 June 2027 begins at 01:07 on 22 June, the next Fajr at 01:35.
 import { describe, it, expect } from "vitest";
 import * as store from "../src/store.js";
 import { timesFor, currentWindow, nextPrayer, startedPrayers, ishaBestBefore, notStarted } from "../src/times.js";
@@ -18,6 +19,7 @@ const fresh = () => {
   S.createdKey = "2027-06-01"; S.profile.onboarded = true;
   S.settings.location = { lat: 55, lng: -90, label: "Hudson Bay", source: "city" };
   S.settings.method = "MuslimWorldLeague";
+  S.settings.highLat = "nearest";
   return S;
 };
 const S0 = fresh(), T = timesFor(JUN21, S0.settings), ISHA = T.Isha, FAJR = timesFor(new Date(2027, 5, 22), S0.settings).Fajr;

@@ -10,11 +10,12 @@ import android.widget.RemoteViews;
 import com.zad.app.R;
 
 /**
- * Draws the Goals widgets (src/goals-widget.js; read-only) from snapshot.goals: the medium one (ZadGoalsWidgetProvider,
+ * Draws the Goals widgets (src/goals-widget.js) from snapshot.goals, with the unmerged goals queue laid over it: the medium one (ZadGoalsWidgetProvider,
  * 4x2: up to six of today's goals, each with its ring or met / exceeded mark, name and amount) and the small one
  * (ZadGoalsSmallWidgetProvider, 2x2: the day's ring "2/5" and the first goal not yet done). GoalsModel picks today's day
  * from the snapshot, so the widget turns at midnight (a boundary of WidgetUpdater's tick, which calls update). Colours are
  * resources (zw_gl_*), so light and dark follow the phone. A tap opens Progress → Goals; a goal's row opens that goal.
+ * A goal entered by hand has a +1 (or ✓) on its row in the medium one: GoalsActionReceiver queues it without opening the app.
  * With "Show times only" the app stores no goal for the widget and it says only "Open Zad to see your goals".
  */
 public final class GoalsUpdater {
@@ -28,6 +29,7 @@ public final class GoalsUpdater {
     private static final int[] MARK = { R.id.zw_gl_mark0, R.id.zw_gl_mark1, R.id.zw_gl_mark2, R.id.zw_gl_mark3, R.id.zw_gl_mark4, R.id.zw_gl_mark5 };
     private static final int[] NAME = { R.id.zw_gl_name0, R.id.zw_gl_name1, R.id.zw_gl_name2, R.id.zw_gl_name3, R.id.zw_gl_name4, R.id.zw_gl_name5 };
     private static final int[] AMT = { R.id.zw_gl_amt0, R.id.zw_gl_amt1, R.id.zw_gl_amt2, R.id.zw_gl_amt3, R.id.zw_gl_amt4, R.id.zw_gl_amt5 };
+    private static final int[] BTN = { R.id.zw_gl_btn0, R.id.zw_gl_btn1, R.id.zw_gl_btn2, R.id.zw_gl_btn3, R.id.zw_gl_btn4, R.id.zw_gl_btn5 };
 
     private static int[] ids(Context c, Class<?> k) {
         try {
@@ -57,7 +59,7 @@ public final class GoalsUpdater {
     private static void push(Context c, AppWidgetManager mgr, int[] ids, String json, long now, boolean small) {
         if (ids.length == 0) return;
         try {
-            GoalsModel m = GoalsModel.build(json, now, small ? 8 : GoalsModel.SHOWN);
+            GoalsModel m = GoalsModel.build(json, now, small ? GoalsModel.MAX : GoalsModel.SHOWN, WidgetStore.goalsQueue(c));
             mgr.updateAppWidget(ids, m == null ? message(c, GoalsModel.labelsOnly(json).label("stale")) : small ? renderSmall(c, m) : renderMedium(c, m));
         } catch (Exception e) {
             Log.w(TAG, "goals widget failed", e);
@@ -103,6 +105,14 @@ public final class GoalsUpdater {
             }
             v.setContentDescription(ROW[i], it.line.isEmpty() ? it.name : it.name + ": " + it.line);
             v.setOnClickPendingIntent(ROW[i], WidgetRenderer.link(c, URL + "?id=" + Uri.encode(it.id)));
+            // +1 / ✓ on a goal entered by hand: queued without opening the app (the rest of the row still opens the goal)
+            if (it.btn == null) v.setViewVisibility(BTN[i], View.GONE);
+            else {
+                v.setViewVisibility(BTN[i], View.VISIBLE);
+                v.setTextViewText(BTN[i], it.hand.lbl);
+                v.setContentDescription(BTN[i], it.hand.aria.isEmpty() ? it.hand.lbl : it.hand.aria);
+                v.setOnClickPendingIntent(BTN[i], GoalsActionReceiver.pending(c, it.id));
+            }
         }
         return v;
     }

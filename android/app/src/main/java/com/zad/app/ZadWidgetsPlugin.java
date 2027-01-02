@@ -31,10 +31,12 @@ import org.json.JSONObject;
  *   widget/LogActionReceiver). armSnooze takes every reminder with buttons, not only those with Snooze, and the
  *   make-up nudge (extra.pub: its neutral lock-screen version).
  * - Event "pendingChanged": a one-tap log was queued while the app runs (pendingChanged()), so it merges at once.
- * - getPending() → { logs: [...], tasbih: [...] }: the one-tap queue the widgets, tile and notification wrote, and the
- *   tasbīḥ queue (the tasbīḥ widget and the counting notification: widget/TasbihActionReceiver).
- * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed) from both queues,
- *   then redraw. setSnapshot drops the tasbīḥ entries its snapshot's tasbih.merged lists (WidgetStore.write).
+ * - getPending() → { logs: [...], tasbih: [...], goals: [...] }: the one-tap queue the widgets, tile and notification
+ *   wrote, the tasbīḥ queue (the tasbīḥ widget and the counting notification: widget/TasbihActionReceiver) and the goals
+ *   queue (the Goals widget's +1 / ✓: widget/GoalsActionReceiver).
+ * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed) from the three queues,
+ *   then redraw. setSnapshot drops the tasbīḥ and goals entries its snapshot's tasbih.merged / goals.merged list
+ *   (WidgetStore.write).
  * - setShortcuts({ items: [{ id, short, long, url, icon }] }): the app-icon shortcuts (src/shortcuts.js), published as
  *   dynamic shortcuts by widget/ZadShortcuts, which keeps the first one ("Log ʿAsr") right at prayer boundaries.
  * - clear(): Reset all data (src/reset.js): remove the snapshot, the one-tap queue, the reminder map and the app-icon
@@ -152,9 +154,17 @@ public class ZadWidgetsPlugin extends Plugin {
             JSONObject e = tb.optJSONObject(i);
             if (e != null) tasbih.put(e);
         }
+        // The Goals widget's +1 / ✓ queue (src/goals-widget.js applyGoalsQueue)
+        JSONArray gl = WidgetStore.goalsQueue(getContext());
+        JSArray goals = new JSArray();
+        for (int i = 0; i < gl.length(); i++) {
+            JSONObject e = gl.optJSONObject(i);
+            if (e != null) goals.put(e);
+        }
         JSObject ret = new JSObject();
         ret.put("logs", logs);
         ret.put("tasbih", tasbih);
+        ret.put("goals", goals);
         call.resolve(ret);
     }
 

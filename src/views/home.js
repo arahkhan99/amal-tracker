@@ -37,7 +37,7 @@ import { openMenu } from "../ctx-menu.js";
 import { swipeAct } from "../gestures.js";
 import { backupCard } from "./backup-card.js";
 // Ramadan (views/ramadan.js): the card above the list, the daily card's row, the Eid greeting; nothing outside Ramadan
-import { ramadanLead, ramadanRest, ramadanCountdown, eidGreeting } from "./ramadan.js";
+import { ramadanLead, ramadanRest, ramadanCountdown, ramadanSig, eidGreeting } from "./ramadan.js";
 
 const { APP, COMMON, STATUS, HOME, TIMES, LOG, DEEDS, EXCUSED, SUNNAH_UI, TIER, WEEK_UI } = T;
 export { STATUS };
@@ -1043,7 +1043,7 @@ function model(now) {
   const key = todayKey(), focus = todayFocus(S, now), dismissed = mkNowDismissed(key);
   const rows = todayRows(S, now), band = bandAt(now, S.settings), hero = heroOf(S, now, focus);
   const states = rows.map(r => (r.p === "Sunrise" ? null : rowState(S, r, now, focus, { dismissed })));
-  const sig = key + "|" + band + "|" + bestBefore(focus, now) + "|" + focus.kind + focus.p + focus.key + "|" + hero.act + hero.status + "|" + states.map(s => (s ? `${s.p}${s.status}${s.begun ? 1 : 0}${s.tap}${s.hl}${s.mkNow ? 1 : 0}` : "-")).join(",");
+  const sig = key + "|" + band + "|" + bestBefore(focus, now) + "|" + focus.kind + focus.p + focus.key + "|" + hero.act + hero.status + "|" + ramadanSig(now) + "|" + states.map(s => (s ? `${s.p}${s.status}${s.begun ? 1 : 0}${s.tap}${s.hl}${s.mkNow ? 1 : 0}` : "-")).join(",");
   return { key, focus, rows, states, band, hero, sig };
 }
 let lastSig = "", lastDraw = null;
@@ -1053,7 +1053,7 @@ function tickOnly(m, now) {
   if (!el || !el.isConnected) return false;
   const txt = countdown(m.focus, now);
   if (el.textContent !== txt) { el.textContent = txt; if (lastDraw.hero) lastDraw.hero._h = null; } // drawn fresh next time
-  // Ramadan's "Ifṭār in 2 h 14 min" ticks with it (its phases turn at Fajr and Maghrib, which redraw the page anyway)
+  // Ramadan's "Ifṭār in 2 h 14 min" ticks with it (its phase is in the signature: a suḥūr margin ends suḥūr before Fajr)
   const rc = lastDraw.rcd;
   if (rc?.isConnected) { const t = ramadanCountdown(now); if (rc.textContent !== t) { rc.textContent = t; if (lastDraw.lead) lastDraw.lead._h = null; } }
   return true;

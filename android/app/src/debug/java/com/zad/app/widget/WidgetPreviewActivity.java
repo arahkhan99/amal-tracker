@@ -19,7 +19,7 @@ import java.nio.file.Files;
  * stores are release builds).
  *   adb shell run-as com.zad.app sh -c 'cat > files/snap.json' < snap.json
  *   adb shell am start -n com.zad.app/.widget.WidgetPreviewActivity --es sizes 110x110,250x110 --el now 1795641000000
- *       [--es kind auto|small|medium|large]
+ *       [--es kind auto|small|medium|large|goals]   (goals: the Goals widgets; files/goals.json its +1 / ✓ queue)
  */
 public class WidgetPreviewActivity extends Activity {
     @Override
@@ -39,6 +39,11 @@ public class WidgetPreviewActivity extends Activity {
         try {
             String q = new String(Files.readAllBytes(new File(getFilesDir(), "pending.json").toPath()), StandardCharsets.UTF_8).trim();
             getSharedPreferences(WidgetStore.PREFS, MODE_PRIVATE).edit().putString(WidgetStore.KEY_PENDING, q).commit();
+        } catch (Exception ignored) { /* no file */ }
+        // Optional files/goals.json (the Goals widget's +1 / ✓ queue), for --es kind goals (the Goals widgets)
+        try {
+            String q = new String(Files.readAllBytes(new File(getFilesDir(), "goals.json").toPath()), StandardCharsets.UTF_8).trim();
+            getSharedPreferences(WidgetStore.PREFS, MODE_PRIVATE).edit().putString(WidgetStore.KEY_GL, q).commit();
         } catch (Exception ignored) { /* no file */ }
         // --es nows t1,t2,... draws every size once per moment (the label shows the time of day)
         String nowsArg = getIntent().getStringExtra("nows");
@@ -71,7 +76,13 @@ public class WidgetPreviewActivity extends Activity {
             label.setTextSize(10);
             cell.addView(label);
             FrameLayout box = new FrameLayout(this);
-            RemoteViews rv = "auto".equals(kind)
+            RemoteViews rv;
+            if ("goals".equals(kind)) {
+                // the Goals widgets: small (2x2) below 180dp wide, else medium; with files/goals.json laid over
+                GoalsModel gm = null;
+                try { gm = GoalsModel.build(json, Long.parseLong(t.trim()), w < 180 ? GoalsModel.MAX : GoalsModel.SHOWN, WidgetStore.goalsQueue(this)); } catch (Exception ignored) { /* stale */ }
+                rv = gm == null ? GoalsUpdater.message(this, "Open Zad to update") : w < 180 ? GoalsUpdater.renderSmall(this, gm) : GoalsUpdater.renderMedium(this, gm);
+            } else rv = "auto".equals(kind)
                 ? WidgetRenderer.forSize(this, m, json, w, h)
                 : WidgetRenderer.render(this, WidgetRenderer.Size.valueOf(kind.toUpperCase()), m, json);
             View v = rv.apply(this, box);

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Goals widget's +1 / ✓ on a goal entered by hand (the prayer widgets' second button colours) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/zw_btn2" />
+    <corners android:radius="11dp" />
+</shape>

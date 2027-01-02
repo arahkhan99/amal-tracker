@@ -788,8 +788,10 @@ export const SETTINGS = {
   notifOffTitle: "Notifications are off", notifOffSub: "Tap to allow reminders",
   // Prayer times: how Fajr and ʿIshāʾ are set where the twilight stays all night in summer (times.js HIGH_LAT_RULES)
   highLat: "High latitudes", highLatLead: "For Fajr and ʿIshāʾ when the sky doesn't get fully dark in summer.",
-  highLatOpts: { nearest: "Nearest day", auto: "Automatic", middle: "Middle of the night", seventh: "One-seventh of the night", angle: "Twilight angle" },
-  highLatSubs: { nearest: "Times of the nearest day they occur", auto: "Chosen by latitude" },
+  highLatOpts: { nearestNormal: "Nearest normal night", nearest: "Nearest day (literal)", auto: "Automatic", middle: "Middle of the night", seventh: "One-seventh of the night", angle: "Twilight angle" },
+  highLatSubs: { nearestNormal: "Recommended", nearest: "Times of the nearest day they occur", auto: "Chosen by latitude" },
+  // the Prayer times row's value (the full names don't fit there)
+  highLatShort: { nearestNormal: "Normal night", nearest: "Nearest day", middle: "Middle of night", seventh: "One-seventh" },
   whyZad: "Why Zad",
 };
 
@@ -1400,6 +1402,10 @@ export const AGE = {
   parentTitle: "A parent needs to approve Zad",
   parentBody: { pending: "Ask a parent to approve Zad in Google Family Link.", declined: "A parent hasn't approved this version of Zad in Google Family Link." },
   check: "Check again", checking: "Checking…", same: "Nothing has changed yet.",
+  // under 13 and signed in to cloud backup (views/age-gate.js): delete it, with a confirm step
+  deleteBackup: "Delete my cloud backup",
+  deleteConfirm: "Delete your cloud backup and Zad sign-in? This can't be undone. This phone's data stays.",
+  deleteGo: "Delete", deleteCancel: "Cancel",
 };
 
 export const STR = {
@@ -1940,6 +1946,8 @@ export const GOALS = {
     title: "Goals", doneOf: "{a} of {b} done", more: "+{n} more",
     none: "Nothing due today", empty: "No goals yet", hidden: "Open Zad to see your goals", stale: "Open Zad to update",
     done: "done", notYet: "not yet",
+    // the ✓ on a done-or-not goal entered by hand (its words for a screen reader); the queue full (GL_QUEUE_MAX)
+    markDone: "Mark as done", full: "Open Zad to add more",
   },
   // the Good deeds sheet
   inDeeds: "Goals", deedsFoot: "",
@@ -2032,9 +2040,14 @@ export const RAMADAN = {
   settingsLead: "Shown from the middle of Shaʿbān until Eid.",
   mode: "Ramadan on Today",
   modeSub: "Suḥūr and ifṭār times, and today's fast",
+  // the suḥūr margin (ramadan.js suhoorEnd): Fajr itself never changes
+  suhoorMargin: "Suḥūr margin",
+  suhoorMarginOff: "End suḥūr a few minutes before Fajr",
+  suhoorMarginOn: n => `Suḥūr ends ${n} min before Fajr`,
   remindersHead: "Reminders",
   suhoorAlert: "Suḥūr ends",
   suhoorAlertSub: "30 min before Fajr",
+  suhoorAlertSubMargin: "30 min before suḥūr ends",
   iftarAlert: "Ifṭār",
   iftarAlertSub: "At Maghrib",
   oddNightsAlert: "Odd nights of the last ten",
@@ -2042,6 +2055,7 @@ export const RAMADAN = {
   // notifications (src/notify.js); plain words only, the content module may add a line when approved
   nSuhoorTitle: t => `Suḥūr ends at ${t}`,
   nSuhoorBody: "Fajr begins in 30 minutes.",
+  nSuhoorBodyMargin: "Suḥūr ends in 30 minutes.",
   nIftarTitle: "Ifṭār time",
   nIftarBody: "It's Maghrib. Time to break your fast.",
   nOddTitle: n => `The ${ordinal(n)} night`,
@@ -2074,7 +2088,15 @@ export const SYNC_CHOICE = {
   switchTitle: "Another account's data",
   switchBody: "This phone has data from another account.",
   fresh: "Start fresh from this account", add: "Add this phone's data", cancel: "Cancel",
-  freshNote: "Start fresh replaces this phone's data with this account's backup.",
+  freshNote: "Start fresh replaces this phone's data with this account's backup, after saving a copy to a file.",
+  // the copy saved before Start fresh (views/sync-choice.js keepCopy): one line saying where it is
+  savedTitle: "Copy saved",
+  whereDocuments: name => `This phone's old data is in Documents › ${name}`,
+  whereFiles: name => `This phone's old data is in Files › On My iPhone › Zad › ${name}`,
+  whereExternal: name => `This phone's old data is in Android › data › com.zad.app › files › ${name}`,
+  whereApp: name => `This phone's old data is saved in Zad's storage as ${name}`,
+  whereDownload: name => `This phone's old data is in your downloads: ${name}`,
+  saveFailed: "Couldn't save a copy of this phone's data, so nothing was replaced.",
 };
 export const CLOUD_NOTE = {
   deleted: "This account's backup was deleted. Signed out · data kept on this phone",

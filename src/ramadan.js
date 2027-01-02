@@ -19,7 +19,11 @@
  *   day.fast = "fasted" | "notFasting"      (absent: not logged)   store.setFast
  *   day.fastWhy = "illness" | "travel" | "hayd" | "other"  (only with notFasting; hayd is never shown outside the app)
  *   day.fitr = true                          Ṣadaqat al-Fiṭr given (that day)
- * Settings: S.settings.ramadan = { mode: "auto" | "off", suhoorAlert, iftarAlert, oddNights, dismissed: [] }.
+ * Settings: S.settings.ramadan = { mode: "auto" | "off", suhoorAlert, iftarAlert, oddNights, suhoorMargin, dismissed: [] }.
+ *
+ * Suḥūr margin (the owner, 2 Jan 2027; Settings → Ramadan, off by default): suhoorMargin 5 | 10 | 15 shows suḥūr
+ * ending that many minutes before Fajr: the card's "Suḥūr ends" time and its countdown (ramadanNow's margin) and the
+ * suḥūr reminder (notify.js ramadanReminders) use suhoorEnd. Fajr itself never moves (prayer times, prayer reminders).
  */
 import { hijriParts, currentHijri, normalizeHijri } from "./hijri.js";
 import { committeeData, monthId } from "./hijri-committees.js";
@@ -141,11 +145,20 @@ export function shawwalDay(date, st = currentHijri()) {
 
 /** Ramadan mode is on (Settings → Ramadan: Automatic, the default; Off hides every Ramadan screen, data stays). */
 export const ramadanOn = S => S?.settings?.ramadan?.mode !== "off";
-/** Ramadan mode's settings with their defaults (reminders: ifṭār and the odd nights on, suḥūr off). */
+/** The suḥūr margin's choices in minutes (0: off, suḥūr ends at Fajr). */
+export const SUHOOR_MARGINS = [5, 10, 15];
+/** The choice when the margin is switched on. */
+export const SUHOOR_MARGIN_ON = 10;
+/** Ramadan mode's settings with their defaults (reminders: ifṭār and the odd nights on, suḥūr off; no suḥūr margin). */
 export function ramadanSettings(S) {
   const r = S?.settings?.ramadan || {};
-  return { mode: r.mode === "off" ? "off" : "auto", suhoorAlert: r.suhoorAlert === true, iftarAlert: r.iftarAlert !== false, oddNights: r.oddNights !== false, dismissed: Array.isArray(r.dismissed) ? r.dismissed : [] };
+  return {
+    mode: r.mode === "off" ? "off" : "auto", suhoorAlert: r.suhoorAlert === true, iftarAlert: r.iftarAlert !== false, oddNights: r.oddNights !== false,
+    suhoorMargin: SUHOOR_MARGINS.includes(r.suhoorMargin) ? r.suhoorMargin : 0, dismissed: Array.isArray(r.dismissed) ? r.dismissed : [],
+  };
 }
+/** When suḥūr ends for a day whose Fajr is `fajr`: Fajr, or Fajr minus the margin (Fajr itself never changes). */
+export const suhoorEnd = (fajr, S) => new Date(fajr.getTime() - ramadanSettings(S).suhoorMargin * 60000);
 
 /**
  * The season: Ramadan's settings and reminders show from 15 Shaʿbān (to set them up before the month) until Eid day.
@@ -157,11 +170,12 @@ export function inSeason(date, st = currentHijri()) {
 }
 
 /**
- * Where `now` is in a Ramadan day. `times` = { fajr, maghrib } (today's) and nextFajr (tomorrow's), all Dates.
+ * Where `now` is in a Ramadan day. `times` = { fajr, maghrib } (today's) and nextFajr (tomorrow's), all Dates, and
+ * margin: the suḥūr margin in minutes (0 or absent: suḥūr ends at Fajr).
  * Returns null outside Ramadan, else {
  *   info,         ramadanInfo(now)
- *   phase,        "suhoor" (midnight to Fajr of a fast day), "fast" (Fajr to Maghrib), "evening" (after Maghrib),
- *                 "eve" (the last day of Shaʿbān, before Maghrib)
+ *   phase,        "suhoor" (midnight to the end of suḥūr on a fast day: Fajr, less the margin), "fast" (from then to
+ *                 Maghrib), "evening" (after Maghrib), "eve" (the last day of Shaʿbān, before Maghrib)
  *   night,        the Ramadan night we are in or that starts tonight: before Fajr the night of today's fast (it began
  *                 last evening), after Maghrib info.night; null in the daytime
  *   odd,          that night is an odd night of the last ten (only in the suhoor and evening phases)
@@ -170,13 +184,14 @@ export function inSeason(date, st = currentHijri()) {
  *   logDay,       whether today's fast can be logged (a Ramadan day)
  * }
  */
-export function ramadanNow(now, { fajr, maghrib, nextFajr }, st = currentHijri()) {
+export function ramadanNow(now, { fajr, maghrib, nextFajr, margin = 0 }, st = currentHijri()) {
   const info = ramadanInfo(now, st);
   if (!info) return null;
+  const early = d => new Date(d.getTime() - (margin > 0 ? margin : 0) * 60000);
   let phase, night = null, next = null, at = null;
-  if (info.day && now < fajr) { phase = "suhoor"; night = info.day; next = "suhoor"; at = fajr; }
+  if (info.day && now < early(fajr)) { phase = "suhoor"; night = info.day; next = "suhoor"; at = early(fajr); }
   else if (info.day && now < maghrib) { phase = "fast"; next = "iftar"; at = maghrib; }
-  else if (now >= maghrib) { phase = "evening"; night = info.night; if (info.night) { next = "suhoor"; at = nextFajr; } }
+  else if (now >= maghrib) { phase = "evening"; night = info.night; if (info.night) { next = "suhoor"; at = early(nextFajr); } }
   else phase = "eve";
   return { info, phase, night, odd: ODD_NIGHTS.includes(night), next, at, logDay: !!info.day };
 }

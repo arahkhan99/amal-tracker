@@ -51,6 +51,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks Zad when the app lock is on.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

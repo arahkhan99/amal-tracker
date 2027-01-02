@@ -107,15 +107,17 @@ describe("the record on this phone", () => {
 
 describe("when to ask", () => {
   const H = 3600e3;
-  it("first run, then once a day", () => {
+  it("each time Zad opens or comes back to the front (the owner, 2 Jan 2027), at most once a minute", () => {
+    expect(AGE_TIMING.every).toBe(60e3);
     expect(ageDue(null, 0)).toBe(true);
-    expect(ageDue({ range: "18+", at: 1000 }, 1000 + 23 * H)).toBe(false);
-    expect(ageDue({ range: "unknown", at: 1000 }, 1000 + 24 * H)).toBe(true);
+    expect(ageDue({ range: "18+", at: 1000 }, 1000 + 59e3)).toBe(false); // the guard: no ask loop
+    expect(ageDue({ range: "18+", at: 1000 }, 1000 + 60e3)).toBe(true);
+    expect(ageDue({ range: "unknown", at: 1000 }, 1000 + H)).toBe(true);
     expect(ageDue({ range: "18+", at: 5000 }, 1000)).toBe(true); // the clock went back
   });
-  it("sooner after an error that may pass", () => {
-    expect(ageDue({ range: "unknown", at: 0, retry: true }, H - 1)).toBe(false);
-    expect(ageDue({ range: "unknown", at: 0, retry: true }, H)).toBe(true);
+  it("after an error that may pass: the same minute", () => {
+    expect(ageDue({ range: "unknown", at: 0, retry: true }, 60e3 - 1)).toBe(false);
+    expect(ageDue({ range: "unknown", at: 0, retry: true }, 60e3)).toBe(true);
   });
   it("each time Zad opens while a screen is up (at most once a minute)", () => {
     expect(ageDue({ range: "under13", at: 0 }, AGE_TIMING.gated - 1)).toBe(false);
