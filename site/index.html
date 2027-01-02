@@ -3,62 +3,247 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zad</title>
-<meta name="description" content="Zad is a prayer, amal and qadāʾ tracker for Android and iPhone, coming to Google Play and the App Store.">
-<meta name="theme-color" content="#0F3D2E">
+<title>Zad: Prayer &amp; Qada Tracker</title>
+<meta name="description" content="Zad: log each prayer, make up missed ones, and keep your daily dhikr, Qurʾān and goals. No ads, no tracking. Coming to Google Play and the App Store.">
+<link rel="canonical" href="https://arahkhan99.github.io/amal-tracker/">
+<meta name="theme-color" content="#0F3D2E" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1F18" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<!-- Social previews. Absolute URLs: update them if the site moves to its own domain. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zad">
+<meta property="og:title" content="Zad: Prayer &amp; Qada Tracker">
+<meta property="og:description" content="Log each prayer, make up missed ones, and keep your daily dhikr, Qurʾān and goals. No ads, no tracking.">
+<meta property="og:url" content="https://arahkhan99.github.io/amal-tracker/">
+<meta property="og:image" content="https://arahkhan99.github.io/amal-tracker/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Zad, prayers, make-ups and good deeds, day by day, next to the Today screen">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Zad: Prayer &amp; Qada Tracker">
+<meta name="twitter:description" content="Log each prayer, make up missed ones, and keep your daily dhikr, Qurʾān and goals. No ads, no tracking.">
+<meta name="twitter:image" content="https://arahkhan99.github.io/amal-tracker/img/og.jpg">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Manrope:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="legal.css">
 <style>
-  .hero { display: flex; align-items: center; gap: 16px; margin: 28px 0 18px; }
-  .hero img { width: 72px; height: 72px; border-radius: 18px; flex: none; box-shadow: 0 2px 8px rgba(15, 61, 46, .18); }
-  .hero h1 { margin: 0; }
-  .pages { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
-  .pages li { margin: 0; }
-  .pages a { display: block; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; padding: 12px 16px; font-weight: 700; color: var(--forest); text-decoration: none; }
-  .pages a span { display: block; font-weight: 400; color: var(--muted); font-size: 14px; }
-  .pages a:hover { background: #FBF6EA; }
+  /* Zad landing page. Palette: src/css/theme.css (light and dark). Fonts: the same as the policy pages (public/legal.css). */
+  :root {
+    --bg: #F8F4EA; --card: #FFFDF8; --ink: #17231E; --mute: #56625B; --line: #EAE1CC;
+    --forest: #0F3D2E; --moss: #1B5A43; --honey: #E5C55C; --gold: #C9A227; --soft: #E3EBE0; --neutral: #F2EAD3;
+    --hero-a: #0F3D2E; --hero-b: #195741; --hero-ink: #F8F4EA; --hero-mute: #CFDCD2;
+    --btn-bg: #F8F4EA; --btn-ink: #0F3D2E; --frame: #17231E; --link: #1B5A43; --head: #0F3D2E;
+    --foot: #F2ECDD;
+    --serif: "Amiri", Georgia, serif;
+    --sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16221C; --card: #1F2D26; --ink: #EEE8D8; --mute: #B3BDB2; --line: #2F4036;
+      --forest: #D6B868; --moss: #8FB39C; --honey: #D6B868; --gold: #D6B868; --soft: #2B3A2C; --neutral: #28382F;
+      --hero-a: #0E1F18; --hero-b: #173428; --hero-ink: #EEE8D8; --hero-mute: #B3BDB2;
+      --btn-bg: #D6B868; --btn-ink: #13281F; --frame: #0B1511; --link: #D6B868; --head: #EEE8D8;
+      --foot: #121C17;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); }
+  img { max-width: 100%; height: auto; display: block; }
+  a { color: var(--link); text-decoration-color: var(--gold); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--honey); outline-offset: 3px; border-radius: 6px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+  .skip { position: absolute; left: 12px; top: -60px; background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 8px; z-index: 10; }
+  .skip:focus { top: 12px; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.15; margin: 0; }
+  p { margin: 0; }
+
+  /* hero */
+  .hero { background: linear-gradient(160deg, var(--hero-a) 0%, var(--hero-b) 100%); color: var(--hero-ink); border-bottom: 3px solid var(--gold); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; padding-bottom: 16px; }
+  .brand { color: var(--hero-ink); text-decoration: none; font: 700 26px/1 var(--serif); letter-spacing: .5px; }
+  .brand span { color: var(--honey); }
+  .top nav { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: flex-end; }
+  .top nav a { color: var(--hero-ink); font-size: 15px; font-weight: 600; text-decoration: none; padding: 4px 0; }
+  .top nav a:hover { text-decoration: underline; text-decoration-color: var(--honey); }
+  .hero-body { text-align: center; padding: 36px 16px 56px; display: grid; justify-items: center; gap: 16px; }
+  .hero-body img { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 6px 24px rgba(0, 0, 0, .28); border: 1px solid rgba(229, 197, 92, .35); }
+  .hero h1 { font-size: 60px; color: var(--hero-ink); letter-spacing: .5px; margin-top: 4px; }
+  .tagline { font-size: 20px; max-width: 32ch; color: var(--hero-ink); text-wrap: balance; }
+  .facts { font-size: 15px; color: var(--hero-mute); }
+  .stores { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; width: 100%; max-width: 400px; }
+  .store { display: grid; flex: 1 1 140px; padding: 10px 16px; border-radius: 14px; background: var(--btn-bg); color: var(--btn-ink); text-decoration: none; text-align: center; line-height: 1.2; }
+  .store small { font-size: 12px; font-weight: 600; opacity: .8; }
+  .store b { font-size: 20px; font-weight: 700; }
+  .store:hover { filter: brightness(1.05); }
+  .soon { font-size: 15px; color: var(--hero-mute); }
+
+  /* features */
+  main { padding: 24px 0 24px; }
+  .feature { display: grid; grid-template-columns: 1fr; gap: 24px; align-items: center; padding: 40px 0; border-bottom: 1px solid var(--line); }
+  .feature:last-of-type { border-bottom: 0; }
+  .feature h2, .section-head h2 { font-size: 34px; color: var(--head); margin-bottom: 10px; }
+  .feature p { max-width: 46ch; color: var(--ink); }
+  .feature p + p { margin-top: 10px; color: var(--mute); font-size: 16px; }
+  .phone { justify-self: center; width: min(280px, 78vw); border: 8px solid var(--frame); border-radius: 36px; overflow: hidden; background: var(--frame); box-shadow: 0 14px 40px rgba(15, 61, 46, .18); }
+  .phone img { width: 100%; }
+  @media (min-width: 760px) {
+    .feature { grid-template-columns: 1fr 1fr; gap: 56px; padding: 56px 0; }
+    .feature.flip .copy { order: 2; }
+    .feature .copy { justify-self: end; }
+    .feature.flip .copy { justify-self: start; }
+  }
+
+  .more { padding: 48px 0 24px; }
+  .section-head { text-align: center; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 18px 20px; }
+  .tile h3 { font-size: 22px; color: var(--head); margin-bottom: 6px; }
+  .tile p { font-size: 16px; color: var(--mute); }
+
+  .privacy { margin: 40px 0 24px; background: var(--soft); border-radius: 24px; padding: 32px 24px; display: grid; gap: 14px; }
+  .privacy h2 { font-size: 34px; color: var(--head); }
+  .privacy ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; max-width: 62ch; }
+  .privacy li::marker { color: var(--gold); }
+  @media (min-width: 760px) { .privacy { padding: 40px 48px; } }
+
+  .note { text-align: center; color: var(--mute); font-size: 15px; padding: 16px 0 32px; max-width: 60ch; margin: 0 auto; }
+
+  footer { background: var(--foot); border-top: 1px solid var(--line); color: var(--mute); font-size: 15px; }
+  footer .wrap { padding-top: 28px; padding-bottom: 36px; display: grid; gap: 14px; }
+  footer nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  footer a { color: var(--head); font-weight: 600; }
+
+  @media (max-width: 480px) {
+    .hero h1 { font-size: 50px; }
+    .tagline { font-size: 18px; }
+    .feature h2, .section-head h2, .privacy h2 { font-size: 29px; }
+    .store b { font-size: 18px; }
+    .privacy { padding: 26px 18px; }
+  }
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <a class="brand" href="./">Zad<span>.</span></a>
-</div></header>
+<a class="skip" href="#main">Skip to content</a>
 
-<main class="wrap">
-  <div class="hero">
-    <img src="icons/icon-192.png" alt="" width="72" height="72">
-    <h1>Zad</h1>
+<header class="hero">
+  <div class="wrap top">
+    <a class="brand" href="./">Zad<span>.</span></a>
+    <nav aria-label="On this page">
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="support.html">Support</a>
+    </nav>
   </div>
-  <p class="lead">Zad is a prayer, amal and qadāʾ tracker for Android and iPhone, coming to Google Play and the App Store.</p>
+  <div class="hero-body">
+    <img src="icons/icon-192.png" alt="" width="96" height="96">
+    <h1>Zad</h1>
+    <p class="tagline">Log each prayer, make up missed ones, and keep your daily dhikr, Qurʾān and goals.</p>
+    <p class="facts">Free · No ads · No tracking · Works offline</p>
+    <div class="stores">
+      <!-- TODO(owner): on launch day, replace "#play" with the Google Play listing URL
+           (https://play.google.com/store/apps/details?id=com.zad.app) and "#appstore" with the App Store URL
+           (https://apps.apple.com/app/id…), then delete the "Coming soon" line below.
+           The official "Get it on Google Play" and "Download on the App Store" badges may be used instead of
+           these buttons once the app is live, following Google's and Apple's badge guidelines. -->
+      <a class="store" href="#play" aria-describedby="soon"><small>Android</small><b>Google Play</b></a>
+      <a class="store" href="#appstore" aria-describedby="soon"><small>iPhone</small><b>App Store</b></a>
+    </div>
+    <p class="soon" id="soon">Coming soon</p>
+  </div>
+</header>
 
-  <h2>Information</h2>
-  <ul class="pages">
-    <li><a href="privacy.html">Privacy Policy<span>What Zad stores and where.</span></a></li>
-    <li><a href="health-data.html">Consumer Health Data Privacy Policy<span>How excused days are handled, including for Washington, Nevada and Connecticut.</span></a></li>
-    <li><a href="terms.html">Terms of Use<span>The terms for using Zad.</span></a></li>
-    <li><a href="support.html">Support<span>Help and how to contact us.</span></a></li>
-    <li><a href="delete-account.html">Delete your account and data<span>How to remove your cloud backup and sign-in account.</span></a></li>
-    <li><a href="release-notes.html">Release notes<span>What changed in each update.</span></a></li>
-    <li><a href="licenses.html">Credits and licences<span>The sources, fonts and software Zad uses.</span></a></li>
-  </ul>
+<main id="main">
+  <div class="wrap" id="features">
+    <section class="feature" aria-labelledby="f-log">
+      <div class="copy">
+        <h2 id="f-log">Your five prayers</h2>
+        <p>Log each salāh with one tap: in Jamāʿah, on time, made up later, or missed. Today shows which prayer is open now and how long is left.</p>
+        <p>On Fridays, Zuhr becomes Jumuʿah. Sunnah prayers and Witr can be ticked too.</p>
+      </div>
+      <div class="phone"><img src="img/log.webp" width="600" height="1300" loading="lazy" decoding="async" alt="The Today screen with Zuhr’s log sheet open: prayed in congregation, prayed on time, made up later, or missed."></div>
+    </section>
+
+    <section class="feature flip" aria-labelledby="f-makeups">
+      <div class="copy">
+        <h2 id="f-makeups">Make up what you missed</h2>
+        <p>A missed prayer goes into your make-ups (qadāʾ) on its own. Tap “I made one up” each time you pray one, and set a monthly goal.</p>
+        <p>Make-up fasts are counted too.</p>
+      </div>
+      <div class="phone"><img src="img/makeups.webp" width="600" height="1300" loading="lazy" decoding="async" alt="The Make-ups page: 342 left to make up, the count for each prayer, and an “I made one up” button."></div>
+    </section>
+
+    <section class="feature" aria-labelledby="f-tasbih">
+      <div class="copy">
+        <h2 id="f-tasbih">A quiet tasbīh counter</h2>
+        <p>Tasbīh Fātimah, the three tasbīhāt, Lā ilāha illallāh, or a tasbīh of your own. Tap anywhere to count, or use the volume buttons.</p>
+        <p>A home-screen widget counts +1 without opening the app.</p>
+      </div>
+      <div class="phone"><img src="img/tasbih.webp" width="600" height="1300" loading="lazy" decoding="async" alt="The tasbīh counter in dark mode during Tasbīh Fātimah: 21 of 33."></div>
+    </section>
+
+    <section class="feature flip" aria-labelledby="f-quran">
+      <div class="copy">
+        <h2 id="f-quran">The Qurʾān, page by page</h2>
+        <p>The 15-line IndoPak or Madani mushaf, with an English translation when you want it.</p>
+        <p>Bookmarks, night mode, and it opens where you stopped.</p>
+      </div>
+      <div class="phone"><img src="img/quran.webp" width="600" height="1300" loading="lazy" decoding="async" alt="The Qurʾān reader open at Sūrat al-Mulk in the 15-line IndoPak mushaf."></div>
+    </section>
+  </div>
+
+  <section class="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="more-h">Also in Zad</h2></div>
+      <div class="grid">
+        <div class="tile"><h3>Good deeds and adhkār</h3><p>Morning and evening adhkār, the adhkār after salāh, and forty Durūd. Short reminders from the Qurʾān and Sunnah.</p></div>
+        <div class="tile"><h3>Personal goals</h3><p>Small daily or weekly goals, filled in from what you already log. With a widget.</p></div>
+        <div class="tile"><h3>Prayer times and Qibla</h3><p>Worked out on your phone from your location, with a Qibla compass.</p></div>
+        <div class="tile"><h3>Reminders and widgets</h3><p>A reminder before a prayer’s time runs out. Log from the notification or a widget.</p></div>
+        <div class="tile"><h3>Ramadan</h3><p>Suhūr and iftār times, a log for each fast, and Tarāwīh. It turns on by itself.</p></div>
+        <div class="tile"><h3>For sisters</h3><p>Excused days are recorded as excused: never missed, nothing owed.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section class="privacy" id="privacy" aria-labelledby="privacy-h">
+      <h2 id="privacy-h">On your phone first</h2>
+      <ul>
+        <li>No ads, no analytics, no tracking. We don’t sell your data or share it for advertising.</li>
+        <li>No account needed. Your records stay on your phone unless you turn on cloud backup.</li>
+        <li>Cloud backup is optional and kept under your own account. You can delete it at any time from Settings.</li>
+        <li>Crash reports are off unless you say yes, and never contain your records.</li>
+      </ul>
+      <p><a href="privacy.html">Read the privacy policy</a></p>
+    </section>
+
+    <p class="note">Prayer times are calculated. Please check them against your local masjid’s timetable and follow your masjid where they differ.</p>
+  </div>
 </main>
 
-<footer class="foot"><div class="wrap">
-  <nav aria-label="Zad pages">
-    <a href="privacy.html">Privacy</a>
-    <a href="health-data.html">Consumer Health Data Privacy Policy</a>
-    <a href="terms.html">Terms</a>
-    <a href="support.html">Support</a>
-    <a href="delete-account.html">Delete account</a>
-    <a href="release-notes.html">Release notes</a>
-    <a href="licenses.html">Licences</a>
-  </nav>
-  <div>Zad: prayer, amal and qadāʾ tracker</div>
-</div></footer>
+<footer>
+  <div class="wrap">
+    <nav aria-label="Zad pages">
+      <ul>
+        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="health-data.html">Health data</a></li>
+        <li><a href="terms.html">Terms</a></li>
+        <li><a href="delete-account.html">Delete account</a></li>
+        <li><a href="licenses.html">Licences</a></li>
+        <li><a href="support.html">Support</a></li>
+        <li><a href="release-notes.html">Release notes</a></li>
+      </ul>
+    </nav>
+    <p>Contact: <a href="mailto:zadapp.team@gmail.com">zadapp.team@gmail.com</a></p>
+    <p>Zad: prayer, amal and qadāʾ tracker</p>
+  </div>
+</footer>
 <script>
   // The old web app installed a service worker here. sw.js now removes itself;
   // this also clears any registration left behind for visitors who land here directly.

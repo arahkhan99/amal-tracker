@@ -31,12 +31,13 @@ jobs:
         run: |
           set -eu
           rm -rf _site
-          mkdir -p _site/icons
+          mkdir -p _site/icons _site/img
           cp site/index.html site/404.html site/sw.js _site/
+          cp site/img/* _site/img/
           cp public/privacy.html public/terms.html public/health-data.html public/licenses.html public/support.html public/delete-account.html public/release-notes.html public/legal.css _site/
           cp public/icons/icon-192.png public/icons/apple-touch-icon.png _site/icons/
           touch _site/.nojekyll
-          ls -la _site _site/icons
+          ls -la _site _site/icons _site/img
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
