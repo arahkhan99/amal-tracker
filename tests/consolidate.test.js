@@ -77,21 +77,24 @@ describe("Read → For today, layout C: only the daily readings", () => {
   it("the default choice is the deeds list's reading deeds (as the Good deeds sheet counts them)", () => {
     expect(ids(todayGroups(S, clock.now).now)).toEqual(["evening", "quran", "durud"]); // Salawāt on the list: Durūd / Salawāt
   });
-  it("groups: Now (due now, in full) · Later today (the rest still to do) · Done", () => {
+  it("groups: Now (due now, in full) · Later today (still ahead today) · Done", () => {
     S.settings.dailyDeeds = ["morning", "evening", "quran", "mulk", "yasinAm", "yasinPm"];
     setReadDone(S, "quran", true, clock.now);
     const g = todayGroups(S, clock.now);
     expect(ids(g.now)).toEqual(["evening", "yasinPm"]); // ʿAsr: the evening's window is open
-    // the morning adhkār, their window past; Yā-Sīn's morning (past) and al-Mulk (from Maghrib) only show in their time
-    expect(ids(g.later)).toEqual(["morning"]);
-    expect(g.of).toBe(4);
+    // the morning adhkār (window closed; since 1 Jan 2027 no longer under Later today), Yā-Sīn's morning (past) and
+    // al-Mulk (from Maghrib) only show in their time
+    expect(ids(g.later)).toEqual([]);
+    expect(g.of).toBe(3);
+    expect(g.hidden).toBe(3);
     expect(ids(g.done)).toEqual(["quran"]);
     expect(g.now[0].now).toBe(true); // one gold dot, on the first due now
     expect([...g.now.slice(1), ...g.later, ...g.done].some(i => i.now)).toBe(false);
   });
-  it("the windows: morning before Fajr is later, after ʿAsr past; Yā-Sīn's morning until Zuhr; al-Mulk and al-Wāqiʿah from Maghrib", () => {
+  it("the windows: morning before Fajr is the night's (tomorrow morning), after ʿAsr past; Yā-Sīn's morning until Zuhr; al-Mulk and al-Wāqiʿah from Maghrib", () => {
     const st = S.settings;
-    expect(readWhen("morning", at("Fajr", -30), st)).toBe("later");
+    expect(readWhen("morning", at("Fajr", -30), st)).toBe("night");
+    expect(readWhen("yasinAm", at("Fajr", -30), st)).toBe("night");
     expect(readWhen("morning", at("Fajr"), st)).toBe("now");
     expect(readWhen("morning", at("Asr"), st)).toBe("past");
     expect(readWhen("evening", at("Dhuhr"), st)).toBe("later");
@@ -108,21 +111,35 @@ describe("Read → For today, layout C: only the daily readings", () => {
   });
   it("Later today and Done are one collapsed line each; a tap opens the list (ticks still work there)", () => {
     S.settings.dailyDeeds = ["morning", "evening", "quran", "mulk"];
+    clock.now = at("Dhuhr"); // Zuhr: the evening adhkār are still ahead today
     setReadDone(S, "quran", true, clock.now);
     let h = R.today(clock.now);
-    expect(h).toContain(esc(READ.laterHead(1))); // the morning adhkār; al-Mulk waits for Maghrib, out of the list
+    expect(h).toContain(esc(READ.laterHead(1))); // the evening adhkār; al-Mulk waits for Maghrib, out of the list
     expect(h).toContain(esc(READ.doneHead(1)));
     expect(h).toMatch(/aria-expanded="false" aria-controls="rd-g-later" onclick="A\.readGrp\('later'\)"/);
     // collapsed: the lists are drawn but hidden (a tap only shows them, no redraw)
-    expect(h).toMatch(/<div class="rd-gl" id="rd-g-later" hidden>[^]*A\.readTick\('morning'\)/);
+    expect(h).toMatch(/<div class="rd-gl" id="rd-g-later" hidden>[^]*A\.readTick\('evening'\)/);
     expect(h).toMatch(/<div class="rd-gl" id="rd-g-done" hidden>[^]*A\.readTick\('quran'\)/);
-    expect(h.slice(0, h.indexOf("rd-more"))).not.toContain("A.readTick('morning')");
+    expect(h.slice(0, h.indexOf("rd-more"))).not.toContain("A.readTick('evening')");
     _grp.later = true; _grp.done = true;
     h = R.today(clock.now);
     expect(h).toMatch(/aria-expanded="true" aria-controls="rd-g-later"/);
     expect(h).toContain('<div class="rd-gl" id="rd-g-later">');
-    expect(h).toContain("A.readTick('morning')");
+    expect(h).toContain("A.readTick('evening')");
     expect(h).toMatch(/data-f="t-quran" role="checkbox" aria-checked="true"[^>]*onclick="A\.readTick\('quran'\)"/); // untick
+  });
+  it("at night (owner, 1 Jan 2027): the morning adhkār are not under Later today; only they chosen: Nothing due right now", () => {
+    S.settings.dailyDeeds = ["morning", "evening"];
+    clock.now = at("Isha");
+    let h = R.today(clock.now);
+    expect(h).not.toContain(esc(READ.laterHead(1)));
+    expect(h).not.toContain("A.readTick('morning')");
+    expect(h).toContain("A.readTick('evening')");
+    S.settings.dailyDeeds = ["morning"];
+    h = R.today(clock.now);
+    expect(h).toContain(esc(READ.nothingNow)); // not "Choose your daily readings": one is chosen, its time is tomorrow
+    expect(h).not.toContain(esc(READ.dailyEmpty));
+    expect(h).not.toContain(esc(READ.allDone));
   });
   it("leaving Read closes the groups again", () => {
     _grp.later = _grp.done = true;

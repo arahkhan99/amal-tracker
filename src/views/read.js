@@ -136,9 +136,10 @@ function forToday(now) {
   const gs = goalStatus(S, now), n = g.done.length;
   const head = `<header class="zt-chh"><h1 class="zt-title">${esc(READ.todayTitle)}</h1>${g.of ? `<p class="zt-sub"><b>${esc(READ.doneOf(n, g.of))}</b> ${esc(READ.doneWord)}</p>` : ""}</header>`;
   let body = "";
-  if (g.of) {
+  // g.hidden: chosen, not done, and not due today any more (the morning adhkār at night): "Nothing due right now"
+  if (g.of || g.hidden) {
     const nowRows = g.now.length ? `<p class="rd-gn">${esc(READ.nowHead)}</p><div class="zt-card list rd-list rd-now">${g.now.map(it => readRow(it, now, gs)).join("")}</div>`
-      : `<p class="zt-note rd-none">${esc(g.later.length ? READ.nothingNow : READ.allDone)}</p>`;
+      : `<p class="zt-note rd-none">${esc(g.later.length || g.hidden ? READ.nothingNow : READ.allDone)}</p>`;
     const rest = g.later.length || g.done.length ? `<div class="zt-card list rd-list rd-more">${groupLine("later", READ.laterHead(g.later.length), g.later, now, gs)}${groupLine("done", READ.doneHead(n), g.done, now, gs)}</div>` : "";
     const excused = S.days[dkey(now)]?.excused ? `<p class="zt-note rd-xn">${esc(READ.excusedNote)}</p>` : "";
     // "Your wird is voluntary…" (parity M11): a quiet note at the end of the list

@@ -20,10 +20,10 @@ vi.mock("firebase/firestore", () => {
     .map(p => { const v = h.docs.get(p); return { id: p.split("/").pop(), data: () => v }; });
   return {
     initializeFirestore: () => ({}), doc: ref, collection: ref,
-    documentId: () => "__id__", orderBy: (f, dir) => ({ orderBy: f, dir }), limit: n => ({ limit: n }),
-    query: (c, ...parts) => { const q = { ...c }; for (const p of parts) { if (p.dir === "desc") q.desc = true; if (p.limit) q.lim = p.limit; } h.queries.push(q); return q; },
+    documentId: () => "__id__", orderBy: (f, dir) => ({ orderBy: f, dir }), limit: n => ({ limit: n }), where: (f, op, v) => ({ where: [f, op, v] }),
+    query: (c, ...parts) => { const q = { ...c }; for (const p of parts) { if (p.dir === "desc") q.desc = true; if (p.limit) q.lim = p.limit; if (p.where) q.from = p.where[2]; } h.queries.push(q); return q; },
     async getDoc(r) { h.reads++; const v = h.docs.get(r.path); return { exists: () => v !== undefined, data: () => v }; },
-    async getDocs(c) { h.reads++; let docs = list(c); if (c.desc) docs = docs.reverse(); if (c.lim) docs = docs.slice(0, c.lim); return { docs }; },
+    async getDocs(c) { h.reads++; let docs = list(c); if (c.from) docs = docs.filter(d => d.id >= c.from); if (c.desc) docs = docs.reverse(); if (c.lim) docs = docs.slice(0, c.lim); return { docs }; },
   };
 });
 
@@ -35,7 +35,6 @@ Object.defineProperty(globalThis, "navigator", { value: { onLine: true }, config
 beforeEach(() => {
   h.docs = new Map(); h.reads = 0; h.storage = new Map(); h.queries = [];
   h.docs.set("hijriCommittees/chc", { name: "CHC", editors: [] });
-  h.docs.set("hijriCommittees/chc/months/1448-09", { startDate: "2027-02-08", note: "" });
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => { vi.restoreAllMocks(); });
@@ -43,6 +42,8 @@ afterEach(() => { vi.restoreAllMocks(); });
 async function load() {
   vi.resetModules();
   const mod = await import("../src/cloud.js");
+  h.month = mod.hijriFrom(); // last month (calculated): the first one a refresh reads
+  h.docs.set(`hijriCommittees/chc/months/${h.month}`, { startDate: "2027-02-08", note: "" });
   mod.cloud.available = true; // Firebase set up; signed out
   mod.cloud.user = null;
   const { AGE_KEY } = await import("../src/age.js");
@@ -57,7 +58,7 @@ describe("the committee's month dates (finding 5)", () => {
     const { mod, committeeData } = await load();
     expect(await mod.refreshHijri()).toBe(true);
     expect(h.reads).toBe(1); // the months only: the committee document (editors) is for signed-in users
-    expect(committeeData("chc").months["1448-09"]).toBeTruthy();
+    expect(committeeData("chc").months[h.month]).toBeTruthy();
     expect(await mod.refreshHijri(Date.now() + 3600e3)).toBe(false);
     expect(h.reads).toBe(1);
   });

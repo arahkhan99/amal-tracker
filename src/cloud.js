@@ -60,7 +60,8 @@ export const DATA_CONSENT_VERSION = TERMS_VERSION;
 // consentNeeded: signed in, but this phone has no current consent yet; nothing is uploaded until A.consentSheet's Continue
 // choice: a question the first sync of an account on this phone waits for (see ask); note: a short word after the phone
 // signed itself out (the account was deleted elsewhere)
-export const cloud = { available: false, user: null, syncing: false, lastSync: 0, error: "", deletePending: "", consentNeeded: false, choice: null, note: "" };
+// hijriCheck: the last check of the signed-in user's editor rights per committee, { [id]: { uid, ok } } (refreshHijriCommittee)
+export const cloud = { available: false, user: null, syncing: false, lastSync: 0, error: "", deletePending: "", consentNeeded: false, choice: null, note: "", hijriCheck: {} };
 
 const META_KEY = "amal-cloud-meta";
 const SEEN_KEY = "zad-cloud-seen"; // what this phone last saw of (and wrote to) the cloud copy, see the header
@@ -827,47 +828,94 @@ async function doSync({ full = false } = {}) {
  *   hijriCommittees/{id}                   { name, editors: [uid] }   read by anyone signed in, written in the Firebase console only
  *   hijriCommittees/{id}/months/{YYYY-MM}  { startDate, updatedBy, updatedAt, note }   public read (review A19: signed-out
  *                                          users follow a committee too), written by the committee's editors
- * Everything fetched is cached (hijri-committees.js) so the date works offline. */
-export const hijriEditors = {}; // committee id -> true when the signed-in user is one of its editors
+ * Everything fetched is cached (hijri-committees.js) so the date works offline.
+ *
+ * Editors (owner, 1 Jan 2027: "Update this month's start" was missing for the committee's editor). Editor rights are
+ * learnt only by reading the committee document while signed in; the Hijri date sheet in Settings reads it every time
+ * it opens, whatever the 12 h limit of refreshHijri says, and draws the button once it is known. The two reads (the
+ * committee document, the months) are independent: one failing never loses the other (it used to lose the editor
+ * check whenever the months query failed). The months query is an ascending id range (no index needed, under the
+ * deployed rules and the new ones); the descending id order it replaced may need an index the project doesn't have. */
+/** committee id -> the uid of the signed-in user when they are one of its editors (checked against cloud.user.uid,
+ *  so another account signed in later is never taken for an editor). */
+export const hijriEditors = {};
 
-/** How many of a committee's newest months a refresh reads (the rest stay cached); and how often refreshHijri reads. */
-export const HIJRI_MONTHS = 3, HIJRI_EVERY = 12 * 3600e3;
+/** How many months a refresh reads (from last month on: the month now and one an editor set ahead; the rest stay
+ *  cached); how often refreshHijri reads; how long an editor's save may take before the sheet says so. */
+export const HIJRI_MONTHS = 3, HIJRI_EVERY = 12 * 3600e3, HIJRI_SAVE_MS = 20e3;
+/** The first month id a refresh reads: last month by the calculated calendar (a committee is never more than a few
+ *  days from it). "" when this phone has no Hijri calendar: then every month is read, as before review finding 11. */
+export function hijriFrom(now = Date.now()) {
+  const d = new Date(now), p = calcParts(Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000), CALENDARS.umalqura);
+  if (!p?.y || !p?.m) return "";
+  return p.m === 1 ? monthId(p.y - 1, 12) : monthId(p.y, p.m - 1);
+}
+/** Whether the signed-in user may edit committee `id` (learnt by refreshHijriCommittee). */
+export const isHijriEditor = id => !!(id && cloud.user && hijriEditors[id] === cloud.user.uid);
 /**
- * Fetch a committee's newest months (HIJRI_MONTHS: the month now, the one before and one an editor set ahead) and (signed in) whether
- * this user can edit them, and add them to the cache (older months stay as cached). Quiet on failure: the cache stays.
+ * Fetch a committee's recent months (HIJRI_MONTHS from last month on) and (signed in) whether this user can edit
+ * them, and add the months to the cache (older months stay as cached). Quiet on failure: the cache stays.
+ * cloud.hijriCheck[id] = { uid, ok } records the editor check for the Hijri sheet (ok false: it couldn't be read).
  * Reading every month document on every start grew with each month (review finding 11). Nothing is read while the
  * under-13 age screen stands (age.uploadsBlocked: Zad contacts no server then); the cached months stay.
+ * True when either read succeeded.
  */
-export async function refreshHijriCommittee(id) {
+export async function refreshHijriCommittee(id, now = Date.now()) {
   if (!id || !(cloud.available || cloud.user)) return false; // signed out too (the months are public), once Firebase is set up
   if (uploadsBlocked()) return false; // under 13 (age.js)
-  try {
-    const { fs, db } = await firestore(); // the database alone: a signed-out follower needs no sign-in (see "loading Firebase")
-    const user = cloud.user; // the committee document (its editors) is for signed-in users only; the months are public
-    const recent = fs.query(fs.collection(db, "hijriCommittees", id, "months"), fs.orderBy(fs.documentId(), "desc"), fs.limit(HIJRI_MONTHS));
-    const [top, months] = await Promise.all([user ? fs.getDoc(fs.doc(db, "hijriCommittees", id)) : null, fs.getDocs(recent)]);
+  let fs, db;
+  // the database alone: a signed-out follower needs no sign-in (see "loading Firebase")
+  try { ({ fs, db } = await firestore()); } catch (e) { console.warn("hijri committee", e); return false; }
+  const user = cloud.user; // the committee document (its editors) is for signed-in users only; the months are public
+  const col = fs.collection(db, "hijriCommittees", id, "months"), from = hijriFrom(now);
+  const read = async () => fs.getDocs(from ? fs.query(col, fs.where(fs.documentId(), ">=", from), fs.limit(HIJRI_MONTHS)) : col);
+  const [top, months] = await Promise.allSettled([user ? fs.getDoc(fs.doc(db, "hijriCommittees", id)) : null, read()]);
+  if (user) {
+    const check = (cloud.hijriCheck ||= {});
+    if (top.status === "fulfilled" && cloud.user?.uid === user.uid) {
+      const d = top.value, eds = d?.exists() ? d.data()?.editors : null;
+      if (Array.isArray(eds) && eds.includes(user.uid)) hijriEditors[id] = user.uid; else delete hijriEditors[id];
+      check[id] = { uid: user.uid, ok: true };
+    } else if (top.status === "rejected") { console.warn("hijri committee editors", top.reason); check[id] = { uid: user.uid, ok: false }; }
+  }
+  if (months.status === "fulfilled") {
     const calc = n => calcParts(n, CALENDARS.umalqura);
-    storeCommittee(id, months.docs.map(d => { const v = d.data(); return { id: d.id, startDate: v.startDate, note: v.note, updatedAt: v.updatedAt?.toMillis?.() || 0 }; }), calc, Date.now(), { merge: true });
-    hijriEditors[id] = !!(user && top?.exists() && Array.isArray(top.data().editors) && top.data().editors.includes(user.uid));
-    render();
-    reschedule(S); // a committee's decision can move Ramadan by a day: its suhūr and iftār reminders move with it
-    return true;
-  } catch (e) { console.warn("hijri committee", e); return false; }
+    storeCommittee(id, months.value.docs.map(d => { const v = d.data(); return { id: d.id, startDate: v.startDate, note: v.note, updatedAt: v.updatedAt?.toMillis?.() || 0 }; }), calc, Date.now(), { merge: true });
+  } else console.warn("hijri committee months", months.reason);
+  const ok = months.status === "fulfilled" || (!!user && top.status === "fulfilled");
+  if (ok) {
+    try {
+      render();
+      if (months.status === "fulfilled") reschedule(S); // a committee's decision can move Ramadan by a day: its suhūr and iftār reminders move with it
+    } catch (e) { console.warn("hijri committee", e); }
+  }
+  return ok;
 }
 /** Refresh the committee the user follows (after sign-in and when the phone comes back online): at most every
- *  HIJRI_EVERY (opening the Hijri date sheet in Settings still reads at once). */
+ *  HIJRI_EVERY (opening the Hijri date sheet in Settings still reads at once, editor rights included). */
 export function refreshHijri(now = Date.now()) {
   const h = currentHijri();
   if (h.method !== "committee") return Promise.resolve(false);
   const at = committeeData(h.committee)?.fetchedAt || 0;
   if (at && now - at >= 0 && now - at < HIJRI_EVERY) return Promise.resolve(false);
-  return refreshHijriCommittee(h.committee);
+  return refreshHijriCommittee(h.committee, now);
 }
-/** Editors only: set the Gregorian date of the 1st of a Hijri month. Throws if the rules refuse it or there is no network. */
-export async function saveCommitteeMonth(id, hy, hm, startDate, note = "") {
-  if (!cloud.user) throw new Error("not signed in");
+const hijriErr = (code, msg) => Object.assign(new Error(msg || code), { code });
+/**
+ * Editors only: set the Gregorian date of the 1st of a Hijri month. The document is exactly what the rules accept
+ * (deployed and new: startDate, updatedBy = the user, updatedAt = the server's time, note up to 200 characters).
+ * Throws with a code: "unauthenticated" (signed out), "offline" (no connection: nothing is queued), "permission-denied"
+ * (the rules refused: not an editor), "timeout" (no answer in HIJRI_SAVE_MS: Firestore keeps trying, and the month
+ * is stored here once it lands), or Firestore's own code.
+ */
+export async function saveCommitteeMonth(id, hy, hm, startDate, note = "", { timeout = HIJRI_SAVE_MS } = {}) {
+  if (!cloud.user) throw hijriErr("unauthenticated", "not signed in");
+  if (typeof navigator !== "undefined" && navigator.onLine === false) throw hijriErr("offline");
   const { fs, db } = await firebase();
-  await fs.setDoc(fs.doc(db, "hijriCommittees", id, "months", monthId(hy, hm)), { startDate, updatedBy: cloud.user.uid, updatedAt: fs.serverTimestamp(), note: String(note).slice(0, 200) });
-  putMonth(id, hy, hm, startDate, n => calcParts(n, CALENDARS.umalqura), note);
-  render();
+  const text = String(note).slice(0, 200), calc = n => calcParts(n, CALENDARS.umalqura);
+  const write = fs.setDoc(fs.doc(db, "hijriCommittees", id, "months", monthId(hy, hm)), { startDate, updatedBy: cloud.user.uid, updatedAt: fs.serverTimestamp(), note: text })
+    .then(() => { putMonth(id, hy, hm, startDate, calc, text); render(); });
+  let timer = null;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(hijriErr("timeout")), timeout); });
+  try { await Promise.race([write, late]); } finally { clearTimeout(timer); }
 }

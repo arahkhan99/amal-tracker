@@ -21,7 +21,7 @@ vi.mock("firebase/firestore", () => {
   const ref = (...parts) => ({ path: parts.slice(1).join("/") });
   return {
     initializeFirestore: () => { h.stores++; return {}; }, doc: ref, collection: ref,
-    documentId: () => "__id__", orderBy: () => ({}), limit: () => ({}), query: c => c,
+    documentId: () => "__id__", orderBy: () => ({}), where: () => ({}), limit: () => ({}), query: c => c,
     async getDoc() { h.reads++; return { exists: () => false, data: () => undefined }; },
     async getDocs() { h.reads++; return { docs: [{ id: "1448-09", data: () => ({ startDate: "2027-02-08", note: "" }) }] }; },
   };

@@ -356,27 +356,36 @@ A.hijriSheet = (fetch = true) => {
   const calcs = Object.keys(CALENDARS).filter(m => m === "umalqura" || calendarAvailable(m)).map(m => opt(H.methods[m][0], H.methods[m][1], h.method === m, `A.setHijri('${m}')`, m === "umalqura" && sug.method !== "committee" ? H.defaultTag : ""));
   const coms = COMMITTEES.map(c => { const on = h.method === "committee" && h.committee === c.id; return opt(c.name, on ? hijriSourceNote() || H.committeeSub : H.committeeSub, on, `A.setHijriCommittee('${c.id}')`, sug.committee === c.id ? H.defaultTag : ""); });
   const adj = [-2, -1, 0, 1, 2].map(n => `<button class="${h.adjust === n ? "on" : ""}" aria-pressed="${h.adjust === n}" onclick="A.setHijriAdjust(${n})">${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}</button>`).join("");
-  const editor = h.method === "committee" && cloud.user && hijriEditors[h.committee];
+  const editor = h.method === "committee" && isEditor(h.committee);
+  // signed in, and this sheet's check of the committee couldn't be read (no connection): say so, with Try again
+  const chk = h.method === "committee" && cloud.user ? cloud.hijriCheck?.[h.committee] : null;
+  const failed = !editor && chk && chk.uid === cloud.user.uid && !chk.ok;
   openSheet(`<div id="hijriSheetMark"></div><div class="sheet-head"><h3>${esc(H.title)}</h3><button class="link-btn" onclick="A.closeSheet()">${esc(COMMON.done)}</button></div>
     <p>${esc(H.lead)}</p>
     <p class="follow"><i></i>${esc(H.today)} · <b>${esc(hijriNowLabel(new Date(), S.settings))}</b></p>
     <h4 class="hj-h">${esc(H.calcGroup)}</h4><div class="opts" role="radiogroup" aria-label="${esc(H.calcGroup)}" style="margin-top:8px">${calcs.join("")}</div>
     <h4 class="hj-h">${esc(H.committeeGroup)}</h4><div class="opts" role="radiogroup" aria-label="${esc(H.committeeGroup)}" style="margin-top:8px">${coms.join("")}</div>
-    ${editor ? `<div class="cta"><button class="btn ghost" onclick="A.hijriEditorSheet()">${esc(H.editorRow)}</button></div>` : ""}
+    ${editor ? `<div class="cta"><button class="btn ghost" data-f="hj-edit" onclick="A.hijriEditorSheet()">${esc(H.editorRow)}</button></div>` : ""}
+    ${failed ? `<p class="note err hj-err" role="status">${esc(H.checkFailed)} <button class="link-btn" data-f="hj-retry" onclick="A.hijriSheet()">${esc(H.tryAgain)}</button></p>` : ""}
     <h4 class="hj-h">${esc(H.adjustTitle)}</h4><div class="seg" role="group" aria-label="${esc(H.adjustTitle)}" style="margin:8px 0 0">${adj}</div>
     <p class="note">${esc(H.adjustNote)}</p>`);
   $("#sheet").querySelectorAll(".hj-h").forEach(e => { e.style.cssText = "margin:18px 0 0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)"; });
-  if (fetch && h.method === "committee") refreshHijriCommittee(h.committee).then(ok => { if (ok && $("#hijriSheetMark")) A.hijriSheet(false); });
+  // Every opening reads the committee again (its months, and signed in: who may edit), whatever the 12 h limit of the
+  // background refresh; the sheet is drawn again with the answer (the button, or the note when it couldn't be read)
+  if (fetch && h.method === "committee") refreshHijriCommittee(h.committee).then(redrawHijri);
 };
+/** The signed-in user is an editor of committee `id` (cloud.refreshHijriCommittee learnt it for this account). */
+const isEditor = id => !!(cloud.user && hijriEditors[id] && hijriEditors[id] === cloud.user.uid);
+const redrawHijri = () => { if ($("#hijriSheetMark")) A.hijriSheet(false); };
 function saveHijri(patch) { S.settings.hijri = normalizeHijri({ ...currentHijri(), ...patch }); commit(); A.hijriSheet(false); }
 A.setHijri = m => saveHijri({ method: m });
-A.setHijriCommittee = id => { saveHijri({ method: "committee", committee: id }); refreshHijriCommittee(id).then(ok => { if (ok && $("#hijriSheetMark")) A.hijriSheet(false); }); };
+A.setHijriCommittee = id => { saveHijri({ method: "committee", committee: id }); refreshHijriCommittee(id).then(redrawHijri); };
 A.setHijriAdjust = n => saveHijri({ adjust: n });
 
 /* Editors only: "Update this month's start" */
 A.hijriEditorSheet = () => {
   const h = currentHijri(), c = committeeById(h.committee);
-  if (h.method !== "committee" || !cloud.user || !hijriEditors[h.committee]) return;
+  if (h.method !== "committee" || !isEditor(h.committee)) return;
   // the committee's own date for today, without this editor's personal ± adjustment
   const em = editorMonths(hijriParts(new Date(), { ...h, adjust: 0 }));
   if (!em) { openSheet(`<h3>${esc(H.edTitle)}</h3><p>${esc(H.edUnavailable)}</p><div class="cta"><button class="btn primary" onclick="A.hijriSheet(false)">${esc(COMMON.done)}</button></div>`); return; }
@@ -385,8 +394,17 @@ A.hijriEditorSheet = () => {
     <div class="field"><label for="hjMonth">${esc(H.edMonth)}</label><select id="hjMonth" onchange="A.hijriEdMonth()">${months.map(x => `<option value="${x.y}-${x.m}" ${x === t ? "selected" : ""}>${esc(HIJRI_MONTHS[x.m - 1])} ${x.y}</option>`).join("")}</select></div>
     <div class="field"><label for="hjDate">${esc(H.edDate)}</label><input id="hjDate" type="date" value="${esc(cur?.startDate || "")}"></div>
     <div class="field"><label for="hjNote">${esc(H.edNote)}</label><input id="hjNote" maxlength="200" value="${esc(cur?.note || "")}"></div>
-    <div class="cta"><button class="btn ghost" onclick="A.hijriSheet(false)">${esc(COMMON.cancel)}</button><button class="btn primary" onclick="A.hijriEdSave()">${esc(COMMON.save)}</button></div>`);
+    <div class="cta"><button class="btn ghost" onclick="A.hijriSheet(false)">${esc(COMMON.cancel)}</button><button class="btn primary" id="hjSave" onclick="A.hijriEdSave()">${esc(COMMON.save)}</button></div>`);
 };
+/** What a failed save says (cloud.saveCommitteeMonth's codes). */
+export function hijriSaveError(e) {
+  const code = e?.code || "";
+  if (code === "permission-denied") return H.edDenied;
+  if (code === "unauthenticated") return H.edSignIn;
+  if (code === "timeout") return H.edSlow;
+  if (code === "offline" || code === "unavailable" || !code) return H.edFailed;
+  return H.edFailedCode(code.replace(/^firestore\//, ""));
+}
 A.hijriEdMonth = () => {
   const [y, m] = $("#hjMonth").value.split("-").map(Number), v = committeeData(currentHijri().committee).months[monthId(y, m)];
   $("#hjDate").value = v?.startDate || ""; $("#hjNote").value = v?.note || "";
@@ -395,8 +413,16 @@ A.hijriEdSave = async () => {
   const h = currentHijri(), [y, m] = $("#hjMonth").value.split("-").map(Number), date = $("#hjDate").value;
   if (!date) { toast(H.edNeedDate); return; }
   if (!plausibleStart(date, y, m, n => calcParts(n, CALENDARS.umalqura))) { toast(H.edBad); return; }
+  const btn = $("#hjSave");
+  if (btn?.disabled) return; // a save is on its way
+  if (btn) btn.disabled = true;
   try { await saveCommitteeMonth(h.committee, y, m, date, $("#hjNote").value.trim()); closeSheet(); commit(); toast(H.edSaved); }
-  catch (e) { console.warn("hijri save", e); toast(H.edFailed); }
+  catch (e) {
+    console.warn("hijri save", e);
+    toast(hijriSaveError(e));
+    // refused: this account may no longer be an editor; check again, so the button shows only when it works
+    if (e?.code === "permission-denied") refreshHijriCommittee(h.committee);
+  } finally { if (btn?.isConnected) btn.disabled = false; }
 };
 
 /* ---------- madhhab (sheet) ---------- */

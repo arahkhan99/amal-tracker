@@ -1482,6 +1482,10 @@ export const HIJRI_UI = {
   editorRow: "Update this month’s start",
   edTitle: "Update this month’s start", edLead: "Pick the Gregorian date of the 1st of the month, as decided by the committee.",
   edMonth: "Month", edDate: "Date of the 1st", edNote: "Note (optional)", edSaved: "Month start saved", edFailed: "Couldn’t save. Check your connection.", edBad: "That date is more than 3 days from the calculated start. Check it.", edNeedDate: "Pick a date.",
+  // a failed save (views/settings.js hijriSaveError) and a check of the committee that couldn't be read
+  edDenied: "Not saved: this account isn’t one of the committee’s editors.", edSignIn: "Sign in to save.",
+  edSlow: "Still saving. Check your connection.", edFailedCode: code => `Couldn’t save (${code}).`,
+  checkFailed: "Couldn’t reach the committee.", tryAgain: "Try again",
   edUnavailable: "This device can’t work out today’s Hijri date, so the month to update can’t be chosen here.",
 };
 
@@ -2017,6 +2021,7 @@ export const RAMADAN = {
   dayKick: n => `Ramadan · Day ${n}`,
   nightKick: n => `Ramadan · Night ${n}`,
   oddTag: "An odd night of the last ten",
+  oddNightKick: n => `Odd night ${n}`, // Today's compact card on an odd night of the last ten (oddTag as its title)
   lastTenTag: "Last ten nights",
   beginsTomorrow: "Ramadan begins tomorrow",
   mayBegin: name => `Ramadan may begin tomorrow. Zad will update when ${name} announces.`,
@@ -2025,6 +2030,7 @@ export const RAMADAN = {
   committee: "the committee",
   suhoorEnds: "Suhūr ends",
   iftar: "Iftār",
+  suhoorShort: "Suhūr", fastingShort: "Fasting", // Today's compact card (read aloud as "Suhūr ends …" / "Fasting today")
   followMasjid: "Follow your local masjid if its times differ.",
   preview: "Preview",
   // today's fast
@@ -2034,6 +2040,8 @@ export const RAMADAN = {
   notFasting: "Not fasting",
   didYou: "Did you complete today’s fast?",
   fastedBtn: "Yes, fasted",
+  // the question's two small buttons on Today's card (read aloud as "Yes, fasted" / "Not fasting")
+  yesShort: "Yes", noShort: "No",
   why: { illness: "Illness", travel: "Travelling", hayd: "Hayd or nifās", other: "Another reason" },
   notFastingWhy: w => `Not fasting · ${w}`,
   change: "Change",
