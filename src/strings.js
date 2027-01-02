@@ -25,7 +25,9 @@ export const APP = {
   free: "Zad is free, with no ads.",
   madeWithCare: "Zad · made with care",
   version: v => `Version ${v}`,
-  draftFlag: "Draft, pending scholar review",
+  // Hidden for launch (owner, 1 Jan 2027): the draft labels are off, the content still needs the owner's review.
+  // To show them again: "Draft, pending scholar review". List of draft content: docs/PROGRESS.md (1 Jan 2027).
+  draftFlag: "",
 };
 
 /* ---------- bottom bar. View ids stay as they were: "home" is the Today tab, "tools" the Read tab (routes.js maps the public names) ---------- */

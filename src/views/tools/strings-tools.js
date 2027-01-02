@@ -24,7 +24,7 @@ export const TT = {
   mzMarkRead: set => `Mark ${set.toLowerCase()} Manzil read`,
   mzMarkUnread: "Read · tap to undo",
   mzReadToast: set => `${set} Manzil read`,
-  mzCredit: "Qurʾān text: DigitalKhatt IndoPak. Translation: Pickthall. Passage list from the Manzil PDF, pending scholar review.",
+  mzCredit: "Qurʾān text: DigitalKhatt IndoPak. Translation: Pickthall. Passage list from the Manzil PDF.",
   mzTile: { due: "due", read: "read" },
 
   /* adhkar after salah */
@@ -43,7 +43,7 @@ export const TT = {
   asTasbihHead: "33 · 33 · 33 · 1",
   asTo100: "To make the count 100, once",
   asUndo: "Undo one",
-  asSource: "From the poster “Supplications after Prayers”, with Āyat al-Kursī added. Draft, pending scholar review.",
+  asSource: "From the poster “Supplications after Prayers”, with Āyat al-Kursī added.",
   asHomeTitle: p => `Adhkār after ${p}`,
   asHomeSub: (n, min) => `${n} adhkār · tasbīh 33·33·33 · about ${min} min`,
   asTileLine: p => `After ${p}`,
@@ -87,7 +87,7 @@ export const TT = {
   size: "Arabic size",
   sizes: ["S", "M", "L", "XL"],
   showTranslit: "Transliteration", showTranslation: "Translation",
-  draftSub: "Draft, pending scholar review",
+  draftSub: "", // hidden for launch (owner, 1 Jan 2027); was "Draft, pending scholar review"
   pickthallFrom: "Pickthall",
 
   /* durud */

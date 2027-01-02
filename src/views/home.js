@@ -104,7 +104,7 @@ export const xi = id => `<button type="button" class="xi" data-gl="${id}" aria-l
 A.explain = id => {
   const g = gloss(id); if (!g) return;
   openSheet(zz(`<div class="sh xs"><div class="lhd"><div><h3>${esc(g.term)}</h3>${g.ar ? `<div class="ar">${g.ar}</div>` : ""}</div><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
-    <p class="m">${esc(g.meaning)}</p>${g.draft ? `<div class="dr">${APP.draftFlag}</div>` : ""}
+    <p class="m">${esc(g.meaning)}</p>${g.draft && APP.draftFlag ? `<div class="dr">${APP.draftFlag}</div>` : ""}
     <div class="shfoot"><button class="pbtn" onclick="A.closeSheet()">${COMMON.gotIt}</button></div></div>`));
 };
 
@@ -186,7 +186,7 @@ A.chipInfo = (id, key, witr) => {
     <div class="lhd"><h3 style="margin-top:6px">${esc(title)}</h3><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
     <p class="ip">${esc(text)}</p>
     ${witr ? "" : `<div class="tiers">${rows.map(([k, t]) => `<div class="tier ${k === here ? "on" : ""}"><i class="${k}"></i><div><b>${esc(t.name)} <span>· ${esc(t.gloss)}</span></b><small>${esc(t.line)}</small></div></div>`).join("")}</div>`}
-    ${gl?.draft ? `<p class="fine">${APP.draftFlag}</p>` : ""}
+    ${gl?.draft && APP.draftFlag ? `<p class="fine">${APP.draftFlag}</p>` : ""}
     <div class="shfoot">${tier === "ghayr" ? `<button class="gbtn" onclick="A.hideGhayr()">${SUNNAH_UI.hideGhayr}</button>` : ""}<button class="pbtn" onclick="A.closeSheet()">${COMMON.gotIt}</button></div></div>`);
 };
 const allChips = key => PRAYERS.flatMap(p => store.sunnahChips(S, key, p, { all: true })).concat(store.sunnahChips(S, key, "day", { all: true }));

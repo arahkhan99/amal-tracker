@@ -62,7 +62,7 @@ export function info(id, label = "") {
 A.tlGloss = id => {
   const g = gloss(id);
   if (!g) return;
-  openSheet(`<h3>${esc(g.term)} <span class="tl-gar" lang="ar" dir="rtl">${esc(g.ar)}</span></h3><p>${esc(g.meaning)}</p>${g.draft ? `<p class="note">${esc(APP.draftFlag)}</p>` : ""}<div class="cta"><button class="btn primary" onclick="A.closeSheet()">${COMMON.gotIt}</button></div>`);
+  openSheet(`<h3>${esc(g.term)} <span class="tl-gar" lang="ar" dir="rtl">${esc(g.ar)}</span></h3><p>${esc(g.meaning)}</p>${g.draft && APP.draftFlag ? `<p class="note">${esc(APP.draftFlag)}</p>` : ""}<div class="cta"><button class="btn primary" onclick="A.closeSheet()">${COMMON.gotIt}</button></div>`);
 };
 
 /* ---------- icons ---------- */

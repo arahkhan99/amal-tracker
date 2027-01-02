@@ -275,6 +275,6 @@ export function glossBtn(id) {
 }
 A.gloss = id => {
   const g = gloss(id); if (!g) return;
-  openSheet(`<h3>${escH(g.term)} <span class="gl-ar" lang="ar" dir="rtl">${escH(g.ar)}</span></h3><p class="gl-body">${escH(g.meaning)}</p>${g.draft ? `<p class="gl-draft">${escH(APP_STR.draftFlag)}</p>` : ""}
+  openSheet(`<h3>${escH(g.term)} <span class="gl-ar" lang="ar" dir="rtl">${escH(g.ar)}</span></h3><p class="gl-body">${escH(g.meaning)}</p>${g.draft && APP_STR.draftFlag ? `<p class="gl-draft">${escH(APP_STR.draftFlag)}</p>` : ""}
     <div class="cta"><button class="btn primary" onclick="A.closeSheet()">${escH(COMMON.gotIt)}</button></div>`);
 };
