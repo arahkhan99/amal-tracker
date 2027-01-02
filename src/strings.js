@@ -1071,6 +1071,29 @@ export const WHATS_NEW = {
   cont: "Continue",
 };
 
+/** The short "What's new" sheet after an update (views/whatsnew.js): once per release; Settings → About opens it again. */
+export const UPDATE_NOTES = {
+  title: "What’s new",
+  lines: [
+    "A floating tab bar, and smoother screens.",
+    "A tasbīḥ counter, with a home-screen widget.",
+    "Personal goals, and Mark as done for what you count on your own.",
+    "Log Jumuʿah from the quick tile.",
+    "Ramaḍān mode for the month of fasting.",
+  ],
+  cont: "Continue",
+  row: "What’s new",
+};
+
+/** Long-press menus on a prayer row and a Good deeds row (src/ctx-menu.js, views/home.js). */
+export const MENU = {
+  prayer: p => `${p} options`,
+  deed: t => `${t} options`,
+  done: "Mark as done", notDone: "Mark as not done",
+  notDaily: "Remove from daily deeds",
+  mkNowHide: "Hide “Make up now” today",
+};
+
 /**
  * Setup "Can you read Arabic?", the Home tour, one-time tool tips and Settings → Help & tour
  * (views/onboarding.js, views/tour.js, views/help.js; logic in guide.js).

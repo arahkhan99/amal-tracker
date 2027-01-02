@@ -14,8 +14,9 @@
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
         <item name="android:windowBackground">@color/appBackground</item>
-        <item name="android:navigationBarColor">#FFFDF8</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <!-- Android 14 and older (not edge-to-edge): the navigation bar matches the page, light or dark with the phone -->
+        <item name="android:navigationBarColor">@color/appBackground</item>
+        <item name="android:windowLightNavigationBar">@bool/zad_light_bars</item>
     </style>
 
 

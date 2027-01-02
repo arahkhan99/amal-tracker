@@ -39,6 +39,7 @@ import { plusPage } from "./plus.js";
 import { goalOf } from "../quran-goal.js";
 import { goalSummary } from "./quran-goal.js";
 import { QGOAL } from "../strings.js";
+import { UPDATE_NOTES } from "../strings.js";
 import { bandHead, bandCover } from "../band.js";
 import { navRegister, locOf } from "../nav.js";
 
@@ -771,7 +772,7 @@ function dataPage() {
 function aboutPage() {
   return `${head(X.pages.about)}<section class="sgroup"><div class="card scard"><div class="why"><small>${esc(T.whyZad.toUpperCase())}</small><p>${esc(APP.mission)}</p></div>
     <div class="srow"><div class="srow-main static">${tile("info", "grey")}<span class="t"><b>${esc(APP.name)}</b></span><span class="val">${esc(APP.version(APP_VERSION))}</span></div></div>
-    ${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}</div>
+    ${navRow({ icon: "list", title: UPDATE_NOTES.row, onclick: "A.updateNotes()", id: "notesRow" })}${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}</div>
     <p class="sfoot center">${esc(APP.madeWithCare)}</p></section><div class="space"></div>`;
 }
 const HELP_PAGES = ["help", "hStatus", "hMakeups"];

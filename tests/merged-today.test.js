@@ -137,15 +137,18 @@ describe("long press and ⋯ open the options sheet", () => {
     const h = calls.sheet.at(-1);
     for (const k of ["congregation", "ontime", "madeup", "missed"]) expect(h).toContain(`A.logTap('Fajr','${k}'`);
   });
-  it("a long press (450 ms) opens it and the click that ends the press is swallowed", () => {
-    const el = { dataset: { tap: "Fajr", key: KEY } };
-    pressStart(el, 10, 10);
-    vi.advanceTimersByTime(LONG_MS.row - 1);
-    expect(calls.sheet.length).toBe(0);
-    vi.advanceTimersByTime(1);
-    expect(calls.sheet.length).toBe(1);
-    expect(pressClick()).toBe(false); // the click after the long press does not also log
-    expect(status("Fajr")).toBe(null);
+  it("a long press (450 ms) opens the row's menu (Jan 2027: A.rowMenu, tests/platform-polish) and the click that ends the press is swallowed", () => {
+    const el = { dataset: { tap: "Fajr", key: KEY } }, seen = [], was = A.rowMenu;
+    A.rowMenu = (...a) => seen.push(a);
+    try {
+      pressStart(el, 10, 10);
+      vi.advanceTimersByTime(LONG_MS.row - 1);
+      expect(seen.length).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(seen).toEqual([["Fajr", KEY, el]]);
+      expect(pressClick()).toBe(false); // the click after the long press does not also log
+      expect(status("Fajr")).toBe(null);
+    } finally { A.rowMenu = was; }
   });
   it("a short tap does not open it", () => {
     pressStart({ dataset: { tap: "Fajr", key: KEY } });

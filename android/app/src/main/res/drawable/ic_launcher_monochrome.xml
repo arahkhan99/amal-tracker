@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed (monochrome) app icon, Android 13+: the Zad symbol as one flat shape (the silhouette of
+     scripts/icons/geometry.mjs: the letter, its band and the dot), placed exactly as the adaptive foreground
+     (scripts/icons/export.mjs ART.fg: enclosing circle r 31 dp in the 108 dp canvas). The launcher tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.15392"
+        android:scaleY="0.15392"
+        android:translateX="17.012"
+        android:translateY="15.673">
+        <!-- one path, so no hairline shows where the letter and its band meet -->
+        <path android:fillColor="#FF000000" android:pathData="M298.6 154.2 Q300.6 151.4 302.7 154.2 C316 172 340 200 357 222 C370 237 375 252 374.5 268 C374 300 372 322 365 343 C350 378 303 410 240 430 C175 418 125 400 96.6 384.2 Q94.4 382.6 97 381.1 C135 377 175 371.5 213 358.8 C262 340 305 318 334 291.5 C318 262 283 240 267.6 222 Q264.3 219.3 265.7 215.5 C271 202 288 170 298.6 154.2 Z M357 222 C370 237 375 252 374.5 268 C374 300 372 322 365 343 C350 378 303 410 240 430 C228 433 219 436 213.6 442 Q212.6 444.4 215 445 C236 450.5 278 447 312 426 C355 399 391 362 390.4 300 C390.3 266 379 242 357 222 Z M298.6 61.1 Q300.6 59 302.6 61.1 L332 90.6 Q334 92.6 332 94.6 L302.6 124.2 Q300.6 126.2 298.6 124.2 L269.2 94.6 Q267.2 92.6 269.2 90.6 Z" />
+    </group>
+</vector>

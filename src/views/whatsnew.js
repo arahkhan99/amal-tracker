@@ -12,9 +12,48 @@ export const WHATS_NEW_ID = "redesign-2026-11";
 /** True for someone who finished set-up before this version and hasn't seen this screen. */
 export const whatsNewDue = S => !!S?.profile?.onboarded && S.profile.whatsNew !== WHATS_NEW_ID;
 
-/** Record that it was seen (or isn't needed: a new user who has just finished set-up). */
+/** Record that it was seen (or isn't needed: a new user who has just finished set-up). The short update notes
+ *  below count as seen too: the new look's screen (or set-up) is enough for one day. */
 export function markWhatsNewSeen(S) {
-  if (S?.profile) S.profile.whatsNew = WHATS_NEW_ID;
+  if (S?.profile) { S.profile.whatsNew = WHATS_NEW_ID; markNotesSeen(S); }
+}
+
+/* ---------- the short "What's new" sheet after an update (Jan 2027) ----------
+ * A few one-line highlights (strings UPDATE_NOTES), once, the first time Zad opens after an update that has new
+ * notes. The build's own version is a timestamp that changes with every build, so the notes carry their own
+ * version (NOTES_VERSION, "YYYY.MM.DD"): bump it when UPDATE_NOTES changes. S.profile.notesSeen holds the last one
+ * shown, compared part by part (notesDue). New users never see it (set-up marks it seen). Settings → About opens it
+ * any time. */
+export const NOTES_VERSION = "2027.01.01";
+
+/** Compare two dotted versions ("2027.01.01" < "2027.01.15" < "2027.2"): -1, 0 or 1. Missing parts are 0. */
+export function compareVersions(a, b) {
+  const x = String(a || "").split(/[.-]/).map(n => parseInt(n, 10) || 0), y = String(b || "").split(/[.-]/).map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+/** True for someone already using Zad who hasn't seen this version's notes (and not while the new look's screen is due). */
+export const notesDue = S => !!S?.profile?.onboarded && !whatsNewDue(S) && compareVersions(S.profile.notesSeen, NOTES_VERSION) < 0;
+export function markNotesSeen(S) {
+  if (S?.profile && compareVersions(S.profile.notesSeen, NOTES_VERSION) < 0) S.profile.notesSeen = NOTES_VERSION;
+}
+
+// one small outline icon per highlight: the tab bar, the tasbīḥ beads, a goal, the Jumuʿah tile, the crescent
+const NOTE_ICON = [
+  '<rect x="3" y="15" width="18" height="6" rx="3"/><path d="M8 18h.01M12 18h.01M16 18h.01"/>',
+  '<circle cx="12" cy="5" r="2"/><circle cx="6.5" cy="9" r="2"/><circle cx="17.5" cy="9" r="2"/><circle cx="8" cy="15.5" r="2"/><circle cx="16" cy="15.5" r="2"/><path d="M12 19.5v2"/>',
+  '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/>',
+  '<path d="M4 20V10l8-6 8 6v10"/><path d="M9.5 20v-5a2.5 2.5 0 0 1 5 0v5"/>',
+  '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+];
+/** The sheet's markup (title, the highlights, Continue). */
+export function notesBody(N) {
+  const rows = N.lines.map((t, i) => `<div class="wn-row"><span class="ob-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${NOTE_ICON[i] || NOTE_ICON[0]}</svg></span><span class="t">${esc(t)}</span></div>`).join("");
+  return `<div class="sh wn-sh"><h3>${esc(N.title)}</h3><div class="wn-rows">${rows}</div>
+    <div class="cta"><button class="btn primary" data-f="notes-ok" onclick="A.closeSheet()">${esc(N.cont)}</button></div></div>`;
 }
 
 // one small outline icon per line: Today's two parts, the calendar, Read, one-tap logging

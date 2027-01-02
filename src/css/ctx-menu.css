@@ -1,0 +1,30 @@
+/* Long-press menus (src/ctx-menu.js): a small popover next to the row that was pressed. The backdrop is clear; it
+   only catches the tap that closes the menu. Sized with Settings → Text size (--ui-scale) like the rest of the app. */
+.cm-back{position:fixed;inset:0;z-index:60;-webkit-tap-highlight-color:transparent;touch-action:none}
+.cm{position:absolute;min-width:min(236px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:6px 0;border-radius:14px;
+  background:var(--sheet);color:var(--ink);outline:none;
+  box-shadow:0 12px 36px rgba(15,40,30,.22),0 2px 8px rgba(15,40,30,.12),0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent);
+  font-size:calc(var(--t-body) * var(--ui-scale,1));animation:cm-in .2s cubic-bezier(.32,.72,0,1) both}
+:root[data-theme=dark] .cm{box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 0 .5px color-mix(in srgb,var(--ink) 18%,transparent)}
+.cm-i{display:flex;align-items:center;gap:14px;width:100%;min-height:calc(46px * var(--ui-scale,1));padding:0 16px;border:0;background:none;
+  color:inherit;font:inherit;font-weight:500;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cm-i.sep{border-top:var(--hair,.5px) solid color-mix(in srgb,var(--ink) 12%,transparent);margin-top:4px;padding-top:4px}
+:root:root .cm:focus-visible{outline:none}
+:root:root .cm-i:focus-visible{outline:none}
+.cm-i:active,.cm-i:focus-visible{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.cm-t{flex:1;min-width:0}
+.cm-i svg{flex:none;width:calc(20px * var(--ui-scale,1));height:calc(20px * var(--ui-scale,1));fill:none;stroke:var(--acc2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cm-i.on{font-weight:700;background:color-mix(in srgb,var(--acc2) 10%,transparent)} /* the status stored now */
+.cm-back.out .cm{animation:cm-out .13s ease-in both}
+@keyframes cm-in{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@keyframes cm-out{to{opacity:0;transform:scale(.96)}}
+/* the row that was pressed lifts a little while its menu is open */
+.cm-lift{position:relative;z-index:2;border-radius:var(--r-m);background:var(--card)!important;transform:scale(1.02);
+  box-shadow:0 8px 24px rgba(15,40,30,.16);transition:transform .2s cubic-bezier(.32,.72,0,1),box-shadow .2s}
+:root[data-theme=dark] .cm-lift{background:var(--hl)!important;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+@media (prefers-reduced-motion:reduce){
+  .cm{animation:cm-fade .15s linear both}
+  .cm-back.out .cm{animation:cm-fade .12s linear reverse both}
+  .cm-lift{transform:none;transition:none}
+  @keyframes cm-fade{from{opacity:0}to{opacity:1}}
+}

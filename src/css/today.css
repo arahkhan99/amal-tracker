@@ -191,6 +191,10 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .zt-row .zt-wr.d .rg svg{width:12px;height:12px;stroke:currentColor;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .zt-mkn{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 11px;margin-right:8px;border-radius:var(--r-m);background:var(--soft)!important;color:var(--on-soft)!important;font-size:var(--t-foot);font-weight:600;white-space:nowrap;touch-action:manipulation}
 .zt-mkn svg{width:15px;height:15px;stroke-width:2}
+/* the largest text sizes (appearance.js <html data-big>): "Make up now" keeps its icon (and its aria-label), so the
+   prayer's name keeps its room */
+:root[data-big] .zt-mkn{padding:0 9px}
+:root[data-big] .zt-mkn .zt-mkl{display:none}
 .zt-mkn::before{content:"";position:absolute;inset:-8px -2px}
 /* ⋯ for keyboards and screen readers: out of sight until focused (touch uses long press) */
 .zt-srm{position:absolute;right:62px;top:50%;width:40px;height:40px;margin-top:-20px;border-radius:20px;display:grid;place-items:center;background:var(--card)!important;color:var(--mute);opacity:0;pointer-events:none;z-index:1}

@@ -90,11 +90,30 @@ let sbSig = "";
 /** Pick the status-bar icon colour for the current view and theme. force: set it again even if unchanged
  *  (main.js does this once after start-up, when Capacitor has injected the safe-area insets). */
 export function syncStatusBar({ force = false } = {}) {
-  const dark = resolvedTheme() === "dark";
+  // an open sheet: the page eases back and the near-black --behind shows under the status bar (css/polish.css),
+  // in both themes, so the icons turn light (with reduced motion the page stays put, so the theme decides)
+  const behind = !!document.getElementById?.("scrim")?.classList.contains("on") && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const dark = resolvedTheme() === "dark" || behind || nightBandUnder();
   if (!force && String(dark) === sbSig) return;
   sbSig = String(dark);
   setStatusBar(dark);
 }
+/**
+ * Light mode after ʿIshāʾ: a page's band is forest green (css/band.css night), and at the top of the page it sits
+ * under the status bar, so the icons turn light until it scrolls away (then the page-colour cover is there).
+ * Settings pages draw their band on the page itself (css/polish.css), so they keep dark icons.
+ */
+function nightBandUnder() {
+  if (resolvedTheme() !== "light" || document.documentElement?.dataset?.band !== "night" || UI.view === "settings") return false;
+  const band = document.querySelector?.("#screen > .view.on .zb");
+  return !!band && band.getBoundingClientRect().bottom > 48;
+}
+// scrolling only matters in that one case; checked once a frame at most
+let sbFrame = 0;
+document.addEventListener?.("scroll", () => {
+  if (sbFrame || resolvedTheme() !== "light" || document.documentElement?.dataset?.band !== "night") return;
+  sbFrame = requestAnimationFrame(() => { sbFrame = 0; syncStatusBar(); });
+}, { capture: true, passive: true });
 
 /* ---------- bottom bar: Today · Read · Progress (+ Community with Zad Plus); tabs come from features.navTabs ---------- */
 // Outline icons. The active tab is drawn in the accent colour.
@@ -236,6 +255,7 @@ export function openSheet(html) {
   if (!wasOpen) { clearTimeout(sheetOutTimer); sheet.style.transform = ""; $("#scrim").classList.remove("out"); }
   $("#scrim").classList.add("on");
   $("#phone")?.classList.add("sheet-open"); // the page behind eases back (css/polish.css)
+  if (!wasOpen) syncStatusBar();
   $("#screen").inert = $("#nav").inert = true;
   const again = prev >= 0 && sheet.querySelectorAll(FOCUSABLE)[prev];
   (again || sheet).focus({ preventScroll: true });
@@ -250,6 +270,7 @@ export function closeSheet() {
   const scrim = $("#scrim"), sheet = $("#sheet");
   scrim.classList.remove("on");
   $("#phone")?.classList.remove("sheet-open");
+  syncStatusBar();
   // reduced motion: the same moment, as a short fade (css/polish.css)
   const reduced = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   scrim.classList.add("out");

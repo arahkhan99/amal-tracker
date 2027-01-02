@@ -13,6 +13,7 @@
 import { A, S } from "./app.js";
 import { rowIntent, rowZone, rowFollow } from "./gestures.js";
 import { tick } from "./haptics.js";
+import { menuOpen } from "./ctx-menu.js";
 import { logButtons, isJumuahRow } from "./today.js";
 
 const EASE = "cubic-bezier(.32,.72,0,1)";
@@ -38,6 +39,8 @@ function onStart(e) {
 }
 function onMove(e) {
   if (!sw) return;
+  // the long press opened the row's menu (src/ctx-menu.js): the same finger moving on is not a swipe
+  if (menuOpen()) { if (sw.state === "swipe") cleanup(sw); sw = null; return; }
   const t = e.touches[0];
   if (!t) return;
   const dx = t.clientX - sw.x0, dy = t.clientY - sw.y0;
