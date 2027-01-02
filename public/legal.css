@@ -16,19 +16,19 @@ body {
   margin: 0;
   background: var(--ivory);
   color: var(--ink);
-  font: 16px/1.65 "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 18px/1.6 "EB Garamond", Garamond, Georgia, serif;
 }
 .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
 
 header.top { background: var(--forest); color: var(--ivory); border-bottom: 3px solid var(--gold); }
 header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
-.brand { color: var(--ivory); text-decoration: none; font: 700 26px/1 "Amiri", Georgia, serif; letter-spacing: .5px; }
+.brand { color: var(--ivory); text-decoration: none; font: 700 26px/1 "EB Garamond", Garamond, Georgia, serif; letter-spacing: .5px; }
 .brand span { color: var(--gold); }
 .open-app { color: var(--ivory); font-size: 14px; font-weight: 600; text-decoration: none; border: 1px solid rgba(248, 244, 234, .45); border-radius: 999px; padding: 6px 14px; white-space: nowrap; }
 .open-app:hover { background: rgba(248, 244, 234, .12); }
 
 main { padding: 28px 0 40px; }
-h1, h2, h3 { font-family: "Amiri", Georgia, serif; color: var(--forest); line-height: 1.2; }
+h1, h2, h3 { font-family: "EB Garamond", Garamond, Georgia, serif; color: var(--forest); line-height: 1.2; }
 h1 { font-size: 36px; margin: 0 0 6px; }
 h2 { font-size: 25px; margin: 34px 0 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 h3 { font-size: 20px; margin: 22px 0 4px; }
@@ -54,7 +54,7 @@ tr:last-child td { border-bottom: 0; }
 
 .release { margin: 0 0 6px; }
 .release h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.release time { font: 600 14px/1 "Manrope", system-ui, sans-serif; color: var(--muted); }
+.release time { font: 600 15px/1 "EB Garamond", Garamond, Georgia, serif; color: var(--muted); }
 
 footer.foot { border-top: 1px solid var(--line); background: #F2ECDD; color: var(--muted); font-size: 14px; }
 footer.foot .wrap { padding-top: 20px; padding-bottom: 28px; }
