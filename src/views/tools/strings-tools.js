@@ -196,6 +196,9 @@ export const TT = {
   tabSurah: "Sūrat", tabPara: "Juzʾ", tabJuz: "Juzʾ", tabPage: "Page",
   searchSurah: "Search a sūrat",
   goPage: "Go to page",
+  goBtn: "Go", ofN: m => `of ${m}`, // the Go to sheet's page field: "Page [305] of 610"
+  // the reader's Look sheet (1 Jan 2027): phones turn the reader sideways for a larger page
+  turnTitle: "Turn sideways for larger text", turnSub: "The page fills the width",
   noBookmarks: "No bookmarks yet. Tap the bookmark in the top bar.",
   bookmarked: "Bookmark added", unbookmarked: "Bookmark removed",
   tapHint: "Tap the page for the menu",

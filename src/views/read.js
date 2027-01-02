@@ -8,12 +8,14 @@
  *   Sīrah over swipeable panels, and "See all" for the weekly readings sheet).
  *   With a Qurʾān goal (views/quran-goal.js) the recitation row shows its progress ("3 of 5 pages today" and a bar),
  *   opens the reader when tapped, and has "I read…" for reading in your own mushaf.
- * - Qurʾān: continue reading, the reading goal's card, al-Kahf, al-Mulk, Manzil, all sūrahs and juzʾ.
+ * - Qurʾān: continue reading, the bookmarks (a tap opens the page), the reading goal's card, the sūrats read at a set
+ *   time only while it is their time (src/quran-times.js), the Manzil always, and "All sūrats" (every one of them,
+ *   the 114, and Go to a juzʾ or page).
  * - Adhkār: the tasbīh counter's carry-on card (views/tools/tasbih.js), morning, evening, after salāh, Hizb al-Aʿzam,
  *   durūd, and tips.
  * Each item follows Settings → Features (tools); a chapter with nothing in it is left out.
  */
-import { S, A, NOW, todayKey, esc, I, T, open, redraw, openSheet, toast, COMMON } from "./tools/core.js";
+import { S, A, NOW, todayKey, esc, I, T, open, redraw, openSheet, closeSheet, toast, COMMON } from "./tools/core.js";
 import { UI, commit, avatarBtn, render, onRender } from "../app.js";
 import * as store from "../store.js";
 import { makeChapters, setHTML } from "./chapters.js";
@@ -24,7 +26,8 @@ import { firstTip } from "./tour.js";
 import { timesFor } from "../times.js";
 import { dkey, DOW, MON3 } from "../util.js";
 import { thisWeek, contentReady, whenContent, loadContent, setSahabiStart, monthIndex } from "../content.js";
-import { getMushaf, pageForSurah } from "../tools/quran-data.js";
+import { getMushaf, getSurahs, pageForSurah } from "../tools/quran-data.js";
+import { rowsNow, SURAH_ROWS } from "../quran-times.js";
 import { ADHKAR } from "../tools/data/adhkar.js";
 import { TT } from "./tools/strings-tools.js";
 import { loadQuranMeta, surahName, quranMushaf, quranPage, quranHasStarted, mushafName, pagesToday, noteContinue } from "./tools/quran.js";
@@ -305,26 +308,73 @@ function quranCh(now) {
   if (q) {
     const l = lastPlace();
     const name = l?.surah ? READ.surah(l.surah) : l ? TT.pageOf(l.page, IX[quranMushaf()]?.pages || 610) : READ.firstPage;
-    const para = l?.para ? TT.juzN(l.para) : "";
+    // "Juzʾ 16 · Page 305": the page too, so it reads as where you left off (1 Jan 2027)
+    const para = [l?.para ? TT.juzN(l.para) : "", l?.surah ? READ.pageN(l.page) : ""].filter(Boolean).join(" · ");
     parts.push(`<div class="zt-card pad rd-cont"><p class="rd-kick">${esc(l ? READ.continueReading : READ.startReading)}${sub ? ` · ${esc(sub)}` : ""}</p><p class="rd-big"><b>${esc(name)}</b>${para ? `<span>${esc(para)}</span>` : ""}</p>
       <button type="button" class="zt-btn pri" data-f="q-cont" onclick="A.readOpen('quranCont')">${I.book}${esc(l ? READ.continue : READ.openBtn)}</button></div>`);
+    // Bookmarks (1 Jan 2027, owner): straight to the page from here, newest first; hidden when there are none
+    parts.push(bookmarksCard(now));
     parts.push(goalCard(now));
   }
-  const rows = [];
-  const excused = !!S.days[dkey(now)]?.excused;
-  if (q) {
-    rows.push(linkRow("kahf", READ.kahfRow, READ.kahfRowSub, "A.readOpen('kahf')", { done: !excused && isJumuah(now, S.settings) && isReadDone(S, "kahf", now) }));
-    rows.push(linkRow("mulk", READ.mulkRow, READ.mulkRowSub, "A.readOpen('mulk')", { done: !excused && isReadDone(S, "mulk", now) }));
-    rows.push(linkRow("waqiah", READ.waqiahRow, READ.waqiahRowSub, "A.readOpen('waqiah')", { done: !excused && isReadDone(S, "waqiah", now) }));
-    rows.push(linkRow("dukhan", READ.dukhanRow, READ.dukhanRowSub, "A.readOpen('dukhan')", { done: !excused && isThursdayNight(now, S.settings) && isReadDone(S, "dukhan", now) }));
-    const ya = !excused && isReadDone(S, "yasinAm", now), yp = !excused && isReadDone(S, "yasinPm", now);
-    rows.push(linkRow("yasinAm", READ.yasinRow, ya || yp ? READ.yasinDone(ya, yp) : READ.yasinRowSub, "A.readOpen('yasin')", { done: ya && yp }));
-  }
-  if (toolVisible(S, "manzil")) rows.push(linkRow("manzil", READ.manzilRow, READ.manzilRowSub, "A.readOpen('manzil')", { done: isReadDone(S, "manzil", now) }));
-  if (q) rows.push(linkRow("quran", READ.allSurahs, "", "A.readAll()"));
-  if (rows.length) parts.push(`<div class="zt-card list rd-list">${rows.join("")}</div>`);
+  // the sūrats read at a set time show only in their time (src/quran-times.js, the windows For today uses); the
+  // Manzil always; every one of them, and all 114, are behind "All sūrats" at the end
+  const rows = surahRows(now, q ? rowsNow(now, S.settings) : []);
+  if (rows.length) parts.push(`<div class="zt-card list rd-list rd-qlist">${rows.join("")}</div>`);
+  if (q) parts.push(`<div class="rd-choose rd-alls"><button type="button" class="zt-link" data-f="q-all" onclick="A.readAll()">${esc(READ.allSurahs)}${I.chev}</button></div>`);
   return parts.join("");
 }
+/** The Qurʾān chapter's reading rows: the sūrats in `ids` (in their order), then the Manzil. act: wraps each onclick. */
+function surahRows(now, ids, act = a => a) {
+  const rows = [], excused = !!S.days[dkey(now)]?.excused, has = id => ids.includes(id);
+  if (has("kahf")) rows.push(linkRow("kahf", READ.kahfRow, READ.kahfRowSub, act("A.readOpen('kahf')"), { done: !excused && isJumuah(now, S.settings) && isReadDone(S, "kahf", now) }));
+  if (has("mulk")) rows.push(linkRow("mulk", READ.mulkRow, READ.mulkRowSub, act("A.readOpen('mulk')"), { done: !excused && isReadDone(S, "mulk", now) }));
+  if (has("waqiah")) rows.push(linkRow("waqiah", READ.waqiahRow, READ.waqiahRowSub, act("A.readOpen('waqiah')"), { done: !excused && isReadDone(S, "waqiah", now) }));
+  if (has("dukhan")) rows.push(linkRow("dukhan", READ.dukhanRow, READ.dukhanRowSub, act("A.readOpen('dukhan')"), { done: !excused && isThursdayNight(now, S.settings) && isReadDone(S, "dukhan", now) }));
+  if (has("yasin")) {
+    const ya = !excused && isReadDone(S, "yasinAm", now), yp = !excused && isReadDone(S, "yasinPm", now);
+    rows.push(linkRow("yasinAm", READ.yasinRow, ya || yp ? READ.yasinDone(ya, yp) : READ.yasinRowSub, act("A.readOpen('yasin')"), { done: ya && yp }));
+  }
+  if (toolVisible(S, "manzil")) rows.push(linkRow("manzil", READ.manzilRow, READ.manzilRowSub, act("A.readOpen('manzil')"), { done: isReadDone(S, "manzil", now) }));
+  return rows;
+}
+
+/* ---------- bookmarks on the Qurʾān chapter (1 Jan 2027): the reader's own list (S.tools.quran.bookmarks) ---------- */
+/** "today", "yesterday", "3 Jan", or "3 Jan 2026" from another year ("" for a bookmark saved before the time was kept). */
+export function savedWhen(at, now) {
+  if (!at) return "";
+  const d = new Date(at), k = dkey(d);
+  if (k === dkey(now)) return READ.bmToday;
+  if (k === dkey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return READ.bmYesterday;
+  return `${d.getDate()} ${MON3[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
+}
+/** This mushaf's bookmarks, newest first: [{ b, i }] (i: its place in the saved list). */
+export function bookmarkList(s = S) {
+  const id = quranMushaf(), all = s.tools?.quran?.bookmarks || [];
+  return all.map((b, i) => ({ b, i })).filter(x => x.b && x.b.m === id && x.b.n >= 1).sort((x, y) => (y.b.at || 0) - (x.b.at || 0) || y.i - x.i);
+}
+function bookmarksCard(now) {
+  const list = bookmarkList(); if (!list.length) return "";
+  const id = quranMushaf(), ix = mushafIndex(id);
+  const rows = list.map(({ b, i }) => {
+    const s = ix?.pageStart?.[b.n - 1]?.[0], name = s ? surahName(s) : "", page = READ.pageN(b.n), when = savedWhen(b.at, now);
+    const title = name || page, sub = name ? READ.bmSub(page, when) : when ? READ.bmSub("", when) : "";
+    return `<div class="rd-row rd-bm"><button type="button" class="rd-bmo" data-f="bm-${i}" onclick="A.readBm(${i})">${`<span class="zt-ico">${I.bookmarkOn}</span>`}<span class="t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`
+      + `<button type="button" class="rd-bmx" data-f="bmx-${i}" aria-label="${esc(READ.bmRemove(title, page))}" onclick="A.readBmDel(${i})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  }).join("");
+  return `<h2 class="rd-qh">${esc(TT.bookmarks)}</h2><div class="zt-card list rd-list rd-bms">${rows}</div>`;
+}
+/** A bookmark's page, straight away (it counts as reading there, as the reader's own Bookmarks sheet does). */
+A.readBm = i => {
+  const b = S.tools?.quran?.bookmarks?.[i]; if (!b) return;
+  T.set = null; T.resumed = false; T.asPrayer = null; T.asKey = null; T.readItem = null; T.entry = null; T.free = true;
+  open("quran", { page: b.n, bars: false });
+};
+/** Remove a bookmark, with Undo (it goes back where it was). */
+A.readBmDel = i => {
+  const list = S.tools?.quran?.bookmarks, b = list?.[i]; if (!b) return;
+  list.splice(i, 1); commit();
+  toast(TT.unbookmarked, { undo: () => { const l = S.tools?.quran?.bookmarks; if (!l) return; l.splice(Math.min(i, l.length), 0, b); commit(); } });
+};
 
 /* ---------- Adhkār ---------- */
 function adhkarCh(now) {
@@ -389,8 +439,30 @@ A.readOpen = id => {
   }
   open(id);
 };
-/** All sūrahs and juzʾ: the reader with its Go to sheet open. */
-A.readAll = () => { A.readOpen("quranCont"); setTimeout(() => A.tlGoTo?.("surah"), 0); };
+/**
+ * All sūrats (1 Jan 2027): a sheet with every sūrat read at a set time (whatever the time now, with its time under
+ * it) and the Manzil, then the 114 with a search, and "Go to a juzʾ or page" (the reader's Go to).
+ */
+export function allSurahsSheet(now, surahs) {
+  const timed = surahRows(now, toolVisible(S, "quran") ? SURAH_ROWS : [], a => `A.closeSheet();${a}`);
+  const list = (surahs || []).map(s => `<button type="button" data-k="${esc((s.tr + " " + s.en + " " + s.n).toLowerCase())}" onclick="A.readSurah(${s.n})"><span class="n">${s.n}</span><span class="t"><b>${esc(s.tr)}</b><small>${esc(s.en)} · ${TT.ayahs(s.ayahs)}</small></span><span class="a" lang="ar" dir="rtl">${esc(s.ar)}</span></button>`).join("");
+  return `<h3>${esc(READ.allSurahs)}</h3>${timed.length ? `<div class="rd-list rd-allt">${timed.join("")}</div>` : ""}
+    ${list ? `<div class="field rd-allq"><input type="search" id="goQ" placeholder="${esc(TT.searchSurah)}" aria-label="${esc(TT.searchSurah)}" oninput="A.tlGoFilter(this.value)"></div><div class="tl-golist rd-allg" id="goList">${list}</div>` : `<p class="tl-note">${esc(TT.pageFail)}</p>`}
+    <div class="cta"><button type="button" class="btn ghost" data-f="q-goto" onclick="A.readGoTo()">${esc(READ.goToJuz)}</button></div>`;
+}
+A.readAll = () => {
+  if (!toolVisible(S, "quran")) return;
+  // offline before the list is cached: the timed readings still show, with the "couldn't load" line for the rest
+  getSurahs().then(list => openSheet(allSurahsSheet(NOW(), list)), () => openSheet(allSurahsSheet(NOW(), null)));
+};
+/** A sūrat from All sūrats: the reader at its first page (reading there, so Continue moves, as with Go to). */
+A.readSurah = n => {
+  closeSheet();
+  T.set = null; T.resumed = false; T.asPrayer = null; T.asKey = null; T.readItem = null; T.entry = null; T.free = true;
+  pageForSurah(quranMushaf(), n).then(p => open("quran", { page: p, bars: false })).catch(() => toast(TT.pageFail));
+};
+/** Juzʾ or page: the reader at the last page with its Go to sheet open. */
+A.readGoTo = () => { closeSheet(); A.readOpen("quranCont"); setTimeout(() => A.tlGoTo?.(), 0); };
 
 /** Tick or untick a reading for today (For today, and the bar in a reader). Undo puts back exactly what was there. */
 A.readTick = id => {

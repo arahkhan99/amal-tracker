@@ -1534,7 +1534,12 @@ export const READ = {
   yasinRow: "Sūrat Yā-Sīn", yasinRowSub: "Morning and evening",
   yasinDone: (a, b) => (a && b ? "Morning and evening done" : a ? "Morning done · evening from ʿAsr" : "Evening done"),
   manzilRow: "Manzil", manzilRowSub: "Protection · morning and evening",
-  allSurahs: "All sūrats and juzʾ",
+  allSurahs: "All sūrats", goToJuz: "Go to a juzʾ or page",
+  pageN: n => `Page ${n}`,
+  // bookmarks on the Qurʾān chapter (1 Jan 2027): "Al-Kahf" over "Page 293 · saved today"
+  bmSub: (page, when) => [page, when && `saved ${when}`].filter(Boolean).join(" · "),
+  bmToday: "today", bmYesterday: "yesterday",
+  bmRemove: (name, page) => (name === page ? `Remove bookmark, ${page}` : `Remove bookmark, ${name}, ${page}`),
   // Adhkār
   adhkarTitle: "Adhkār",
   morningSub: n => `${n} adhkār · from Fajr`,

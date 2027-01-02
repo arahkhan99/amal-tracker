@@ -16,12 +16,18 @@ import { timesFor } from "../../times.js";
 import { isNative } from "../../platform.js";
 import { dkey } from "../../util.js";
 import { SURAH_READS } from "../../reading.js";
+import { goFromJuz, goFromSurah, goFromPage } from "../../tools/quran-goto.js";
+import { wheelHtml, wheelMount, wheelSet } from "./wheel.js";
+import "../../css/quran-hub.css";
+import { syncOrientation, isPhone } from "../../orientation.js";
 
 /* ---------- tablets: a bigger page, and two pages side by side in landscape (docs/build/tablet.md) ---------- */
 const mq = q => (typeof matchMedia === "function" ? matchMedia(q) : null);
-const TABLET = mq(TABLET_QUERY), SPREAD = mq(SPREAD_QUERY);
+const TABLET = mq(TABLET_QUERY), SPREAD = mq(SPREAD_QUERY), LAND = mq("(orientation: landscape)");
 const isTablet = () => !!TABLET?.matches;
 const isSpread = () => !!SPREAD?.matches;
+/** A phone turned sideways (1 Jan 2027): the page fills the width, larger, and scrolls (css/quran-hub.css .side). */
+const isSide = () => !isTablet() && !!LAND?.matches;
 /** The pages on screen for page n: [n] on phones and in portrait, [right, left] in a landscape spread. */
 const shown = (id, n) => {
   const ix = C.index[id], total = ix?.pages || 610;
@@ -32,7 +38,8 @@ const NAME = { indopak15: TOOLS_UI.mushaf.indopak15, indopak13: TOOLS_UI.mushaf.
 const SUB = { indopak15: "South Asian · hafizi 15-line", indopak13: "South Asian · 13-line", madani15: "Madani mushaf" };
 export const mushafName = id => NAME[id] || id;
 
-/* ---------- saved state: S.tools.quran = { mushaf, pages:{id:n}, bookmarks:[{m,n}], look, night, trans, read:{day:[n]} } ----------
+/* ---------- saved state: S.tools.quran = { mushaf, pages:{id:n}, bookmarks:[{m,n,at}], look, night, trans, turn, read:{day:[n]} } ----------
+   turn: false keeps the reader upright on a phone ("Turn sideways for larger text", the Look sheet; src/orientation.js).
    read: the pages read each day before the Qurʾān goal (older saves, still counted); pages and minutes are now kept
    in the day log (day.quran, src/quran-goal.js), counted by the tracker below.
    look: the page look, "light" | "paper" | "night" (7 Dec 2026). Light is the default even when the app is Dark;
@@ -168,7 +175,7 @@ export function quranView() {
   // fs: full screen (7 Dec 2026): the page runs top to bottom and the bars float over it. With the translation
   // under the page, the reader scrolls as before instead.
   const fs = st.trans ? "" : " fs";
-  return `<div class="tl-qr look-${look}${look === "night" ? " night" : ""}${fs}${bars}">
+  return `<div class="tl-qr look-${look}${look === "night" ? " night" : ""}${fs}${bars}${isSide() ? " side" : ""}">
     <div class="tl-qtop"><button type="button" class="tl-back" aria-label="${COMMON.back}" onclick="A.tlBack()">${I.back}</button>
       <div class="tl-qt"><b>${esc(sName || TT.quranTitle)}</b><span>${esc(sub)}</span></div>
       <button type="button" class="tl-qib${marked ? " on" : ""}" aria-label="${marked ? TT.unbookmarked : TT.bookmarked}" onclick="A.tlBookmark()">${marked ? I.bookmarkOn : I.bookmark}</button></div>
@@ -221,10 +228,11 @@ export function quranAfter() {
   if (qr && rd) { qr.classList.add("has-done"); qr.style.setProperty("--rdh", rd.offsetHeight + "px"); }
   if (el && enterFrom) slideIn(ns.length > 1 ? el.parentElement : el);
   readerChrome();
+  syncOrientation(true, st.turn !== false); // a phone may turn sideways in the reader (src/orientation.js)
   if (el) awake(true);
   if (el && !entered) { entered = true; if (!askNight(st) && n > 1 && cameFromHub) toast(TT.continuing(n)); cameFromHub = false; }
 }
-export function quranLeave() { const was = entered; hideNightAsk(); trackStop(); entered = false; if (lock) awake(false); statusBar(true); if (was) offerReaderGoal(); } // read today, no Qurʾān goal: "Make it a goal" (views/goals.js, at most once a week)
+export function quranLeave() { const was = entered; hideNightAsk(); trackStop(); syncOrientation(false); entered = false; if (lock) awake(false); statusBar(true); if (was) offerReaderGoal(); } // read today, no Qurʾān goal: "Make it a goal" (views/goals.js, at most once a week)
 
 /* ---------- full screen (7 Dec 2026) ---------- */
 let entered = false, cameFromHub = false, enterFrom = 0, lock = null;
@@ -284,7 +292,7 @@ function slideIn(node) {
  *  pages on screen, up to a larger cap, fitted to both the width and the screen height, then each page box hugs its
  *  widest line (text stays justified). */
 function fitAll(els) {
-  if (!isTablet()) return els.forEach(p => { fit(p); fillHeight(p); });
+  if (!isTablet()) return els.forEach(p => { fit(p, isSide() ? 72 : 34); fillHeight(p); });
   els.forEach(p => { p.style.width = ""; p.style.flex = ""; });
   const set = fs => els.forEach(p => { p.style.fontSize = fs.toFixed(2) + "px"; });
   // ratios only (rect / rect), so the result holds under any CSS zoom
@@ -327,10 +335,10 @@ let refitT = 0;
 const refit = () => { clearTimeout(refitT); refitT = setTimeout(() => { if (T.screen !== "quran") return; const els = [...document.querySelectorAll("#v-tools .tl-qpage")]; if (els.length) fitAll(els); }, 120); };
 if (typeof window !== "undefined") { window.addEventListener("resize", refit); document.fonts?.addEventListener?.("loadingdone", refit); }
 const onMode = () => { if (T.screen === "quran") redraw(); };
-[TABLET, SPREAD].forEach(m => m && (m.addEventListener ? m.addEventListener("change", onMode) : m.addListener?.(onMode)));
+[TABLET, SPREAD, LAND].forEach(m => m && (m.addEventListener ? m.addEventListener("change", onMode) : m.addListener?.(onMode)));
 
 /** Pick one font size for the page so the widest line (ink included) fits the text box; lines are then justified. */
-function fit(page) {
+function fit(page, cap = 34) {
   const cs = getComputedStyle(page);
   const w = page.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); if (w <= 0) return;
   const spans = [...page.querySelectorAll(".ql:not(.qh) > span")];
@@ -350,7 +358,7 @@ function fit(page) {
   for (let i = 0; i < 4; i++) {
     const max = widest();
     if (max <= w - 1 && i > 0) break;
-    fs = Math.max(13, Math.min(34, fs * (w - 3) / max));
+    fs = Math.max(13, Math.min(cap, fs * (w - 3) / max));
     page.style.fontSize = fs.toFixed(2) + "px";
   }
 }
@@ -362,7 +370,7 @@ function fit(page) {
 function fillHeight(page) {
   const wrap = page.closest(".tl-qr.fs .tl-qpagewrap");
   page.style.lineHeight = ""; page.style.removeProperty("--qpt"); page.style.removeProperty("--qpb");
-  if (!wrap) return;
+  if (!wrap || isSide()) return; // sideways: the page keeps its width-filling size and scrolls
   const cs = getComputedStyle(wrap), avail = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   if (avail < 200) return;
   for (let i = 0; i < 4 && page.offsetHeight > avail + 1; i++) {
@@ -444,8 +452,20 @@ A.tlSetLook = look => {
 A.tlQLook = () => {
   const cur = lookOf(q());
   const row = (k, label, sub) => `<button type="button" class="opt${cur === k ? " sel" : ""}" role="radio" aria-checked="${cur === k}" onclick="A.tlSetLook('${k}')"><span class="tl-lk ${k}" aria-hidden="true"></span><div><b>${label}</b><small>${sub}</small></div></button>`;
-  openSheet(`<h3>${TT.lookTitle}</h3><div class="opts" role="radiogroup">${row("light", TT.lookLight, TT.lookLightSub)}${row("paper", TT.lookPaper, TT.lookPaperSub)}${row("night", TT.lookNight, TT.lookNightSub)}</div>`);
+  // a phone (native): "Turn sideways for larger text", on unless switched off (src/orientation.js)
+  const on = q().turn !== false;
+  const turn = canTurn() ? `<div class="opts tl-turns"><button type="button" class="opt tl-turn" role="switch" aria-checked="${on}" data-f="turn" onclick="A.tlQTurn()"><div><b>${TT.turnTitle}</b><small>${TT.turnSub}</small></div><span class="switch${on ? " on" : ""}" aria-hidden="true"></span></button></div>` : "";
+  openSheet(`<h3>${TT.lookTitle}</h3><div class="opts" role="radiogroup">${row("light", TT.lookLight, TT.lookLightSub)}${row("paper", TT.lookPaper, TT.lookPaperSub)}${row("night", TT.lookNight, TT.lookNightSub)}</div>${turn}`);
 };
+/** Only where it means something: the app on a phone (the web turns freely; tablets are never held upright). */
+const canTurn = () => isNative() && isPhone();
+A.tlQTurn = () => {
+  const s = q(); s.turn = s.turn === false; persist();
+  syncOrientation(T.screen === "quran", s.turn);
+  A.tlQLook();
+};
+// at start a phone holds the app upright; the reader lets it turn (quranAfter / quranLeave, src/orientation.js)
+if (typeof window !== "undefined") syncOrientation(false);
 A.tlQTrans = () => { const s = q(); s.trans = !s.trans; persist(); redraw(); };
 A.tlBookmark = () => {
   const s = q(), id = quranMushaf(), n = T.page, ps = shown(id, n);
@@ -460,28 +480,52 @@ A.tlBookmarks = () => {
 A.tlBmDel = i => { const s = q(); const own = s.bookmarks.filter(b => b.m === quranMushaf()); const b = own[i]; s.bookmarks = s.bookmarks.filter(x => x !== b); persist(); A.tlBookmarks(); redraw(); };
 A.tlJump = n => { closeSheet(); TR?.turn(false); T.free = true; T.page = n; redraw(); $("#screen").scrollTop = 0; };
 
-let goTab = "surah";
-A.tlGoTo = (tab = goTab) => {
-  goTab = tab;
-  const id = quranMushaf(), ix = C.index[id], nav = ix?.nav || "para", para = nav === "juz" ? TT.tabJuz : TT.tabPara;
-  const tabs = [["surah", TT.tabSurah], ["para", para], ["page", TT.tabPage]];
-  let body = "";
-  if (tab === "surah") {
-    body = `<div class="field"><input type="search" id="goQ" placeholder="${TT.searchSurah}" aria-label="${TT.searchSurah}" oninput="A.tlGoFilter(this.value)"></div><div class="tl-golist" id="goList">${(C.surahs || []).map(s => `<button type="button" data-k="${esc((s.tr + " " + s.en + " " + s.n).toLowerCase())}" onclick="A.tlGoSurah(${s.n})"><span class="n">${s.n}</span><span class="t"><b>${esc(s.tr)}</b><small>${esc(s.en)} · ${s.type === "makki" ? TT.makki : TT.madani} · ${TT.ayahs(s.ayahs)}</small></span><span class="a" lang="ar" dir="rtl">${esc(s.ar)}</span></button>`).join("")}</div>`;
-  } else if (tab === "para") {
-    body = `<div class="tl-gogrid">${Array.from({ length: 30 }, (_, i) => `<button type="button" onclick="A.tlGoPara(${i + 1})">${i + 1}</button>`).join("")}</div>`;
-  } else {
-    body = `<div class="field"><label for="goP">${TT.goPage}</label><input id="goP" type="number" inputmode="numeric" min="1" max="${ix?.pages || 610}" value="${T.page || 1}" onkeydown="if(event.key==='Enter')A.tlGoPage()"></div><div class="cta"><button class="btn primary" onclick="A.tlGoPage()">${TT.goTo}</button></div>`;
+/* ---------- Go to (1 Jan 2027, owner): one sheet, the Juzʾ and Sūrat wheels side by side and the page ----------
+   Turning one wheel moves the other to match and fills in the page (src/tools/quran-goto.js, by this mushaf's own
+   index); typing a page moves both wheels. Go opens the page shown. */
+const GO = { juz: 1, surah: 1, page: 1 };
+/** Fill the Go to sheet from g, leaving the control the user is moving alone. */
+function goSet(g, from) {
+  Object.assign(GO, g);
+  if (from !== "juz") wheelSet("goJ", g.juz - 1);
+  if (from !== "surah") wheelSet("goS", g.surah - 1);
+  const p = $("#goP"); if (from !== "page" && p) p.value = g.page;
+}
+A.tlGoTo = (retry = false) => {
+  const id = quranMushaf(), ix = C.index[id];
+  // not loaded yet (straight from Read's "Go to a juzʾ or page"): load, then open; offline before the index or the
+  // sūrat list is cached: the reader's own "couldn't load" message (UI review E31)
+  if (!ix?.juzStartPage || !C.surahs?.length) {
+    if (retry === true) { goFail("no index"); return; }
+    Promise.all([getMushaf(id), getSurahs()]).then(([x, s]) => {
+      if (!C.index[id]?.juzStartPage) C.index[id] = x;
+      C.surahs = s;
+      if (T.screen === "quran") A.tlGoTo(true);
+    }, goFail);
+    return;
   }
-  openSheet(`<h3>${TT.goTo}</h3><div class="tl-gotabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? "on" : ""}" onclick="A.tlGoTo('${k}')">${l}</button>`).join("")}</div>${body}`);
+  Object.assign(GO, goFromPage(ix, T.page || quranPage(id)));
+  const juz = wheelHtml("goJ", { label: TT.tabJuz, rows: Array.from({ length: 30 }, (_, i) => String(i + 1)), index: GO.juz - 1, onChange: i => goSet(goFromJuz(ix, i + 1), "juz") });
+  const sur = wheelHtml("goS", { label: TT.tabSurah, rows: C.surahs.map(s => `${s.n}. ${s.tr}`), index: GO.surah - 1, onChange: i => goSet(goFromSurah(ix, i + 1), "surah") });
+  openSheet(`<h3>${TT.goTo}</h3><div class="tl-gow">${juz}${sur}</div>
+    <div class="tl-gopg"><label for="goP">${TT.tabPage}</label><input id="goP" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="${ix.pages}" value="${GO.page}" oninput="A.tlGoPageIn(this.value)" onkeydown="if(event.key==='Enter')A.tlGoGo()"><span>${TT.ofN(ix.pages)}</span></div>
+    <div class="cta"><button class="btn primary" data-f="go" onclick="A.tlGoGo()">${TT.goBtn}</button></div>`);
+  const mount = () => wheelMount("goJ", "goS");
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(mount); else mount();
 };
+A.tlGoPageIn = v => { const ix = C.index[quranMushaf()], n = parseInt(v); if (ix?.juzStartPage && n >= 1) goSet(goFromPage(ix, n), "page"); };
+A.tlGoGo = () => {
+  const ix = C.index[quranMushaf()]; if (!ix?.pages) { goFail("no index"); return; }
+  const n = parseInt($("#goP")?.value);
+  A.tlJump(n >= 1 ? Math.min(ix.pages, n) : GO.page);
+};
+/** For tests: the Go to sheet's state. */
+export const _go = GO;
 A.tlGoFilter = v => { const f = v.trim().toLowerCase(); document.querySelectorAll("#goList button").forEach(b => { b.hidden = !!f && !b.dataset.k.includes(f); }); };
-// offline on the web before the index is cached: the reader's own "couldn't load" message instead of an unhandled
-// Failed to fetch (UI review E31)
 const goFail = e => { console.warn("quran go", e?.message || e); toast(TT.pageFail); };
+// older callers: straight to a sūrat's or juzʾ's first page
 A.tlGoSurah = async n => { try { A.tlJump(await pageForSurah(quranMushaf(), n)); } catch (e) { goFail(e); } };
 A.tlGoPara = async n => { try { A.tlJump(await pageForJuz(quranMushaf(), n)); } catch (e) { goFail(e); } };
-A.tlGoPage = () => { const ix = C.index[quranMushaf()]; const v = Math.min(ix?.pages || 610, Math.max(1, parseInt($("#goP").value) || 1)); A.tlJump(v); };
 
 /** From Read: the reader at your last page ("Continuing from page 212" once it is open). */
 /** Read's Continue / Qurʾān recitation: say "Continuing from page N" once the reader is open. */
