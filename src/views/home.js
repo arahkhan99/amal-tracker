@@ -36,6 +36,7 @@ import { ROW_SWIPE, MENU } from "../strings.js";
 import { openMenu } from "../ctx-menu.js";
 import { swipeAct } from "../gestures.js";
 import { backupCard } from "./backup-card.js";
+import { locationUnset } from "../travel.js";
 // Ramadan (views/ramadan.js): the card above the list, the daily card's row, the Eid greeting; nothing outside Ramadan
 import { ramadanLead, ramadanRest, ramadanCountdown, eidGreeting } from "./ramadan.js";
 
@@ -573,13 +574,14 @@ A.deedsSheet = (key = todayKey(), back = "") => showSheet(() => {
   const from = back === "day" ? "day" : "deeds", now = NOW();
   const g = deedGroups(S, key, now, { lastRead: S.lastQuran || "" });
   const label = key === todayKey() ? weekday(parseKey(key)) : longDate(parseKey(key));
-  const pct = g.of ? Math.round(g.done / g.of * 100) : 0;
   const group = (title, items, after = "") => items.length || after ? `<div class="lsec">${esc(title)}</div><div class="drows">${items.map(it => deedRow(it, key, from)).join("")}</div>${after}` : "";
-  if (back !== "day") return chosenSheet(g, key, label, group, deedsLine(S, key, now, g));
+  const dl = deedsLine(S, key, now, g) || { done: g.done, of: g.of }; // the one count everywhere (Today's pill, the calendar's day line)
+  const pct = dl.of ? Math.round(dl.done / dl.of * 100) : 0;
+  if (back !== "day") return chosenSheet(g, key, label, group, dl);
   const add = `<button type="button" class="addd" data-f="add-deed" onclick="A.addAmal('${key}','${back}')">${ic("plus", "")}<span>${esc(TODAY.addDeed)}</span></button>`;
   const nf = store.isExcusedDay(S, key) ? "" : naflHead(key, back) + (g.nafl.length ? `<div class="drows">${g.nafl.map(it => deedRow(it, key, from)).join("")}</div>` : `<p class="note2">${esc(NAFL.noneShown)}</p>`);
-  return `<div class="sh gd"><div class="lhd"><div><h3>${esc(TODAY.goodDeeds)}</h3><p class="sub">${esc(g.of ? TODAY.deedsDaily(label, g.done, g.of) : TODAY.deedsNoDaily(label))}</p></div><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
-    ${g.of ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}
+  return `<div class="sh gd"><div class="lhd"><div><h3>${esc(TODAY.goodDeeds)}</h3><p class="sub">${esc(dl.of ? TODAY.deedsDaily(label, dl.done, dl.of) : TODAY.deedsNoDaily(label))}</p></div><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
+    ${dl.of ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}
     ${group(TODAY.groupReading, g.reading)}${group(TODAY.groupDeeds, g.deeds, add)}${nf}
     <div class="shfoot"><button class="gbtn" data-f="choose-daily" onclick="A.dailyChoose('${key}','${back}')">${esc(TODAY.chooseDaily)}</button><button class="pbtn" onclick="${back === "day" ? `A.daySheet('${key}')` : "A.closeSheet()"}">${back === "day" ? COMMON.back : COMMON.done}</button></div></div>`;
 });
@@ -973,6 +975,8 @@ function leadHTML(now, key) {
   if (yu.length) parts.push(`<button type="button" class="zt-guide zt-yu" data-f="catch" onclick="A.catchSheet()">${ic("history", "i")}<span>${esc(TODAY.yesterday(yu.length))} · <b>${esc(LOG.review)}</b></span></button>`);
   parts.push(yesterdayMakeups(now));
   parts.push(ramadanLead(now, key)); // Ramadan: suḥūr and ifṭār, today's fast ("" outside Ramadan)
+  // no location chosen (none, or set-up's time-zone stand-in): say so until one is set (UI review A3)
+  if (locationUnset(S.settings)) parts.push(`<button type="button" class="zt-guide zt-yu zt-locset" data-f="locset" onclick="A.locationSheet()">${ic("compass", "i")}<span>${esc(TODAY.locUnset)} · <b>${esc(TODAY.setLoc)}</b></span></button>`);
   parts.push(listDate(now)); // last, so it sits directly above Fajr
   return parts.join("");
 }
@@ -980,7 +984,7 @@ function leadHTML(now, key) {
 /** "3,186 prayers · 45 fasts" (plain text in): kept whole on one line when it fits, else it wraps after the "·"
  *  and never mid-phrase, so a large number is never cut off. */
 export const wrapParts = t => { const a = esc(t).split(" · "); return a.length < 2 ? a[0] : a.map((x, i) => `<span class="nw">${x}${i < a.length - 1 ? " ·" : ""}</span>`).join(" "); };
-const pill = (icon, label, value, onclick, f) => `<button type="button" class="zt-pill" data-f="${f}" onclick="${onclick}">${ic(icon, "i zt-pi")}<span class="l">${label}<em>${value}</em></span>${ic("chev", "i zt-cv")}</button>`;
+const pill = (icon, label, value, onclick, f) => `<button type="button" class="zt-pill" data-f="${f}" onclick="${onclick}">${ic(icon, "i zt-pi")}<span class="l"><span class="lt">${label}</span><em>${value}</em></span>${ic("chev", "i zt-cv")}</button>`;
 /** Below the list: the two pills (Good deeds, then Make-ups), the provisions offer, the excused-day line, the footer. */
 function restHTML(now, key, lean) {
   const parts = [], pills = [];

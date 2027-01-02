@@ -203,8 +203,9 @@ describe("This week: the card at the top of For today (tabs over swipeable panel
 
 describe("Settings, consolidated", () => {
   const page = p => { UI.view = "settings"; A.settingsPage(p); return root.innerHTML; };
-  const MAIN_ROWS = ["you", "plus", "times", "tracking", "reminders", "shows", "appearance", "help", "data", "about"];
-  it("the main page: the profile card and nine rows, each opening its page with a summary", () => {
+  // Zad Plus is hidden for the launch (views/plus.js PLUS_PAGE_SHOWN)
+  const MAIN_ROWS = ["you", "times", "tracking", "reminders", "shows", "appearance", "help", "data", "about"];
+  it("the main page: the profile card and eight rows, each opening its page with a summary", () => {
     const h = page("main");
     const opens = [...h.matchAll(/onclick="(A\.settingsPage\('(\w+)'\)|A\.helpOpen\(\))"/g)].map(m => m[2] || "help");
     expect(opens).toEqual(MAIN_ROWS);
@@ -226,7 +227,7 @@ describe("Settings, consolidated", () => {
     try {
       const all = ["main", "you", "times", "tracking", "reminders", "shows", "data", "about", "features", "help", "appearance", "sunnah"].map(page).join("\n");
       const need = [
-        "A.nameSheet()", "A.genderSheet()", "A.cloudSheet()", "A.cloudSignOut()", "A.settingsPage('plus')",
+        "A.nameSheet()", "A.genderSheet()", "A.cloudSheet()", "A.cloudSignOut()",
         "A.locationSheet()", 'key: "autoLocation"', "A.methodSheet()", "A.madhhabSheet()", "A.hijriSheet()", "A.openQibla()",
         "A.settingsPage('sunnah')", "A.excusedCal()", "A.goalSheet()", "A.dailyChoose()", "A.amalListSheet()",
         "A.widgetToggle('showTimesOnly')", "A.widgetToggle('ongoingNow')", "A.addTile()",
@@ -241,9 +242,14 @@ describe("Settings, consolidated", () => {
       // ʿAsr on its own: in the Madhhab & ʿAsr sheet
       sheets.length = 0; A.madhhabSheet();
       expect(sheets.pop()).toMatch(/A\.pickAsr\('shafi'\)[\s\S]*A\.pickAsr\('hanafi'\)/);
-      // signed out: Sign in, and the page about deleting an account
+      // signed out: one Cloud backup row that opens the sign-in sheet (UI review B10), and the page about deleting an account
       cloud.user = null;
-      expect(page("you")).toContain(esc(SETTINGS_X.signIn));
+      expect(page("you").match(/A\.cloudSheet\(\)/g)).toHaveLength(1);
+      expect(page("you")).toContain(esc(SETTINGS_X.signInSub(false)));
+      expect(page("you")).not.toContain("signRow");
+      // Zad Plus: no row, and the page can't be opened (PLUS_PAGE_SHOWN)
+      expect(page("main")).not.toContain(esc(SETTINGS_X.plusRow));
+      expect(page("plus")).not.toContain("pl-choose");
       expect(page("data")).toContain("delete-account.html");
     } finally { env.plat = "web"; env.native = false; cloud.user = null; }
   });

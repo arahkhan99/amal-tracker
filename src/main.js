@@ -75,10 +75,27 @@ $("#scrim").onclick = e => { if (e.target.id === "scrim") closeSheet(); };
 initSheetDrag(); // drag a sheet down to close it (sheet-drag.js)
 initLargeTitles(); // the slim title bar when a page's big title scrolls away (large-title.js)
 
-// Keyboard: Escape closes an open sheet; Enter/Space activate non-button elements with role=button
+// Keyboard: Escape closes an open sheet, and elsewhere does what the back button does (a page, a reader, the
+// calendar or Qibla goes back; UI review C22); Tab stays inside an open sheet, as in the tour (C21); Enter/Space
+// activate non-button elements with role=button
+const SHEET_FOCUSABLE = "button:not([disabled]),input:not([disabled]),select,textarea,a[href],[tabindex]:not([tabindex='-1'])";
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && $("#scrim").classList.contains("on")) { e.preventDefault(); closeSheet(); return; }
+  const sheetOn = $("#scrim").classList.contains("on");
+  if (e.key === "Escape" && sheetOn) { e.preventDefault(); closeSheet(); return; }
   const t = e.target;
+  if (e.key === "Escape" && !e.defaultPrevented && !menuOpen() && !A.tourActive?.() && !/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName || "")) {
+    if (UI.view !== "home" && UI.view !== "onboard" && backPress()) e.preventDefault();
+    return;
+  }
+  if (e.key === "Tab" && sheetOn) {
+    const f = [...$("#sheet").querySelectorAll(SHEET_FOCUSABLE)].filter(x => x.offsetParent !== null || x === document.activeElement);
+    if (!f.length) { e.preventDefault(); return; }
+    const first = f[0], last = f[f.length - 1], inside = $("#sheet").contains(document.activeElement);
+    if (!inside) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    return;
+  }
   if ((e.key === "Enter" || e.key === " ") && t.getAttribute?.("role") === "button" && t.tagName !== "BUTTON") {
     e.preventDefault(); t.click();
   }
@@ -87,7 +104,8 @@ document.addEventListener("keydown", e => {
 // asBack: the change animates as going back (nav.js); what each press does is unchanged.
 // Predictive back (back.js): the handler is only switched on while one of these would take the back, so on Today
 // with nothing open the system's own back (its "back to home" preview) runs. Keep backWanted in step with this list.
-onBackButton(() => asBack(() => {
+// backPress: the same steps for Escape on a keyboard (above), so the two never disagree.
+const backPress = () => asBack(() => {
   if (menuOpen()) { closeMenu(); return true; } // a long-press menu (ctx-menu.js)
   if (A.tourActive?.()) { A.tourEnd(); return true; } // back skips the tour
   if (UI.view === "tools" && A.toolsBack?.()) return true; // closes a sheet, or steps back inside Tools
@@ -98,7 +116,8 @@ onBackButton(() => asBack(() => {
   if (UI.view === "onboard") return !!A.obHardwareBack?.(); // one set-up step back
   if (UI.view !== "home") { go("home"); return true; }
   return false;
-}));
+});
+onBackButton(backPress);
 initBack(() => ({ view: UI.view, sheet: $("#scrim").classList.contains("on"), menu: menuOpen(), tour: !!A.tourActive?.() }), { onRender });
 
 // Keep the countdown live and roll over at midnight

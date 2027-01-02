@@ -16,7 +16,7 @@ import { QGOAL } from "../strings.js";
 import { COMMON, STATUS, STATUS_SHORT, LOG, EXCUSED, TODAY, CALENDAR, WEEK_LETTERS_SUN, TRACKER } from "../strings.js";
 import { trackerChip as pvTrackerChip } from "./provisions.js";
 import { zz, ic, X, pName, chipsFor, chipLegend, chipHTML, snapshot, restore, showSheet, marker, deedsCount } from "./home.js";
-import { logPrayer, logButtons, sunnahLine, naflShown } from "../today.js";
+import { logPrayer, logButtons, sunnahLine, naflShown, deedsLine } from "../today.js";
 import { hijriLabel, hijriParts, HIJRI_MONTHS } from "../hijri.js";
 import { dayPct } from "../stats.js";
 import { TOUR } from "../strings.js";
@@ -175,7 +175,9 @@ function dayHTML(key) {
     const v = [sl && sl.kind === "rakahs" ? TODAY.sunnahRakahs(sl.got, sl.of) : sl ? `${sl.got}/${sl.of}` : "", ws].filter(Boolean).join(" · ");
     lines.push(`<button type="button" class="dline" onclick="A.daySunnah('${key}')">${ic("check", "i lc")}<span class="l">${esc(CALENDAR.sunnah)}</span>${v ? `<span class="v">${esc(v)}</span>` : ""}${ic("chev", "i cv")}</button>`);
   }
-  if (isOn(S, "deeds")) { const c0 = deedsCount(key), nf = naflShown(S, key), c = { done: c0.done + nf.filter(x => store.sunnahDone(S, key, x.id)).length, of: c0.of + nf.length }; lines.push(`<button type="button" class="dline" onclick="A.deedsSheet('${key}','day')">${ic("hand", "i lc")}<span class="l">${esc(TODAY.goodDeeds)}</span><span class="v"><b>${esc(COMMON.nOfM(c.done, c.of))}</b></span>${ic("chev", "i cv")}</button>`); }
+  // the same count as Today's Good deeds pill and the sheet's head (today.deedsLine: the daily deeds, plus today's
+  // daily goals); with no daily deeds chosen, every deed and nafl of the day (UI review B9: "0 of 5" vs "0 of 9")
+  if (isOn(S, "deeds")) { const dl = deedsLine(S, key, NOW()), c0 = deedsCount(key), nf = naflShown(S, key), c = !dl.empty ? dl : { done: c0.done + nf.filter(x => store.sunnahDone(S, key, x.id)).length, of: c0.of + nf.length }; lines.push(`<button type="button" class="dline" onclick="A.deedsSheet('${key}','day')">${ic("hand", "i lc")}<span class="l">${esc(TODAY.goodDeeds)}</span><span class="v"><b>${esc(COMMON.nOfM(c.done, c.of))}</b></span>${ic("chev", "i cv")}</button>`); }
   // the Qurʾān read that day (the reading goal: in the reader and with "I read…"); tap to add or edit
   if (toolVisible(S, "quran") && !day.excused && A.qgRead) {
     const r = dayReading(S, key), v = [r.pages ? QGOAL.unitN("pages", Math.round(r.pages)) : "", r.min ? QGOAL.unitN("min", r.min) : ""].filter(Boolean).join(" · ");

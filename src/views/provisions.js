@@ -92,9 +92,10 @@ A.pvOff = () => { turnOff(S); closeSheet(); commit(); toast(P.offToast); };
 /* ---------- P3: one-time offer on Home, P3b history result ---------- */
 export function homeOffer() {
   if (!offerDue(S, todayKey())) return "";
-  return `<div class="pv-ask" role="region" aria-label="${esc(P.title)}"><button type="button" class="x" aria-label="${esc(COMMON.close)}" onclick="A.pvNotNow()">${pvIcon("x", "")}</button>
+  return `<div class="pv-ask" role="region" aria-label="${esc(P.title)}">
   <h3>${esc(P.askTitle)}</h3><p>${esc(P.askBody)}</p><p class="sm">${esc(P.askSmall)}</p>
-  <div class="row2"><button type="button" class="go" onclick="A.pvTurnOn()">${esc(P.turnOn)}</button><button type="button" class="later" onclick="A.pvNotNow()">${esc(COMMON.notNow)}</button><button type="button" class="how" onclick="A.pvInfo()">${esc(P.howItWorks)}</button></div></div>`;
+  <div class="row2"><button type="button" class="go" onclick="A.pvTurnOn()">${esc(P.turnOn)}</button><button type="button" class="later" onclick="A.pvNotNow()">${esc(COMMON.notNow)}</button><button type="button" class="how" onclick="A.pvInfo()">${esc(P.howItWorks)}</button></div>
+  <button type="button" class="x" aria-label="${esc(COMMON.close)}" onclick="A.pvNotNow()">${pvIcon("x", "")}</button></div>`; // ✕ last in the tab order (C20), still drawn top right
 }
 A.pvNotNow = () => { dismissOffer(S); commit(); };
 A.pvTurnOn = () => {

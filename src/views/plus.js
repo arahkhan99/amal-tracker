@@ -2,6 +2,9 @@
  * button that stays disabled ("Coming soon"): no payments exist yet, and nothing here sets settings.plus.
  * Zad Plus appears nowhere else: one quiet Settings row and this page (final/NOTES.md, "Zad Plus has no adverts"). */
 import { esc } from "../util.js";
+
+/** Hidden for the launch (UI review A5): false hides the Settings row and the page. true brings both back. */
+export const PLUS_PAGE_SHOWN = false;
 import { PLUS as P } from "../strings.js";
 
 const ICON = {

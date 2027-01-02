@@ -123,7 +123,7 @@ export const wordCount = s => (s || "").split(/\s+/).filter(Boolean).length;
 const UP = { tasbih: "adhkar", adhkar: "hub", durud: "hub", hizb: "hub", quran: "hub", durudRead: "durud", hizbRead: "hizb", picker: "quran", manzil: "hub", afterSalah: "hub" };
 export function backName() {
   const up = T.entry === T.screen ? "hub" : UP[T.screen];
-  return up === "durud" ? TT.durudTitle : up === "hizb" ? (TT.toolName?.hizb || "Hizb al-Aʿzam") : up === "quran" ? TT.mushafTitle : up === "hub" ? NAV.tools : NAV.home;
+  return up === "durud" ? TT.durudTitle : up === "hizb" ? (TT.toolName?.hizb || "Hizb al-Aʿzam") : up === "quran" ? TT.quranTitle /* the picker is titled Mushaf, so not "‹ Mushaf" (UI review B11) */ : up === "hub" ? NAV.tools : NAV.home;
 }
 /**
  * A reader's band: "‹ Read" (or its parent), the title in Amiri, Aa at the right (aa: the tool id), a quiet lead line

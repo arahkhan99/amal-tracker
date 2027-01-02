@@ -237,3 +237,20 @@
 :root:root .zt-head .pv-chip.ring{width:36px;height:36px;border-radius:18px;position:relative}
 :root:root .zt-head .pv-chip.ring svg{position:absolute;inset:0;width:100%;height:100%}
 :root:root .zt-head .pv-chip.ring .pv-lv{font-size:10.5px;letter-spacing:-.02em}
+
+/* ---------- touch targets (UI review C19, 1 Jan 2027): at least 44 px to the finger, the look unchanged ----------
+   An invisible hit area around the smaller controls: the Today header buttons (36), the row ⋯ (40), the hero's
+   sunnah and Witr chips (36 tall), set-up's ✕ and chips (40), the Good Deeds list's ↑ ↓ ✕ and the sign-in links. */
+:root:root :is(.zt-head .zt-ib,.zt-head .zt-av,.zt-head .pv-chip,.zt-chip,.ob-x,.ob-chips button){position:relative}
+:root:root :is(.zt-head .zt-ib,.zt-head .zt-av,.zt-head .pv-chip)::after{content:"";position:absolute;inset:-4px}
+:root:root .zt-srm::after{content:"";position:absolute;inset:-2px}
+:root:root .zt-chip::after{content:"";position:absolute;inset:-4px -2px}
+:root:root .ob-x::after{content:"";position:absolute;inset:-2px}
+:root:root .ob-chips button::after{content:"";position:absolute;inset:-2px 0}
+:root:root .edrow{gap:4px}
+:root:root .edrow button{width:44px;height:44px}
+:root:root .cs .cs-pol{min-height:44px;margin-top:0}
+:root:root .onb .ocs a.pol{min-height:44px;margin-top:2px}
+:root:root .pv-ask .x::after{content:"";position:absolute;inset:-7px}
+/* focus never lands under the tab bar (C20): a focused control scrolls into view clear of it */
+:root:root .phone[data-nav=on] :is(.screen,.zt-page,.zt-ch){scroll-padding-bottom:calc(var(--nav-room) + 8px)}

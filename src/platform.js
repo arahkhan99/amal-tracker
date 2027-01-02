@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { roundCoord } from "./util.js";
-import { loadCities, citiesLoaded, searchCities, nearestCity, fold, MIN_QUERY } from "./geo-cities.js";
+import { loadCities, citiesLoaded, searchCities, nearestCity, fold, MIN_QUERY, GENERIC_PLACE } from "./geo-cities.js";
 
 export const isNative = () => Capacitor.isNativePlatform();
 
@@ -126,7 +126,7 @@ export async function cityName(lat, lng) {
   const label = await geoAsking.get(cell);
   if (label) { geoKeep(cell, label); return label; }
   if (Array.isArray(kept) && kept[0]) return kept[0]; // an old name for this place beats the offline list
-  return (await offlineCity(lat, lng)) || "Your location"; // not kept: the lookup is tried again next time
+  return (await offlineCity(lat, lng)) || GENERIC_PLACE; // not kept: the lookup is tried again next time
 }
 
 /**

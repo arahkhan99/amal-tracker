@@ -103,6 +103,16 @@ export async function checkTravel(S, deps) {
 }
 
 /**
+ * No location chosen yet: none at all (times use times.FALLBACK_LOCATION), or set-up's stand-in from the phone's time
+ * zone (location.guess "tz", geo-cities.timeZoneCity, UI review A3). The stand-in is saved as a city (source "city":
+ * the travel check never moves it, and store.normalize keeps it), marked so Today keeps saying "Location not set".
+ */
+export function locationUnset(settings = {}) {
+  const loc = settings?.location;
+  return !loc || typeof loc.lat !== "number" || loc.guess === "tz";
+}
+
+/**
  * How Settings presents the saved location (views/settings.js, the Location row and sheet): current location is
  * the default way, a chosen city the fallback. { kind: "gps" | "city" | "unknown" | "none", label, follows }.
  * follows: prayer times follow the phone when it travels (a "gps" location with autoLocation on).
@@ -110,6 +120,7 @@ export async function checkTravel(S, deps) {
 export function locationSummary(settings = {}) {
   const loc = settings.location;
   if (!loc || typeof loc.lat !== "number") return { kind: "none", label: "", follows: false };
+  if (locationUnset(settings)) return { kind: "none", label: loc.label || "", follows: false };
   const kind = loc.source === "gps" ? "gps" : loc.source === "city" ? "city" : "unknown";
   return { kind, label: loc.label || TRAVEL.fallbackLabel, follows: kind === "gps" && settings.autoLocation !== false };
 }

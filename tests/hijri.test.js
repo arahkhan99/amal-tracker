@@ -60,7 +60,7 @@ describe("manual adjustment", () => {
     setHijriSource(() => ({ method: "umalqura", adjust: 1 }));
     expect(hijriLabel(new Date(2024, 2, 10))).toBe("1 Ramadan 1445");
     setHijriSource(() => null);
-    expect(hijriLabel(new Date(2024, 2, 10))).toBe("29 Sha'ban 1445");
+    expect(hijriLabel(new Date(2024, 2, 10))).toBe("29 Shaʿban 1445");
   });
 });
 

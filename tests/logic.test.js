@@ -210,7 +210,7 @@ describe("notifications plan", () => {
 
 describe("misc", () => {
   it("hijri label", () => {
-    expect(hijriLabel(new Date(2026, 8, 22))).toMatch(/^\d{1,2} [A-Za-z' -]+ 14\d\d$/);
+    expect(hijriLabel(new Date(2026, 8, 22))).toMatch(/^\d{1,2} [A-Za-zʿ' -]+ 14\d\d$/);
   });
   it("fmt12", () => {
     expect(fmt12(new Date(2026, 0, 1, 0, 5))).toBe("12:05 AM");

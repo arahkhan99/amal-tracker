@@ -88,14 +88,16 @@ export function pickerView() {
     const ok = m.available, on = m.id === cur;
     return `<button type="button" class="tl-mu${on ? " on" : ""}${ok ? "" : " off"}" ${ok ? `onclick="A.tlPickMushaf('${m.id}')"` : "disabled"} role="radio" aria-checked="${on}">
       <span class="tl-radio"></span>
-      <span class="tl-mt"><b>${esc(NAME[m.id] || m.title)}</b><small>${esc(SUB[m.id] || "")} · ${TT.pagesN(m.pages)}</small>
+      <span class="tl-mt"><b>${esc(NAME[m.id] || m.title)}</b><small>${esc(SUB[m.id] || "")} · ${TT.pagesN(m.pages)}${ok && m.default ? ` · ${TT.defaultTag}` : ""}</small>
         ${ok && C.sample[m.id] ? `<span class="tl-bis" lang="ar" dir="rtl" style="font-family:${fontFamily(m.id)}">${esc(C.sample[m.id])}</span>` : ""}</span>
-      <span class="tl-mbadge ${ok ? "ok" : "no"}">${ok ? (m.default ? TT.defaultTag : TT.offline) : TT.notYet}</span></button>`;
+      <span class="tl-mbadge ${ok ? "ok" : "no"}">${ok ? TT.offline : TT.notYet}</span></button>`;
   }).join("");
+  // "needs its page data first" only under a layout that isn't available yet (UI review B11)
+  const someOff = order.some(id => { const m = list.find(x => x.id === id); return m && !m.available; });
   return `${head({ title: TT.mushafTitle, sub: `${TT.quranTitle} · ${TT.mushafSub.toLowerCase()}`, back: "A.tlBack()" })}
     <div class="tl-sech"><h2 class="cap">${TT.scriptLines} ${info("mushaf")}</h2></div>
     <div class="tl-card tl-mlist2" role="radiogroup">${rows || `<p class="tl-note pad">…</p>`}</div>
-    <p class="tl-cap">${TT.notYetSub}</p>
+    ${someOff ? `<p class="tl-cap">${TT.notYetSub}</p>` : ""}
     <div class="tl-card"><button type="button" class="tl-mu" onclick="A.tlCredits()"><span class="tl-mt"><b>Sources &amp; credits</b><small>${TT.dataCredits}</small></span></button></div><div class="space"></div>`;
 }
 A.tlPickMushaf = id => { const s = q(); s.mushaf = id; persist(); open("quran", { page: quranPage(id), bars: false }); };
@@ -222,7 +224,7 @@ export function quranAfter() {
   if (el) awake(true);
   if (el && !entered) { entered = true; if (!askNight(st) && n > 1 && cameFromHub) toast(TT.continuing(n)); cameFromHub = false; }
 }
-export function quranLeave() { const was = entered; trackStop(); entered = false; if (lock) awake(false); statusBar(true); if (was) offerReaderGoal(); } // read today, no Qurʾān goal: "Make it a goal" (views/goals.js, at most once a week)
+export function quranLeave() { const was = entered; hideNightAsk(); trackStop(); entered = false; if (lock) awake(false); statusBar(true); if (was) offerReaderGoal(); } // read today, no Qurʾān goal: "Make it a goal" (views/goals.js, at most once a week)
 
 /* ---------- full screen (7 Dec 2026) ---------- */
 let entered = false, cameFromHub = false, enterFrom = 0, lock = null;
@@ -259,6 +261,12 @@ function askNight(st) {
   try { if (localStorage.getItem("zad-qnight") === night) return false; localStorage.setItem("zad-qnight", night); } catch { return false; }
   toast(TT.nightAsk, { action: { label: TT.nightAskBtn, run: () => A.tlSetLook("night") } });
   return true;
+}
+/** Leaving the reader takes the Night offer down: its button means nothing off the page (UI review B16). */
+function hideNightAsk() {
+  const t = typeof document !== "undefined" && document.getElementById?.("toast");
+  if (!t || !t.classList?.contains("on") || !String(t.textContent || "").startsWith(TT.nightAsk)) return;
+  t.classList.remove("on"); clearTimeout(t._h);
 }
 /** After a swipe the new page comes in from the side the finger came from. */
 function slideIn(node) {
@@ -468,8 +476,11 @@ A.tlGoTo = (tab = goTab) => {
   openSheet(`<h3>${TT.goTo}</h3><div class="tl-gotabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? "on" : ""}" onclick="A.tlGoTo('${k}')">${l}</button>`).join("")}</div>${body}`);
 };
 A.tlGoFilter = v => { const f = v.trim().toLowerCase(); document.querySelectorAll("#goList button").forEach(b => { b.hidden = !!f && !b.dataset.k.includes(f); }); };
-A.tlGoSurah = async n => { const p = await pageForSurah(quranMushaf(), n); A.tlJump(p); };
-A.tlGoPara = async n => { const p = await pageForJuz(quranMushaf(), n); A.tlJump(p); };
+// offline on the web before the index is cached: the reader's own "couldn't load" message instead of an unhandled
+// Failed to fetch (UI review E31)
+const goFail = e => { console.warn("quran go", e?.message || e); toast(TT.pageFail); };
+A.tlGoSurah = async n => { try { A.tlJump(await pageForSurah(quranMushaf(), n)); } catch (e) { goFail(e); } };
+A.tlGoPara = async n => { try { A.tlJump(await pageForJuz(quranMushaf(), n)); } catch (e) { goFail(e); } };
 A.tlGoPage = () => { const ix = C.index[quranMushaf()]; const v = Math.min(ix?.pages || 610, Math.max(1, parseInt($("#goP").value) || 1)); A.tlJump(v); };
 
 /** From Read: the reader at your last page ("Continuing from page 212" once it is open). */

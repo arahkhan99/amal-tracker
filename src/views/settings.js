@@ -10,7 +10,7 @@ import { METHODS, METHOD_SHORT, FALLBACK_LOCATION, timesFor, hijriNowLabel, HIGH
 import { isNative, pageUrl, currentPosition, cityName, searchCity, saveFile, pickFile, biometryAvailable, authenticate, requestNotifications, notificationsGranted } from "../platform.js";
 import { refreshWidgets, addTile } from "../widget-bridge.js";
 import { cloud, signIn, signOut, sync, deleteAccount, keepAccount } from "../cloud.js";
-import { signInSheetHtml, consentTicked, signInError } from "./consent.js"; // also registers A.consentSheet (c3)
+import { signInSheetHtml, consentTicked, signInError, appleAvailable } from "./consent.js"; // also registers A.consentSheet (c3)
 import { CONSENT } from "../strings.js";
 import { Capacitor } from "@capacitor/core";
 import { reschedule, askForExactAlarms, exactAlarmStatus, SNOOZE_MINS, snoozeMinOf } from "../notify.js";
@@ -21,7 +21,7 @@ import {
   STATUS, prayerName, WITR_STATUS, DEED_NAME, NAV,
 } from "../strings.js";
 import { SETTINGS_X, GUIDE, GENDER, TRAVEL, FEEDBACK, DEEDS, NAFL, SUNNAH_NAME } from "../strings.js";
-import { locationSummary } from "../travel.js";
+import { locationSummary, locationUnset } from "../travel.js";
 import { NAFL_ADDON } from "../rules/madhhab.js";
 import { qiblaDegrees } from "./qibla-page.js";
 import { excusedSoFar } from "../times.js";
@@ -35,7 +35,7 @@ import { setCrashReporting, crashSupported } from "../crash.js";
 import { clearPhone } from "../reset.js";
 import { TEXT_SIZES, AR_SIZES, textSizeIndex, arSizeIndex, setSize, applyScales, matchesPhone, setMatchPhone } from "../appearance.js";
 import { TEXT_MATCH, HIJRI_UI } from "../strings.js";
-import { plusPage } from "./plus.js";
+import { plusPage, PLUS_PAGE_SHOWN } from "./plus.js";
 import { goalOf } from "../quran-goal.js";
 import { goalSummary } from "./quran-goal.js";
 import { QGOAL } from "../strings.js";
@@ -249,7 +249,7 @@ A.setGender = k => {
 let cityOpen = false;
 /** The words for what the location is now (travel.locationSummary). */
 function locStatus(s) {
-  return s.kind === "gps" ? T.locGps(s.label) : s.kind === "city" ? T.locCity(s.label) : s.kind === "unknown" ? T.locOld(s.label) : T.locNone(FALLBACK_LOCATION.label);
+  return s.kind === "gps" ? T.locGps(s.label) : s.kind === "city" ? T.locCity(s.label) : s.kind === "unknown" ? T.locOld(s.label) : T.locNone(s.label || FALLBACK_LOCATION.label);
 }
 A.locationSheet = (city = false) => {
   cityOpen = !!city;
@@ -416,7 +416,7 @@ let draft = [];
 A.amalListSheet = () => { draft = S.amalList.map(a => ({ ...a })); drawDeedsEditor(); };
 function drawDeedsEditor() {
   openSheet(`<h3>${esc(X.deeds)}</h3><p>${esc(X.deedsLead)}</p><div style="margin-top:12px">
-  ${draft.map((a, i) => `<div class="edrow"><input value="${esc(a.name)}" oninput="A.edName(${i},this.value)" aria-label="${esc(X.profileTitle)}"><button onclick="A.edMove(${i},-1)" ${i === 0 ? "disabled" : ""} aria-label="${esc(X.move)} ↑">↑</button><button onclick="A.edMove(${i},1)" ${i === draft.length - 1 ? "disabled" : ""} aria-label="${esc(X.move)} ↓">↓</button><button class="del" onclick="A.edDel(${i})" aria-label="${esc(X.remove)}">✕</button></div>`).join("") || `<div class="note">${esc(X.deedsEmpty)}</div>`}
+  ${draft.map((a, i) => `<div class="edrow"><input value="${esc(a.name)}" oninput="A.edName(${i},this.value)" aria-label="${esc(X.deedName)}"><button onclick="A.edMove(${i},-1)" ${i === 0 ? "disabled" : ""} aria-label="${esc(X.move)} ↑">↑</button><button onclick="A.edMove(${i},1)" ${i === draft.length - 1 ? "disabled" : ""} aria-label="${esc(X.move)} ↓">↓</button><button class="del" onclick="A.edDel(${i})" aria-label="${esc(X.remove)}">✕</button></div>`).join("") || `<div class="note">${esc(X.deedsEmpty)}</div>`}
   </div><div class="edadd"><input id="edNew" placeholder="${esc(X.deedPlaceholder)}" onkeydown="if(event.key==='Enter')A.edAdd()" aria-label="${esc(X.deedPlaceholder)}"><button class="btn ghost" onclick="A.edAdd()">${esc(X.deedAdd)}</button></div>
   <div class="edtype"><label for="edType">${esc(DEEDS.whenCheck)}</label><select id="edType"><option value="none">${esc(DEEDS.typeNone)}</option><option value="note">${esc(DEEDS.typeNote)}</option><option value="count">${esc(DEEDS.typeCount)}</option></select></div>
   <div class="cta"><button class="btn ghost" onclick="A.closeSheet()">${esc(COMMON.cancel)}</button><button class="btn primary" onclick="A.edSave()">${esc(COMMON.save)}</button></div>`);
@@ -665,7 +665,7 @@ function mainPage() {
   const profile = `<button class="profile card" id="youRow" onclick="A.settingsPage('you')"><span class="avatar">${esc((name[0] || APP.name[0]).toUpperCase())}</span><span class="t"><b>${esc(name || X.profileTitle)}</b><small>${cl ? `<i class="dotg ${cloud.user ? "on" : ""}"></i>` : ""}<span>${esc([g, cl].filter(Boolean).join(" · "))}</span></small></span><span class="chev">${svg("chev")}</span></button>`;
   const card = rows => `<section class="sgroup tight"><div class="card scard">${rows.join("")}</div></section>`;
   return `${mainHead()}${profile}<div class="smain">
-  ${card([navRow({ icon: "leaf", title: X.plusRow, onclick: "A.settingsPage('plus')" })])}
+  ${PLUS_PAGE_SHOWN ? card([navRow({ icon: "leaf", title: X.plusRow, onclick: "A.settingsPage('plus')" })]) : ""}
   ${ramadanSettingsShown() ? card([navRow({ icon: "moon", tone: "green", title: RAMADAN.settingsRow, value: ramadanSettingsValue(), onclick: "A.settingsPage('ramadan')", id: "ramadanRow" })]) : ""}
   ${card([
     navRow({ icon: "pin", tone: "green", title: X.pages.times, value: `${city(st.location)} · ${info.name}`, onclick: "A.settingsPage('times')", id: "timesRow" }),
@@ -687,9 +687,10 @@ function youPage() {
   return `${head(X.pages.you)}${X.youSub ? `<p class="spage-lead">${esc(X.youSub)}</p>` : ""}${group("", [
     navRow({ icon: "user", title: T.yourName, value: name || T.notSet, onclick: "A.nameSheet()" }),
     navRow({ icon: "user", tone: "green", title: GENDER.row, value: genderVal(store.genderOf(S)), onclick: "A.genderSheet()" }),
-    ...(cloud.available ? [navRow({ icon: "cloud", tone: "green", title: T.cloud, sub: cloudStatus(), onclick: "A.cloudSheet()", id: "cloudRow" })] : []),
-    ...(cloud.available ? [cloud.user ? navRow({ icon: "userx", tone: "grey", title: T.signOut, sub: T.signOutNote, onclick: "A.cloudSignOut()", id: "signRow" })
-      : navRow({ icon: "cloud", tone: "green", title: X.signIn, sub: X.signInSub, onclick: "A.cloudSheet()", id: "signRow" })] : []),
+    // signed out: one row (it opens the sign-in sheet); signed in: the backup, then Sign out
+    ...(cloud.available ? [cloud.user ? navRow({ icon: "cloud", tone: "green", title: T.cloud, sub: cloudStatus(), onclick: "A.cloudSheet()", id: "cloudRow" })
+      : navRow({ icon: "cloud", tone: "green", title: T.cloud, sub: `${T.cloudOff} · ${X.signInSub(appleAvailable())}`, onclick: "A.cloudSheet()", id: "cloudRow" })] : []),
+    ...(cloud.available && cloud.user ? [navRow({ icon: "userx", tone: "grey", title: T.signOut, sub: T.signOutNote, onclick: "A.cloudSignOut()", id: "signRow" })] : []),
   ])}<div class="space"></div>`;
 }
 
@@ -697,7 +698,8 @@ function youPage() {
 function timesPage() {
   const st = S.settings, loc = st.location, info = madhhabInfo(madhhabOf(S));
   return `${head(X.pages.times)}${group("", [
-    navRow({ icon: "pin", tone: "green", title: T.location, value: loc ? loc.label : "", sub: loc ? (loc.source === "gps" ? T.locRowGps : loc.source === "city" ? T.locRowCity : "") : T.locNotSet(FALLBACK_LOCATION.label), onclick: "A.locationSheet()", id: "locRow" }),
+    // none yet, or set-up's time-zone stand-in (travel.locationUnset): "Not set · using London, England, GB"
+    navRow({ icon: "pin", tone: "green", title: T.location, value: locationUnset(st) ? "" : loc.label, sub: locationUnset(st) ? T.locNotSet(loc?.label || FALLBACK_LOCATION.label) : loc.source === "gps" ? T.locRowGps : loc.source === "city" ? T.locRowCity : "", onclick: "A.locationSheet()", id: "locRow" }),
     // Only for a location from "Use my current location"; a searched city never changes on its own. An older save
     // that didn't record its source gets a hint (opening the location sheet) instead of the switch.
     ...(loc?.source === "gps" ? [switchRow({ icon: "refresh", tone: "green", title: TRAVEL.row, sub: TRAVEL.rowSub, key: "autoLocation", on: st.autoLocation !== false })]
@@ -739,13 +741,14 @@ function remindersPage() {
   const plat = Capacitor.getPlatform(), widgets = plat === "android" || plat === "ios";
   // the two headings only when there are widget settings too (the page title says Reminders already)
   const anyOn = st.preQada || st.prayerAlerts || st.evening || st.seerahNotify !== false || (feat.isOn(S, "makeups") && st.makeupNudge !== false);
+  // Prayer time alerts first: the main switch (UI review B14)
   const g = [group(widgets ? T.groups.reminders : "", [
     ...(notifAllowed === false && anyOn ? [navRow({ icon: "bell", title: T.notifOffTitle, sub: T.notifOffSub, onclick: "A.notifAllow()", id: "notifOffRow" })] : []),
-    switchRow({ icon: "bell", title: T.preQada, sub: st.preQada ? T.preQadaMin(st.leadMin) : T.preQadaSub, key: "preQada", on: !!st.preQada, extra: st.preQada ? `<div class="leadseg"><div class="seg" role="group">${lead}</div></div>` : "" }),
-    ...(feat.isOn(S, "makeups") ? [switchRow({ icon: "refresh", title: T.makeupNudge, sub: T.makeupNudgeSub, key: "makeupNudge", on: st.makeupNudge !== false })] : []),
     switchRow({ icon: "sunrise", title: T.prayerAlerts, key: "prayerAlerts", on: !!st.prayerAlerts }),
+    switchRow({ icon: "bell", title: T.preQada, sub: st.preQada ? T.preQadaMin(st.leadMin) : T.preQadaSub, key: "preQada", on: !!st.preQada, extra: st.preQada ? `<div class="leadseg"><div class="seg" role="group" aria-label="${esc(T.preQada)}">${lead}</div></div>` : "" }),
     // Snooze length: the two prayer reminders above have the button, so only while one of them is on
     ...(st.prayerAlerts || st.preQada ? [snoozeRow(st)] : []),
+    ...(feat.isOn(S, "makeups") ? [switchRow({ icon: "refresh", title: T.makeupNudge, sub: T.makeupNudgeSub, key: "makeupNudge", on: st.makeupNudge !== false })] : []),
     switchRow({ icon: "moon", title: T.evening, sub: T.eveningSub, key: "evening", on: !!st.evening }),
     // the Friday sīrah moment (notify.js, settings.seerahNotify, on unless switched off)
     switchRow({ icon: "book", title: T.seerah, sub: T.seerahSub, key: "seerahNotify", on: st.seerahNotify !== false }),
@@ -811,7 +814,7 @@ function renderSettings() {
   // Redrawing while typing or scrolling is unnecessary: only redraw when this view is showing
   if (UI.view !== "settings") return;
   const y = $("#screen").scrollTop;
-  root.innerHTML = `<div class="settings">${PAGES[page] ? PAGES[page]() : page === "plus" ? plusPage({ head }) : HELP_PAGES.includes(page) ? helpPage(page, { head, group, navRow }) : mainPage()}</div>`;
+  root.innerHTML = `<div class="settings">${PAGES[page] ? PAGES[page]() : page === "plus" && PLUS_PAGE_SHOWN ? plusPage({ head }) : HELP_PAGES.includes(page) ? helpPage(page, { head, group, navRow }) : mainPage()}</div>`;
   $("#screen").scrollTop = y;
   if (exactAllowed === null) refreshExact();
   if (notifAllowed === null) refreshNotif();
