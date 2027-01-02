@@ -257,3 +257,13 @@ a.row{color:inherit;text-decoration:none}
 /* Text selection is off app-wide (native feel); inputs and editable areas keep it */
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* The blue box on a tap or long press (owner, 1 Jan 2027): Android's tap highlight is off everywhere (the app's own
+   :active styles are the press feedback); buttons, rows and links never start a selection, a callout or a drag, even
+   inside an area where text can be selected */
+html,*,*::before,*::after{-webkit-tap-highlight-color:transparent}
+button,a,label,summary,select,[role=button],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=menuitem],[role=option],[role=spinbutton],[onclick]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+img,svg,a{-webkit-user-drag:none}
+/* Focus rings for keyboards only: after a touch (html[data-input=touch], src/input-mode.js) a focus moved by the app (a
+   redraw keeping the focused control, a sheet giving focus back) shows no ring; the first key press brings them back.
+   Screen readers draw their own focus box, so TalkBack and VoiceOver users lose nothing. */
+html[data-input=touch] :focus-visible{outline:none!important}

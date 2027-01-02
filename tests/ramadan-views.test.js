@@ -41,26 +41,47 @@ beforeEach(() => {
 });
 
 describe("Today's card", () => {
+  // compact card (owner, 1 Jan 2027): the day with both times (no AM / PM: read aloud in full) · the countdown with the fast
   it("day 12 at midday: the day, both times with ifṭār due and its countdown, the two buttons", () => {
     const h = V.ramadanLead();
     expect(h).toContain("Ramadan · Day 12");
-    expect(h).toMatch(/zt-ram-t"><small>Suhūr ends/);
-    expect(h).toMatch(/zt-ram-t due"><small>Iftār<\/small><b>[^<]+<small>PM<\/small><\/b><em class="zt-ram-cd">in \d/);
-    expect(h).toContain("Fasting today");
+    expect(h).toMatch(/zt-ram-t"><small><span aria-hidden="true">Suhūr<\/span><span class="vh">Suhūr ends<\/span><\/small><b>\d+:\d\d<span class="vh"> AM<\/span><\/b>/);
+    expect(h).toMatch(/zt-ram-t due"><small>Iftār<\/small><b>\d+:\d\d<span class="vh"> PM<\/span><\/b>/);
+    expect(h).toMatch(/<span class="zt-ram-nx"><span class="zt-ram-nl">Iftār <\/span><em class="zt-ram-cd">in \d/);
+    expect(h).toMatch(/aria-label="Fasting today"[^>]*>[^]*?Fasting<\/button>/);
     expect(h).toContain("Not fasting");
     expect(h).not.toContain("Preview");
+    expect(h).not.toContain("Follow your local masjid"); // in Settings → Ramadan now
+    // two lines: the heading line and the fast's line, nothing else
+    expect(h.match(/<(div|p) class="zt-ram-/g)).toHaveLength(3); // hd, fast, bs
   });
-  it("after Maghrib the Hijri day has turned: Night 13, tomorrow's suḥūr, and the question", () => {
+  it("after Maghrib the Hijri day has turned: Night 13, tomorrow's suḥūr, and the question with Yes / No", () => {
     clock.now = new Date(2027, 1, 19, 19, 0);
     const h = V.ramadanLead();
     expect(h).toContain("Ramadan · Night 13");
-    expect(h).toMatch(/zt-ram-t due"><small>Suhūr ends/);
+    expect(h).toMatch(/zt-ram-t due"><small><span aria-hidden="true">Suhūr/);
     expect(h).toContain("Did you complete today’s fast?");
-    expect(h).toContain("Yes, fasted");
+    expect(h).toMatch(/aria-label="Yes, fasted"[^>]*>[^]*?Yes<\/button>/);
+    expect(h).toMatch(/aria-label="Not fasting"[^>]*>No<\/button>/);
+    expect(h).not.toContain("zt-ram-cd"); // the question takes the line
   });
-  it("an odd night of the last ten says so; Eid eve has no suḥūr and says Eid is tomorrow", () => {
+  it("logged: the countdown and what was logged; not fasting: no countdown", () => {
+    store.setFast(S, "2027-02-19", "fasted");
+    let h = V.ramadanLead();
+    expect(h).toMatch(/zt-ram-fast done"><span class="zt-ram-nx">[^]*zt-ram-cd[^]*Fasting today[^]*Change/);
+    store.setFast(S, "2027-02-19", "notFasting", "illness");
+    h = V.ramadanLead();
+    expect(h).toContain("Not fasting · Illness");
+    expect(h).not.toContain("zt-ram-cd");
+  });
+  it("the settings say to follow the local masjid", () => {
+    const page = V.ramadanSettingsPage({ head: () => "", group: (t, rows, foot = "") => rows.join("") + foot, switchRow: () => "" });
+    expect(page).toContain("Follow your local masjid if its times differ.");
+  });
+  it("an odd night of the last ten says so (in the kicker); Eid eve has no suḥūr and says Eid is tomorrow", () => {
     clock.now = new Date(2027, 2, 1, 20, 0); // day 22 evening: night 23
-    expect(V.ramadanLead()).toContain("An odd night of the last ten");
+    expect(V.ramadanLead()).toContain("Odd night 23");
+    expect(V.ramadanLead()).toContain('title="An odd night of the last ten"');
     clock.now = new Date(2027, 2, 8, 20, 0); // day 29 evening
     const h = V.ramadanLead();
     expect(h).toContain("Eid is tomorrow");
@@ -166,12 +187,13 @@ describe("Make-ups", () => {
 });
 
 describe("the suḥūr margin (Settings → Ramadan, off by default)", () => {
-  const tm = d => { const [t, ap] = fmt12(d).split(" "); return `${t}<small>${ap}</small>`; };
+  // the compact card's time: "5:29" and, for screen readers, " AM"
+  const tm = d => { const [t, ap] = fmt12(d).split(" "); return `Suhūr ends</span></small><b>${t}<span class="vh"> ${ap}</span></b>`; };
   const page = () => V.ramadanSettingsPage({ head: () => "", group: (t, rows, foot = "") => rows.join("") + foot, switchRow: o => `[${o.key}:${o.on ? "on" : "off"}:${o.sub}]${o.extra || ""}` });
   it("off: suḥūr ends at Fajr; the switch then the minutes 5 / 10 / 15 (10 first)", () => {
     const fajr = timesFor(new Date(2027, 1, 20), S.settings).Fajr;
     clock.now = new Date(2027, 1, 19, 19, 0); // evening: tomorrow's suhūr is due
-    expect(V.ramadanLead()).toContain(`Suhūr ends</small><b>${tm(fajr)}</b>`);
+    expect(V.ramadanLead()).toContain(tm(fajr));
     expect(page()).toContain("[rm-margin:off:End suhūr a few minutes before Fajr]");
     A.rmMargin();
     expect(RM.ramadanSettings(S).suhoorMargin).toBe(10);
@@ -180,7 +202,7 @@ describe("the suḥūr margin (Settings → Ramadan, off by default)", () => {
     expect(page()).toContain("[rm-suhoor:off:30 min before suhūr ends]");
     A.rmMargin(15);
     expect(RM.ramadanSettings(S).suhoorMargin).toBe(15);
-    expect(V.ramadanLead()).toContain(`Suhūr ends</small><b>${tm(new Date(+fajr - 15 * 60000))}</b>`);
+    expect(V.ramadanLead()).toContain(tm(new Date(+fajr - 15 * 60000)));
     A.rmMargin();
     expect(RM.ramadanSettings(S).suhoorMargin).toBe(0);
     expect(page()).not.toContain("A.rmMargin(5)");
@@ -189,7 +211,7 @@ describe("the suḥūr margin (Settings → Ramadan, off by default)", () => {
     S.settings.ramadan = { suhoorMargin: 10 };
     const fajr = timesFor(new Date(2027, 1, 19), S.settings).Fajr;
     clock.now = new Date(+fajr - 25 * 60000);
-    expect(V.ramadanLead()).toMatch(/zt-ram-t due"><small>Suhūr ends<\/small><b>[^]*?<em class="zt-ram-cd">in 15 min/);
+    expect(V.ramadanLead()).toMatch(/zt-ram-t due"><small><span aria-hidden="true">Suhūr[^]*?<span class="zt-ram-nl">Suhūr <\/span><em class="zt-ram-cd">in 15 min/);
     expect(V.ramadanSig()).toBe("suhoorsuhoor");
     clock.now = new Date(+fajr - 5 * 60000); // suhūr has ended, Fajr hasn't begun
     expect(V.ramadanLead()).toMatch(/zt-ram-t due"><small>Iftār/);

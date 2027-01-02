@@ -281,13 +281,14 @@ export function readItems(S, now = new Date(), extra = {}) {
 /**
  * When item `id` is due, against today's windows (the same ones as its sub line): "now" (its window is open, or it
  * has no window: Qurʾān, Hizb, the Manzil's half of the day, durūd, al-Kahf on Jumuʿah), "later" (its window opens
- * later: evening adhkār and Yā-Sīn before ʿAsr, morning before Fajr, al-Mulk and al-Wāqiʿah before Maghrib) or "past" (the morning's
- * window has closed).
+ * later today: evening adhkār and Yā-Sīn before ʿAsr, al-Mulk and al-Wāqiʿah before Maghrib), "past" (the morning's
+ * window has closed) or "night" (the morning readings after midnight, before Fajr: it is still the night, and to the
+ * user their window is tomorrow morning's; owner, 1 Jan 2027).
  */
 export function readWhen(id, now, settings) {
   const t = timesFor(now, settings);
-  if (id === "morning") return now < t.Fajr ? "later" : isMorning(now, t) ? "now" : "past";
-  if (id === "yasinAm") return now < t.Fajr ? "later" : isYasinMorning(now, t) ? "now" : "past";
+  if (id === "morning") return now < t.Fajr ? "night" : isMorning(now, t) ? "now" : "past";
+  if (id === "yasinAm") return now < t.Fajr ? "night" : isYasinMorning(now, t) ? "now" : "past";
   if (id === "evening" || id === "yasinPm") return isEvening(now, t) ? "now" : "later";
   if (id === "mulk" || id === "waqiah") return isNight(now, t) ? "now" : "later";
   return "now";
@@ -300,22 +301,24 @@ export function isDailyReading(S, id, daily = new Set(store.dailyIds(S))) {
 
 /**
  * For today (20 Nov 2026, layout C): ONLY the readings chosen as daily deeds, in three groups:
- * now (due right now, shown in full; the first keeps the gold dot), later (the rest still to do: due later today,
- * then any whose window has passed) and done. { now, later, done, of } (of: how many are chosen and shown today).
+ * now (due right now, shown in full; the first keeps the gold dot), later (still ahead today) and done.
+ * { now, later, done, of, hidden } (of: how many are chosen and shown today; hidden: chosen, not done, and not shown
+ * now because their time is not today's any more).
+ * A reading whose window has closed (the morning adhkār after ʿAsr) or is tomorrow morning's (after midnight, before
+ * Fajr) is not "later today" (owner, 1 Jan 2027: at night Later today showed the morning adhkār): it is left out until
+ * its window opens, as the timed sūrats are. The Adhkār chapter still opens it.
  */
 export function todayGroups(S, now = new Date(), extra = {}) {
   const daily = new Set(store.dailyIds(S));
   const items = readItems(S, now, extra).filter(it => isDailyReading(S, it.id, daily));
-  const g = { now: [], later: [], done: [], of: items.length };
-  const past = [];
+  const g = { now: [], later: [], done: [], of: items.length, hidden: 0 };
   for (const it of items) {
     if (it.done) { g.done.push(it); continue; }
     const w = readWhen(it.id, now, S.settings);
     // Yā-Sīn, al-Mulk and al-Wāqiʿah come up only in their time (7 Dec 2026); the Qurʾān chapter always has them
-    if (TIMED.has(it.id) && w !== "now") { g.of--; continue; }
-    (w === "now" ? g.now : w === "later" ? g.later : past).push(it);
+    if ((TIMED.has(it.id) && w !== "now") || w === "past" || w === "night") { g.of--; g.hidden++; continue; }
+    (w === "now" ? g.now : g.later).push(it);
   }
-  g.later.push(...past);
   g.now.forEach((it, i) => { it.now = i === 0; });
   for (const it of [...g.later, ...g.done]) it.now = false;
   return g;

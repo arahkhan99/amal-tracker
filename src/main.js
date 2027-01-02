@@ -19,6 +19,7 @@ import "./css/qibla.css";
 
 import { S, UI, A, $, go, render, tick, closeSheet, commit, todayKey, toast, syncStatusBar } from "./app.js";
 import { initSheetDrag } from "./sheet-drag.js";
+import { initInputMode } from "./input-mode.js";
 import { initLargeTitles } from "./large-title.js";
 import { initNav, asBack } from "./nav.js";
 import { initRowSwipe } from "./row-swipe.js";
@@ -73,6 +74,7 @@ import "./css/ctx-menu.css"; // long-press menus on a prayer row and a Good deed
 // The bottom bar is built by app.js (renderNav, from features.navTabs); its buttons call A.go themselves.
 $("#scrim").onclick = e => { if (e.target.id === "scrim") closeSheet(); };
 initSheetDrag(); // drag a sheet down to close it (sheet-drag.js)
+initInputMode({ native: isNative() }); // focus rings for keyboards only; no WebView long-press menu on buttons (input-mode.js)
 initLargeTitles(); // the slim title bar when a page's big title scrolls away (large-title.js)
 
 // Keyboard: Escape closes an open sheet, and elsewhere does what the back button does (a page, a reader, the

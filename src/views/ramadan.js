@@ -1,10 +1,11 @@
 /*
  * Ramadan on screen (rules: src/ramadan.js; spec docs/plan/ramadan.md, local only). Nothing shows outside Ramadan,
  * except Settings → Ramadan from the middle of Shaʿbān (to set the reminders up before) and the hidden preview.
- * - Today (views/home.js): one calm card between the prayer in the arch and the list: "Ramadan · Day 12", Suhūr ends
- *   and Iftār (today's Fajr and Maghrib from the user's own prayer times; the one due next outlined in gold), the
- *   countdown ("Iftār in 2 h 14 min", ticked with the hero's), and today's fast (Fasting today · Not fasting; after
- *   Maghrib "Did you complete today's fast?"). After Maghrib the Hijri day has turned: "Ramadan · Night 13".
+ * - Today (views/home.js): one compact card (two lines, 1 Jan 2027, so all five prayers still fit without scrolling)
+ *   between the prayer in the arch and the list: "Ramadan · Day 12" with Suhūr and Iftār (today's Fajr and Maghrib
+ *   from the user's own prayer times; the one due next in gold), then the countdown ("Iftār in 2 h 14 min", ticked with
+ *   the hero's) and today's fast (Fasting · Not fasting; after Maghrib "Did you complete today's fast?" Yes · No).
+ *   After Maghrib the Hijri day has turned: "Ramadan · Night 13" ("Odd night 23" on the odd nights of the last ten).
  *   On Eid day: "Eid Mubārak" and the month's summary. The reviewed text (daily card, duʿās, Sadaqat al-Fitr, Eid
  *   cards) comes only from src/ramadan-content.js, which shows nothing until the scholar approves it.
  * - The fast's sheet (today, or a day from the calendar): Fasted · Not fasting with a reason (illness, travel, hayd or
@@ -37,7 +38,6 @@ const I = {
 };
 const ic = (n, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const hm = ms => { const m = Math.max(0, Math.round(ms / 60000)); return TODAY.hm(Math.floor(m / 60), m % 60); };
-const tmHTML = d => { const [t, ap] = fmt12(d).split(" "); return `${t}<small>${ap}</small>`; };
 const undoOf = snap => ({ undo: () => { restoreSnapshot(S, snap); commit(); } });
 const closeBtn = `<button class="z-cls" onclick="A.closeSheet()" aria-label="${esc(COMMON.close)}">${ic("close", "")}</button>`;
 const dayName = key => { const d = parseKey(key); return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()].slice(0, 3)}`; };
@@ -68,31 +68,54 @@ export function ramadanCountdown(now = NOW(), rn = rNow(now)) {
 function kicker(rn) {
   const { info, phase } = rn;
   if (phase === "eve") return R.beginsTomorrow;
+  // an odd night of the last ten says so in the kicker ("Odd night 23"), not on a line of its own (the compact card)
+  if (phase === "evening" && rn.night && rn.odd) return R.oddNightKick(rn.night);
   if (phase === "evening") return rn.night ? R.nightKick(rn.night) : info.eidTomorrow ? R.eidTomorrow : info.day ? R.dayKick(info.day) : "";
   return R.dayKick(info.day);
 }
-/** Today's fast: the two buttons, or what was logged with Change. */
-function fastRow(rn, key) {
-  if (!rn.logDay) return "";
+/*
+ * Compact (owner, 1 Jan 2027: "all the prayer times still show without any scrolling"): two short lines, so the
+ * greeting, the arch, this card and all five prayers (and sunrise) fit a 360 × 780 phone above the tab bar, even while
+ * a prayer's Prayed button is up:
+ *   RAMADAN · DAY 13                Suhūr 5:29   Iftār 5:27        (the one due next in gold)
+ *   Iftār in 2 h 22 min                  [✓ Fasting] [Not fasting]
+ * After Maghrib, until the fast is logged, the second line is the question: Did you complete today's fast? [Yes] [No].
+ * Once logged: the countdown and what was logged, with Change. Suhūr is always before dawn and iftār after sunset,
+ * so the times go without AM / PM. "Follow your local masjid…" is in Settings → Ramadan.
+ */
+/** "Iftār in 2 h 14 min" (the label hides on narrow phones; the hero's 20 s tick rewrites the em: views/home.js tickOnly). */
+function nextLine(rn, cd) {
+  if (!cd || !rn.next) return "";
+  return `<span class="zt-ram-nx"><span class="zt-ram-nl">${esc(rn.next === "suhoor" ? R.suhoorShort : R.iftar)} </span><em class="zt-ram-cd">${esc(cd)}</em></span>`;
+}
+/** The second line: today's fast (the two buttons, the question after Maghrib, or what was logged) after the countdown. */
+function fastRow(rn, key, next) {
+  if (!rn.logDay) return next ? `<div class="zt-ram-fast">${next}</div>` : "";
   const f = store.fastOf(S, key), evening = rn.phase === "evening";
   if (f.status) {
     const txt = f.status === "fasted" ? (evening ? R.fastedToday : R.fasting) : R.notFastingWhy(R.why[f.why]);
     const ex = f.status === "notFasting" && f.why === "hayd" ? `<p class="zt-ram-ex">${ic("moon")}${esc(R.excusedLine)}</p>` : "";
-    return `<div class="zt-ram-fast done"><span class="zt-ram-st${f.status === "fasted" ? " ok" : ""}">${ic(f.status === "fasted" ? "check" : "dash", "")}</span><span class="l">${esc(txt)}</span><button type="button" class="zt-link" data-f="rm-change" onclick="A.rmFastSheet('${key}')">${esc(R.change)}</button></div>${ex}`;
+    // not fasting: no countdown to ifṭār, so what was logged (with its reason) has the line to itself
+    return `<div class="zt-ram-fast done">${f.status === "fasted" ? next : ""}<span class="zt-ram-lg"><span class="zt-ram-st${f.status === "fasted" ? " ok" : ""}">${ic(f.status === "fasted" ? "check" : "dash", "")}</span><span class="l">${esc(txt)}</span><button type="button" class="zt-link" data-f="rm-change" onclick="A.rmFastSheet('${key}')">${esc(R.change)}</button></span></div>${ex}`;
   }
-  const yes = evening ? R.fastedBtn : R.fasting;
-  // in the daytime the two buttons say it all; after Maghrib the question
-  return `<div class="zt-ram-fast">${evening ? `<p class="q">${esc(R.didYou)}</p>` : ""}<div class="zt-ram-bs"><button type="button" class="zt-ram-b yes" data-f="rm-fasted" onclick="A.rmFast('fasted','${key}')">${ic("check")}${esc(yes)}</button><button type="button" class="zt-ram-b" data-f="rm-not" onclick="A.rmFastSheet('${key}',true)">${esc(R.notFasting)}</button></div></div>`;
+  // in the daytime the two buttons say it all; after Maghrib the question, answered Yes / No (read aloud in full)
+  const yes = evening ? R.yesShort : R.fastingShort, no = evening ? R.noShort : R.notFasting;
+  const lbl = (short, full) => (short === full ? "" : ` aria-label="${esc(full)}"`);
+  const bs = `<div class="zt-ram-bs"><button type="button" class="zt-ram-b yes" data-f="rm-fasted"${lbl(yes, evening ? R.fastedBtn : R.fasting)} onclick="A.rmFast('fasted','${key}')">${ic("check")}${esc(yes)}</button><button type="button" class="zt-ram-b" data-f="rm-not"${lbl(no, R.notFasting)} onclick="A.rmFastSheet('${key}',true)">${esc(no)}</button></div>`;
+  return `<div class="zt-ram-fast${evening ? " ev" : ""}">${evening ? `<p class="q">${esc(R.didYou)}</p>` : next}${bs}</div>`;
 }
-/** The two times: today's before Maghrib, the next day's after it (and on the last day of Shaʿbān). */
-function tiles(rn, now, cd) {
+/** The two times on the first line: today's before Maghrib, the next day's after it (and on the last day of Shaʿbān). */
+function tiles(rn, now) {
   const { phase } = rn;
   if (phase === "evening" && !rn.night) return ""; // the night before Eid: no suhūr
   const d = phase === "evening" || phase === "eve" ? addDays(now, 1) : now;
   const t = timesFor(d, S.settings);
-  // the one due next: outlined in gold, with its countdown under the time ("in 2 h 14 min")
-  const tile = (k, label, at) => { const due = rn.next === k; return `<div class="zt-ram-t${due ? " due" : ""}"><small>${esc(label)}</small><b>${tmHTML(at)}</b>${due && cd ? `<em class="zt-ram-cd">${esc(cd)}</em>` : ""}</div>`; };
-  return `<div class="zt-ram-tiles">${tile("suhoor", R.suhoorEnds, suhoorEnd(t.Fajr, S))}${tile("iftar", R.iftar, t.Maghrib)}</div>`;
+  // read aloud in full ("Suhūr ends 5:29 AM"): the words the card leaves out are there for screen readers (.vh)
+  const tile = (k, label, full, at) => {
+    const [tm, ap] = fmt12(at).split(" "), lab = full === label ? esc(label) : `<span aria-hidden="true">${esc(label)}</span><span class="vh">${esc(full)}</span>`;
+    return `<span class="zt-ram-t${rn.next === k ? " due" : ""}"><small>${lab}</small><b>${tm}<span class="vh"> ${ap}</span></b></span>`;
+  };
+  return `<span class="zt-ram-tiles">${tile("suhoor", R.suhoorShort, R.suhoorEnds, suhoorEnd(t.Fajr, S))}${tile("iftar", R.iftar, R.iftar, t.Maghrib)}</span>`;
 }
 function eidCardHTML(now) {
   const y = ramadanHijri(now)?.y, s = y ? fastsSummary(S, ramadanKeys(y, now)) : null;
@@ -118,12 +141,13 @@ export function ramadanLead(now = NOW(), key = todayKey()) {
     const c = committeeById(currentHijri().committee);
     return `<section class="zt-card zt-ram soft" data-f="ramadan"><p class="zt-ram-soft">${ic("moon")}<span>${esc(R.mayBegin(c?.short || R.committee))}</span></p></section>`;
   }
-  const cd = ramadanCountdown(now, rn), tag = phase === "evening" && rn.odd ? R.oddTag : "";
+  const cd = ramadanCountdown(now, rn), odd = phase === "evening" && rn.odd;
   const soft = phase === "evening" && info.eidMaybe ? `<p class="zt-ram-soft">${ic("moon")}<span>${esc(R.mayEid)}</span></p>` : "";
-  const tl = tiles(rn, now, cd);
-  return `<section class="zt-card zt-ram${phase === "evening" ? " night" : ""}${rn.odd && phase === "evening" ? " odd" : ""}" data-f="ramadan">
-    <div class="zt-ram-hd"><span class="zt-ram-k">${esc(kicker(rn))}</span>${previewOn() ? `<em class="zt-ram-pv">${esc(R.preview)}</em>` : ""}</div>
-    ${tag ? `<p class="zt-ram-tag">${esc(tag)}</p>` : ""}${soft}${tl}${fastRow(rn, key)}${tl ? `<p class="zt-ram-fine">${esc(R.followMasjid)}</p>` : ""}</section>${fitrCard(now, key)}`;
+  const tl = tiles(rn, now);
+  // compact: see above (the preview's tag sits on the card's edge, so it takes no line)
+  return `<section class="zt-card zt-ram${phase === "evening" ? " night" : ""}${odd ? " odd" : ""}" data-f="ramadan">
+    ${previewOn() ? `<em class="zt-ram-pv">${esc(R.preview)}</em>` : ""}<div class="zt-ram-hd"><span class="zt-ram-k"${odd ? ` title="${esc(R.oddTag)}"` : ""}>${esc(kicker(rn))}</span>${tl}</div>
+    ${soft}${fastRow(rn, key, tl ? nextLine(rn, cd) : "")}</section>${fitrCard(now, key)}`;
 }
 
 /* ---------- the reviewed cards (content module only) ---------- */
@@ -320,7 +344,7 @@ export function ramadanSettingsPage({ head, group, switchRow }) {
     switchRow({ icon: "moon", tone: "green", title: R.mode, sub: R.modeSub, key: "rm-mode", on, fn: "A.rmSet('mode')" }),
     ...(on ? [switchRow({ icon: "history", title: R.suhoorMargin, sub: m ? R.suhoorMarginOn(m) : R.suhoorMarginOff, key: "rm-margin", on: !!m, fn: "A.rmMargin()",
       extra: m ? `<div class="leadseg"><div class="seg" role="group" aria-label="${esc(R.suhoorMargin)}">${mins}</div></div>` : "" })] : []),
-  ], R.settingsLead)}${on ? group(R.remindersHead, [
+  ], `${R.settingsLead} ${R.followMasjid}`)}${on ? group(R.remindersHead, [
     switchRow({ icon: "sunrise", title: R.suhoorAlert, sub: m ? R.suhoorAlertSubMargin : R.suhoorAlertSub, key: "rm-suhoor", on: r.suhoorAlert, fn: "A.rmSet('suhoorAlert')" }),
     switchRow({ icon: "sun", title: R.iftarAlert, sub: R.iftarAlertSub, key: "rm-iftar", on: r.iftarAlert, fn: "A.rmSet('iftarAlert')" }),
     switchRow({ icon: "moon", title: R.oddNightsAlert, sub: R.oddNightsAlertSub, key: "rm-odd", on: r.oddNights, fn: "A.rmSet('oddNights')" }),

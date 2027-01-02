@@ -1,39 +1,63 @@
 /* Ramadan (views/ramadan.js): the calm card on Today, its sheets, the Make-ups card and the preview.
    Uses the Today tokens only (theme.css), so light and dark follow the app. */
 
-/* ---------- the card between the arch and the list ---------- */
-.zt-ram{margin:14px 0 0;padding:14px 16px 12px}
-.zt-ram-hd{display:flex;align-items:center;gap:8px;min-height:22px}
+/* ---------- the card between the arch and the list ----------
+   Compact (owner, 1 Jan 2027: "all the prayer times still show without any scrolling"): two short lines (views/ramadan.js),
+   the day with Suhūr and Iftār · the countdown with today's fast. With the card, the date line above Fajr sits closer. */
+.zt-ram{position:relative;margin:0;padding:8px 14px}
+.zt-lead > .zt-ram:first-child{margin-top:-6px} /* 6 px under the arch (the lead has 12) */
+.zt-lead .zt-ram + .zt-ldate{margin-top:4px}
+.zt-ram-hd{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-height:22px}
 .zt-ram-k{white-space:nowrap;font-size:var(--t-cap);font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-fg)}
 .zt-ram-pv{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);background:var(--neutral);border-radius:999px;padding:2px 7px}
-.zt-ram-t .zt-ram-cd{display:block;font-style:normal;font-size:var(--t-foot);font-weight:600;color:var(--gold-fg);font-variant-numeric:tabular-nums;margin-top:1px}
-.zt-ram-tag{font-size:var(--t-foot);color:var(--mute);margin-top:2px}
-.zt-ram-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.zt-ram-t{background:var(--neutral);border-radius:var(--r-m);padding:9px 12px 10px;min-width:0}
-.zt-ram-t small{display:block;font-size:var(--t-foot);color:var(--mute)}
-.zt-ram-t b{display:block;font-size:var(--t-title3);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.25;margin-top:1px}
-.zt-ram-t b small{display:inline;font-size:var(--t-foot);font-weight:600;color:var(--mute);margin-left:3px}
-.zt-ram-t.due{box-shadow:inset 0 0 0 1.5px var(--gold-dot)}
-.zt-ram-fine{font-size:12px;color:var(--faint);margin:9px 2px 0;line-height:1.35}
+/* the preview's tag sits on the card's top edge, so it never takes a line */
+.zt-ram > .zt-ram-pv{position:absolute;top:-9px;right:14px;line-height:14px;box-shadow:0 0 0 2px var(--bg)}
+/* Suhūr 5:29  Iftār 5:27 at the first line's end; the one due next in gold */
+.zt-ram-tiles{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 14px;margin-left:auto}
+.zt-ram-t{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}
+.zt-ram-t > small{font-size:var(--t-foot);color:var(--mute)}
+.zt-ram-t b{font-size:var(--t-body);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.25}
+.zt-ram-t.due > small,.zt-ram-t.due b{color:var(--gold-fg)}
+.zt-ram-t.due > small{font-weight:700}
 .zt-ram-soft{display:flex;align-items:flex-start;gap:8px;font-size:var(--t-sub);color:var(--ink);line-height:1.4;margin-top:6px}
+.zt-ram.soft{padding:12px 14px}
 .zt-ram.soft .zt-ram-soft{margin-top:0}
 .zt-ram-soft svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--acc2);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-/* today's fast */
-.zt-ram-fast{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-.zt-ram-fast .q{font-size:var(--t-foot);color:var(--mute);margin:0 2px 8px}
-.zt-ram-bs{display:flex;gap:10px}
-.zt-ram-b{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 10px;border-radius:var(--r-s);background:var(--neutral);color:var(--ink);font-size:var(--t-sub);font-weight:600;text-align:center;line-height:1.2}
+/* the second line: "Iftār in 2 h 14 min" and today's fast (two small buttons; after Maghrib the question; or what was
+   logged with Change) */
+.zt-ram-fast{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:32px;margin-top:5px}
+.zt-ram-nx{flex:1 1 auto;min-width:0;font-size:var(--t-foot);color:var(--mute);white-space:nowrap}
+.zt-ram-nx .zt-ram-cd{font-style:normal;font-weight:700;color:var(--gold-fg);font-variant-numeric:tabular-nums}
+.zt-ram-fast .q{flex:1 1 auto;font-size:var(--t-foot);color:var(--mute);margin:0}
+.zt-ram-bs{display:flex;gap:6px;flex:0 0 auto;margin-left:auto}
+.zt-ram-b{display:flex;align-items:center;justify-content:center;gap:5px;min-height:32px;min-width:52px;padding:0 12px;border-radius:999px;background:var(--neutral);color:var(--ink);font-size:var(--t-foot);font-weight:600;text-align:center;line-height:1.2;white-space:nowrap}
 .zt-ram-b.yes{background:var(--soft);color:var(--on-soft)}
-.zt-ram-b svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.zt-ram-fast.done{display:flex;align-items:center;gap:10px;padding-top:6px}
-.zt-ram-fast.done .l{flex:1;min-width:0;font-size:var(--t-sub);font-weight:500;color:var(--ink)}
-.zt-ram-fast.done .zt-link{min-height:40px}
-.zt-ram-st{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--neutral);color:var(--mute);flex:none}
+.zt-ram-b svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.zt-ram-lg{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0}
+.zt-ram-lg .l{min-width:0;font-size:var(--t-foot);font-weight:600;color:var(--ink)}
+.zt-ram-lg .zt-link{min-height:32px;padding:0 2px 0 6px;font-size:var(--t-foot)}
+.zt-ram-st{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--neutral);color:var(--mute);flex:none}
 .zt-ram-st.ok{background:var(--soft);color:var(--acc2)}
-.zt-ram-st svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.zt-ram-ex{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin:2px 2px 0 36px}
+.zt-ram-st svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.zt-ram-ex{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin:2px 0 0;justify-content:flex-end}
 .zt-ram-ex svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8}
+/* after Maghrib the question's Yes / No are words only */
+.zt-ram-fast.ev .zt-ram-b svg{display:none}
+.zt-ram-fast.ev .zt-ram-b{padding:0 10px;min-width:48px}
+/* words only screen readers hear ("Suhūr ends", "AM") */
+.zt-ram .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* narrow phones: "in 2 h 14 min" alone (the due time is the gold one above; screen readers still hear "Iftār"),
+   and a little tighter, so "Ramadan · Night 14" and both times stay on one line */
+@media (max-width:380px){
+  .zt-ram-nl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .zt-ram-k{letter-spacing:.06em}
+  .zt-ram-tiles{gap:2px 10px}
+  .zt-ram-hd{column-gap:8px}
+  .zt-ram-t b{font-size:var(--t-sub)}
+  .zt-ram-fast .q{font-size:12.5px}
+  .zt-ram-fast{column-gap:8px}
+}
 
 /* Eid day */
 .zt-ram.eid{padding:16px 18px 14px}

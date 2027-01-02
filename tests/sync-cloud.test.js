@@ -40,14 +40,15 @@ vi.mock("firebase/firestore", () => {
   const one = r => { const v = h.docs.get(r.path); return { exists: () => v !== undefined, data: () => v }; };
   const many = c => {
     let docs = list(c);
+    if (c.from) docs = docs.filter(d => d.id >= c.from);
     if (c.desc) docs = docs.reverse();
     if (c.lim) docs = docs.slice(0, c.lim);
     return { docs, forEach: f => docs.forEach(f) };
   };
   return {
     initializeFirestore: () => ({}), doc: ref, collection: ref,
-    documentId: () => "__id__", orderBy: (f, dir) => ({ orderBy: f, dir }), limit: n => ({ limit: n }),
-    query: (c, ...parts) => { const q = { ...c }; for (const p of parts) { if (p.dir === "desc") q.desc = true; if (p.limit) q.lim = p.limit; } h.queries.push(q); return q; },
+    documentId: () => "__id__", orderBy: (f, dir) => ({ orderBy: f, dir }), limit: n => ({ limit: n }), where: (f, op, v) => ({ where: [f, op, v] }),
+    query: (c, ...parts) => { const q = { ...c }; for (const p of parts) { if (p.dir === "desc") q.desc = true; if (p.limit) q.lim = p.limit; if (p.where) q.from = p.where[2]; } h.queries.push(q); return q; },
     // the cache answers (offline: empty); sync must never take that for the cloud's copy
     async getDoc(r) { h.reads++; return h.offline ? { exists: () => false, data: () => undefined } : one(r); },
     async getDocs(c) { h.reads++; return h.offline ? { docs: [], forEach() {} } : many(c); },
@@ -267,16 +268,18 @@ describe("reader progress syncs quietly (finding 10)", () => {
 });
 
 describe("the Hijri committee (finding 11)", () => {
-  it("reads only its newest months, keeps older ones cached, and refreshes at most every 12 h", async () => {
+  it("reads only its recent months, keeps older ones cached, and refreshes at most every 12 h", async () => {
     const a = await phone();
     a.use();
     const { storeCommittee, committeeData } = await import("../src/hijri-committees.js"); // the instance cloud.js uses
     const { setHijriSource } = await import("../src/hijri.js");
     h.docs.set("hijriCommittees/chc", { name: "CHC", editors: [] });
-    for (const m of ["1447-09", "1447-10", "1448-04", "1448-05", "1448-06"]) h.docs.set(`hijriCommittees/chc/months/${m}`, { startDate: "2026-10-12", note: "" });
+    for (const m of ["1447-09", "1447-10", "1448-04", "1448-05", "1448-06", "1448-07"]) h.docs.set(`hijriCommittees/chc/months/${m}`, { startDate: "2026-10-12", note: "" });
     storeCommittee("chc", [{ id: "1447-09", startDate: "2026-02-18" }], () => ({ y: 1, m: 1, d: 1 }), 1);
-    expect(await a.mod.refreshHijriCommittee("chc")).toBe(true);
-    expect(h.queries.at(-1)).toMatchObject({ desc: true, lim: a.mod.HIJRI_MONTHS });
+    // 1 Nov 2026 is 21 Jumādā I 1448 (calculated): from last month on (an ascending id range: no index needed)
+    expect(await a.mod.refreshHijriCommittee("chc", +new Date(2026, 10, 1))).toBe(true);
+    expect(h.queries.at(-1)).toMatchObject({ from: "1448-04", lim: a.mod.HIJRI_MONTHS });
+    expect(h.queries.at(-1).desc).toBeUndefined();
     expect(Object.keys(committeeData("chc").months).sort()).toEqual(["1447-09", "1448-04", "1448-05", "1448-06"]);
     setHijriSource(() => ({ method: "committee", committee: "chc" }));
     const q = h.queries.length;
