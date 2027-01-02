@@ -55,6 +55,8 @@
 	<true/>
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Zad uses the camera only if you choose Take Photo to attach a picture to a problem report.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks Zad when the app lock is on.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

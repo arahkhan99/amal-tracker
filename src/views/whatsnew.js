@@ -4,7 +4,7 @@
  * update shows it once on the new phone, and never again after Continue.
  * The rule and the markup are here (no DOM, so tests can use them); views/onboarding.js draws it in #v-onboard. */
 import { esc } from "../util.js";
-import { WHATS_NEW as W } from "../strings.js";
+import { WHATS_NEW as W, FEEDBACK } from "../strings.js";
 
 /** Bump only for a change big enough to explain again. */
 export const WHATS_NEW_ID = "redesign-2026-11";
@@ -53,7 +53,8 @@ const NOTE_ICON = [
 export function notesBody(N) {
   const rows = N.lines.map((t, i) => `<div class="wn-row"><span class="ob-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${NOTE_ICON[i] || NOTE_ICON[0]}</svg></span><span class="t">${esc(t)}</span></div>`).join("");
   return `<div class="sh wn-sh"><h3>${esc(N.title)}</h3><div class="wn-rows">${rows}</div>
-    <div class="cta"><button class="btn primary" data-f="notes-ok" onclick="A.closeSheet()">${esc(N.cont)}</button></div></div>`;
+    <div class="cta"><button class="btn primary" data-f="notes-ok" onclick="A.closeSheet()">${esc(N.cont)}</button></div>
+    <button type="button" class="fb-rep" data-f="notes-report" onclick="A.reportProblem()"><span>${esc(FEEDBACK.whatsNewReport)}</span></button></div>`;
 }
 
 // one small outline icon per line: Today's two parts, the calendar, Read, one-tap logging

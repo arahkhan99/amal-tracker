@@ -39,7 +39,7 @@ import { plusPage, PLUS_PAGE_SHOWN } from "./plus.js";
 import { goalOf } from "../quran-goal.js";
 import { goalSummary } from "./quran-goal.js";
 import { QGOAL } from "../strings.js";
-import { UPDATE_NOTES } from "../strings.js";
+import { UPDATE_NOTES, FEEDBACK } from "../strings.js";
 import { bandHead, bandCover } from "../band.js";
 // Ramadan (views/ramadan.js): its page from the middle of Shaʿbān until Eid, and the hidden preview in About
 import { ramadanSettingsShown, ramadanSettingsPage, ramadanSettingsValue, previewUnlocked, previewValue } from "./ramadan.js";
@@ -83,6 +83,7 @@ const P = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   userx: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 8l5 5M22 8l-5 5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/>',
+  alert: '<path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5M12 17v.01"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17v.01"/>',
   file: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>',
@@ -811,7 +812,7 @@ function dataPage() {
 function aboutPage() {
   return `${head(X.pages.about)}<section class="sgroup"><div class="card scard"><div class="why"><small>${esc(T.whyZad.toUpperCase())}</small><p>${esc(APP.mission)}</p></div>
     <div class="srow"><div class="srow-main static hv" data-f="version" onclick="A.rmVersionTap()">${tile("info", "grey")}<span class="t"><b>${esc(APP.name)}</b></span><span class="val full">${esc(APP.version(APP_VERSION))}</span></div></div>
-    ${navRow({ icon: "list", title: UPDATE_NOTES.row, onclick: "A.updateNotes()", id: "notesRow" })}${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}
+    ${navRow({ icon: "list", title: UPDATE_NOTES.row, onclick: "A.updateNotes()", id: "notesRow" })}${navRow({ icon: "alert", title: FEEDBACK.problemRow, onclick: "A.reportProblem()", id: "problemRowAbout" })}${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}
     ${previewUnlocked() ? navRow({ icon: "moon", tone: "grey", title: RAMADAN.previewRow, sub: RAMADAN.previewSub, value: previewValue(), onclick: "A.rmPreviewSheet()", id: "rmPreviewRow" }) : ""}</div>
     <p class="sfoot center">${esc(APP.madeWithCare)}</p></section><div class="space"></div>`;
 }

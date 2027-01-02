@@ -117,16 +117,17 @@ service cloud.firestore {
      * In-app feedback and "Report a mistake" (src/feedback.js buildPayload, cloud.sendFeedback). Signed-in users can
      * create one document at a time and never change one. They can read and delete only their own, so "Delete
      * account" can find and remove them. The team reads them in the Firebase console (the console bypasses these
-     * rules). The limits are the app's own (feedback.js LIMITS, ITEM_ID, validEmail); every app version sends this
-     * same shape. Not possible here: a limit on how many a user sends (rules can't count documents; that would need
+     * rules). The limits are the app's own (feedback.js LIMITS, ITEM_ID, validEmail, validShot). The optional
+     * screenshot field came later (Jan 2027): rules without it refuse such a document, and the app then sends it
+     * again without the screenshot (feedback.js sendWithFallback). Not possible here: a limit on how many a user sends (rules can't count documents; that would need
      * a counter document updated with every send, or a Cloud Function).
      */
     function validFeedback() {
       let d = request.resource.data;
       let parts = d.get('parts', []);
-      return d.size() <= 11
+      return d.size() <= 12
         && d.keys().hasOnly(['type', 'message', 'itemId', 'itemTitle', 'parts', 'email',
-                             'appVersion', 'platform', 'device', 'createdAt', 'uid'])
+                             'appVersion', 'platform', 'device', 'screenshot', 'createdAt', 'uid'])
         && d.keys().hasAll(['type', 'message', 'createdAt', 'uid'])
         && d.uid == request.auth.uid
         && d.createdAt == request.time
@@ -145,7 +146,11 @@ service cloud.firestore {
         && (!('email' in d) || (d.email is string && d.email.size() <= 254 && d.email.matches('^[^\\s@]+@[^\\s@]+[.][^\\s@]+$')))
         && (!('appVersion' in d) || (d.appVersion is string && d.appVersion.size() <= 20))
         && (!('platform' in d) || (d.platform is string && d.platform in ['android', 'ios', 'web']))
-        && (!('device' in d) || (d.device is string && d.device.size() <= 80));
+        && (!('device' in d) || (d.device is string && d.device.size() <= 80))
+        // a screenshot the person attached (Report a problem): a JPEG data URL made small on the phone
+        // (feedback.js shrinkShot, LIMITS.shot), so the document stays far under Firestore's 1 MB
+        && (!('screenshot' in d) || (d.screenshot is string && d.screenshot.size() <= 350000
+                                     && d.screenshot.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}')));
     }
     match /feedback/{id} {
       allow create: if request.auth != null && validFeedback();

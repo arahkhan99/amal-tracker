@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What the FileProvider (${applicationId}.fileprovider) may hand to other apps. Only the app's cache: the backup
-     file shared from Settings (src/platform.js saveFile writes it to Directory.Cache, then @capacitor/share).
+     file shared from Settings (src/platform.js saveFile writes it to Directory.Cache, then @capacitor/share) and a
+     signed-out problem report's screenshot (src/views/feedback.js, zad-screenshot.jpg, then @capacitor/share).
      No external storage root (review C6). Capacitor's camera capture for <input type="file" capture> would need
-     external-files-path Pictures, but the app's only file input is the JSON import (no capture). -->
+     external-files-path Pictures, but the app's file inputs (the JSON import, the screenshot picker) have no capture. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="my_cache_images" path="." />
 </paths>
