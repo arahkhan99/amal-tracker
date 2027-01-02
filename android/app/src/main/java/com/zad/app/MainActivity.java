@@ -2,6 +2,7 @@ package com.zad.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -11,8 +12,17 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ZadWidgetsPlugin.class);
         // Local plugin: the phone's text size for Text size → Match phone (and the WebView's text zoom held at 100 %)
         registerPlugin(ZadTextPlugin.class);
+        // Local plugin: the volume buttons count in the tasbīḥ counter, only while it is open (dispatchKeyEvent)
+        registerPlugin(ZadVolumePlugin.class);
         forgetHandledLaunch(savedInstanceState);
         super.onCreate(savedInstanceState);
+    }
+
+    /** The volume buttons go to the tasbīḥ counter while it has asked for them (ZadVolumePlugin), else as usual. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (ZadVolumePlugin.handle(event)) return true;
+        return super.dispatchKeyEvent(event);
     }
 
     /**

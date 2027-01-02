@@ -24,7 +24,9 @@
  *   so the counter, the list, shape(), the widgets (their snapshot carries each step's target), goals and Provisions
  *   all follow. Tasbīḥ Fāṭimah is fixed (fixed: true) at 33 · 33 · 34: its number is the ḥadīth's, so no amount is
  *   offered for it and any stored one is dropped. Changing an amount keeps the counts (where the counter stands is
- *   worked out from them); like a custom tasbīḥ's changed target, it re-counts earlier days too.
+ *   worked out from them) and re-counts today only: each day keeps the amounts it was said at (day.tba, below), so a
+ *   past day's Provisions never change with a later amount (owner, 1 Jan 2027: "if it changes something, then let's
+ *   not change it"). The same for a custom tasbīḥ's changed target or rounds.
  *   The Arabic, transliteration and translation are not here: src/tools/data/tasbih.js, by unit.
  *
  * WHERE THE COUNTS LIVE (the day log, so they sync with it and stay small)
@@ -32,6 +34,14 @@
  *                                       A unit undone back to 0 stays, as 0, so a merge can't bring its count back.
  *   S.days[key].tbu = ms                when tb last changed: tb's own clock for the merge (day.u moves too, so an
  *                                       older app version, which merges whole days by u, still takes the new counts).
+ *   S.days[key].tba = { "<unit>": n | [n, rounds] }   the amounts in effect that day (1 Jan 2027), for the units in
+ *                                       tb only: a preset step only when not its default (Durūd 300), a custom tasbīḥ
+ *                                       always (n its target, [n, rounds] with rounds over 1, 0 a free count). Written
+ *                                       with every count (addCount, from the settings of the moment) and when an
+ *                                       amount changes while that day is today (stampAmounts). {} = every preset at
+ *                                       its default. A day from before tba (no field) goes by the current settings.
+ *                                       amountsOn / defsOn: a PAST day (before today's tasbīḥ day) by its tba; today
+ *                                       and later by the settings.
  *   Counts add up over the day: a second Tasbīḥ Fāṭimah takes fatimah.subhan to 66, and so on. Where the counter is
  *   (which step, how far) is worked out from the counts alone (positionOf), so the counter, the list, a widget and
  *   another phone all agree without a stored position. The only stored place is settings.tasbih.last.
@@ -45,7 +55,9 @@
  *   phones offline: neither phone's dhikr is lost); with equal stamps the higher count per unit. Not "max per unit"
  *   always: Undo lowers a count, and the cloud still holds the count from before the Undo, which max would put back.
  *   Two phones counting the same unit offline on the same day: the later phone's count of that unit wins (counts
- *   can't be summed without a count per phone, which isn't worth its size).
+ *   can't be summed without a count per phone, which isn't worth its size). tba goes whole with the later tbu (an
+ *   amount stamp bumps tbu too); with equal stamps the two are joined, the higher number per unit (symmetric). A copy
+ *   without tba (an older version) beside one with it: the later tbu's, as for the counts.
  *
  * SETTINGS: S.settings.tasbih (synced with the other settings, whole, from the side saved last: store.mergeCore;
  *   settingsOf fills the defaults; setSettings keeps fields it doesn't know, so a newer version's survive this one)
@@ -54,14 +66,18 @@
  *     amounts: { "<unit>": n },                                // how many: only AMOUNT_UNITS, only if not the default
  *     hideName: bool,                                          // widgets / notifications show "Tasbīḥ 21/33"
  *     notify: bool,                                            // Android: count from an ongoing notification
+ *     volume: bool,                                            // count with the volume buttons while the counter is
+ *                                                              // open (on unless switched off; the app only)
+ *     remind: "HH:MM" | null,                                  // a daily "Tasbīḥ" reminder (src/notify.js, ids 8000+)
  *     last: { id, step } | null }                              // the counter last used; step: a step chosen by hand
  *
- * PROVISIONS (setsDone; owner agreed 31 Dec 2026 — STILL NEEDS THE SCHOLAR'S OK):
+ * PROVISIONS (setsDone; owner agreed 31 Dec 2026 and approved it on 1 Jan 2027, with no minimum amount: a step set to
+ *   any number, even 1, counts once said that many times):
  *   a finished set is one good deed, inside the good deeds' daily cap (points.js, deeds cap 10): Tasbīḥ Fāṭimah = 1;
  *   each of the three tasbīḥāt = 1 each, once said its chosen number of times (100 unless changed: Durūd at 300 counts
  *   at 300, Istighfār at 70 at 70); Lā ilāha illallāh = 1 at its chosen number (100 unless changed); a custom tasbīḥ
  *   = 1 once target × rounds is reached (a free count never counts). Partial counts don't count; the same set twice a
- *   day counts once.
+ *   day counts once. A past day counts at its own amounts (day.tba).
  *   Counts on excused days too (dhikr). The after-ṣalāh tasbīḥ stays in After ṣalāh and is not counted here.
  * ---------------------------------------------------------------------------------------------------------------
  */
@@ -102,7 +118,9 @@ export const cleanAmount = v => (Number.isInteger(v) && v >= 1 && v <= MAX_AMOUN
 export const GENERIC_NAME = "Tasbīḥ";
 
 /* ---------- settings ---------- */
-export const DEFAULT_SETTINGS = Object.freeze({ custom: [], amounts: Object.freeze({}), style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, last: null });
+export const DEFAULT_SETTINGS = Object.freeze({ custom: [], amounts: Object.freeze({}), style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, volume: true, remind: null, last: null });
+/** A reminder time "HH:MM" (24 h), else null. */
+export const cleanTime = v => (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
 const STYLES = ["dots", "wood"], VIBRATE = ["every", "round", "off"];
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const isId = v => typeof v === "string" && /^[a-z0-9]{1,16}$/.test(v);
@@ -134,10 +152,12 @@ export function settingsOf(S) {
     keepAwake: r.keepAwake !== false,
     hideName: r.hideName === true,
     notify: r.notify === true,
+    volume: r.volume !== false,
+    remind: cleanTime(r.remind),
     last,
   };
 }
-const KNOWN = ["custom", "amounts", "style", "night", "vibrate", "sound", "keepAwake", "hideName", "notify", "last"];
+const KNOWN = ["custom", "amounts", "style", "night", "vibrate", "sound", "keepAwake", "hideName", "notify", "volume", "remind", "last"];
 /**
  * Change settings.tasbih (merged into the current, cleaned). Fields this version doesn't know are kept as they are, so
  * a setting added by a newer version (on another phone, synced here) isn't lost when this one changes another. Caller
@@ -155,14 +175,105 @@ export function setSettings(S, patch) {
 export const amountOf = (S, unit) => settingsOf(S).amounts[unit] ?? defaultAmount(unit);
 /**
  * Choose how many times a preset step (AMOUNT_UNITS) is said; n null (or the default) goes back to the default.
- * Today's counts stay. Returns the number now in force, or null for a unit that can't be changed. Caller saves.
+ * Today's counts stay. opts.key: today's tasbīḥ day, whose stored amounts (day.tba) follow the change; past days keep
+ * theirs. Returns the number now in force, or null for a unit that can't be changed. Caller saves.
  */
-export function setAmount(S, unit, n) {
+export function setAmount(S, unit, n, { key = null, now = Date.now() } = {}) {
   if (!AMOUNT_UNITS.includes(unit)) return null;
   const amounts = { ...settingsOf(S).amounts }, v = cleanAmount(n);
   if (v && v !== defaultAmount(unit)) amounts[unit] = v; else delete amounts[unit];
+  keepAmounts(S);
   setSettings(S, { amounts });
+  if (key) stampAmounts(S, key, now);
   return amountOf(S, unit);
+}
+
+/* ---------- the amounts a day was said at (day.tba, see the header) ---------- */
+/** What a day keeps for `unit` under settings `st`: undefined (a preset step at its default, an unknown unit). */
+function amountNow(st, unit) {
+  if (AMOUNT_UNITS.includes(unit)) return st.amounts[unit];
+  const c = unit.startsWith("c-") ? st.custom.find(x => `c-${x.id}` === unit) : null;
+  if (!c) return undefined;
+  return !c.target ? 0 : c.rounds > 1 ? [c.target, c.rounds] : c.target;
+}
+/** day.tba for counts `tb` under the current settings (only the units counted; sorted, so copies compare equal). */
+function amountsNow(S, tb) {
+  const st = settingsOf(S), out = {};
+  for (const u of Object.keys(isObj(tb) ? tb : {}).sort()) { const v = amountNow(st, u); if (v !== undefined) out[u] = v; }
+  return out;
+}
+/** One stored amount cleaned: a whole number 1–MAX_AMOUNT, 0 (a free count), [n, rounds 2–MAX_ROUNDS]; else undefined. */
+function cleanTbaValue(v) {
+  if (v === 0) return 0;
+  if (cleanAmount(v)) return v;
+  if (Array.isArray(v) && v.length === 2 && cleanAmount(v[0]) && Number.isInteger(v[1]) && v[1] >= 1 && v[1] <= MAX_ROUNDS) return v[1] > 1 ? [v[0], v[1]] : v[0];
+  return undefined;
+}
+/** A day's stored amounts (a cleaned copy), or null when it has none (a day from before tba, or not a day). */
+export function tbaOf(day) {
+  if (!isObj(day?.tba)) return null;
+  const out = {};
+  for (const u of Object.keys(day.tba).sort()) { const v = cleanTbaValue(day.tba[u]); if (v !== undefined) out[u] = v; }
+  return out;
+}
+/**
+ * Day `key`'s stored amounts set from the current settings (for the units it has counts of; nothing when it has
+ * none). Used when an amount or a custom target changes while `key` is today. A change stamps tbu and u, so the
+ * merge carries it to the other phone. Returns whether it changed. Caller saves.
+ */
+export function stampAmounts(S, key, now = Date.now()) {
+  const day = S?.days?.[key];
+  if (!isObj(day) || !isObj(day.tb)) return false;
+  const next = amountsNow(S, day.tb);
+  if (isObj(day.tba) && canon(tbaOf(day)) === canon(next)) return false;
+  day.tba = next; day.tbu = now; day.u = now;
+  return true;
+}
+/**
+ * Before an amount or a custom target changes: every day with counts but no stored amounts (from before tba) keeps
+ * the amounts of the moment, the ones it has been counted at so far, so the change doesn't re-count it. No stamp:
+ * the merge keeps it beside a copy without (equal tbu: joined). Caller saves.
+ */
+export function keepAmounts(S) {
+  for (const day of Object.values(S?.days || {})) if (isObj(day) && isObj(day.tb) && !isObj(day.tba)) day.tba = amountsNow(S, day.tb);
+}
+/** The amounts and the custom targets as one string (provisions.scoringSig: a change is a scoring change). */
+export function amountsSig(S) {
+  const st = settingsOf(S);
+  return JSON.stringify([Object.entries(st.amounts), st.custom.map(c => [c.id, c.target, c.rounds])]);
+}
+/** Whether `key` is before today's tasbīḥ day (dayKey at `now`): a past day, which goes by its own amounts. */
+export function isPastDay(S, key, now = new Date()) {
+  const d = now instanceof Date ? now : new Date(now);
+  return key < dkey(addDays(d, -1)) || key < dayKey(S, d);
+}
+/**
+ * The amounts day `key` goes by: its stored ones (tbaOf) when it is a past day that has them, else null (the current
+ * settings: today, a later day, a day from before tba).
+ */
+export function amountsOn(S, key, now = new Date()) {
+  const a = tbaOf(S?.days?.[key]);
+  return a && isPastDay(S, key, now) ? a : null;
+}
+/** A def with a day's amounts `a` (amountsOn) laid over: a preset's steps at a[unit] or their default, a custom's. */
+function withAmounts(def, a) {
+  if (!a) return def;
+  if (def.custom) {
+    const u = def.steps[0].unit;
+    if (!(u in a)) return def; // not counted that day: its count is 0 whatever the target
+    const v = a[u], t = Array.isArray(v) ? v[0] : v || null, r = Array.isArray(v) ? v[1] : 1;
+    return { ...def, free: !t, steps: [{ ...def.steps[0], target: t, rounds: t ? r : 1 }] };
+  }
+  const base = PRESETS.find(p => p.id === def.id) || def;
+  return { ...def, steps: base.steps.map(s => ({ ...s, target: cleanAmount(a[s.unit]) || s.target })) };
+}
+/**
+ * Tasbīḥ `id` as day `key` counts it: a past day at its own amounts (day.tba), today at the settings' (defOf). For
+ * positionOf / setsDone on another day than today. null if unknown.
+ */
+export function defOn(S, id, key, now = new Date()) {
+  const def = defOf(S, id);
+  return def && withAmounts(def, amountsOn(S, key, now));
 }
 
 /* ---------- the tasbīḥāt ---------- */
@@ -211,6 +322,7 @@ export function dayKey(S, now = new Date()) {
 }
 
 /* ---------- counts ---------- */
+const canon = tb => JSON.stringify(Object.keys(tb || {}).sort().map(k => [k, tb[k]]));
 const cleanCount = v => (Number.isFinite(v) && v > 0 ? Math.min(1e7, Math.floor(v)) : 0);
 /** A day's counts { unit: n } (a cleaned copy; {} when none). */
 export function countsFor(S, key) {
@@ -220,7 +332,8 @@ export function countsFor(S, key) {
 }
 /**
  * Add `delta` (+1 a tap, −1 an Undo) to a unit's count for day `key`. Never below 0; an Undo of a unit with no count
- * changes nothing (and creates no day record). Stamps tbu and u. Returns the new count. Caller saves.
+ * changes nothing (and creates no day record). Stamps tbu and u, and keeps the unit's amount of the moment in tba
+ * (a day without tba gets every counted unit's). Returns the new count. Caller saves.
  */
 export function addCount(S, unit, delta, key, now = Date.now()) {
   if (typeof unit !== "string" || !unit || !Number.isFinite(delta) || !delta) return countsFor(S, key)[unit] || 0;
@@ -230,6 +343,11 @@ export function addCount(S, unit, delta, key, now = Date.now()) {
   const day = (S.days[key] ||= { prayers: {}, amal: {}, note: "" });
   const n = Math.max(0, (had || 0) + Math.trunc(delta));
   day.tb = { ...(isObj(day.tb) ? day.tb : {}), [unit]: n };
+  if (isObj(day.tba)) {
+    const a = tbaOf(day), v = amountNow(settingsOf(S), unit);
+    if (v === undefined) delete a[unit]; else a[unit] = v;
+    day.tba = a;
+  } else day.tba = amountsNow(S, day.tb);
   day.tbu = now;
   day.u = now;
   return n;
@@ -362,22 +480,24 @@ export function restoreCounts(S, changes, { key, now = Date.now() } = {}) {
 
 /* ---------- Provisions ---------- */
 /**
- * The finished sets that count as good deeds on day `key` (see the header; scholar to confirm), each at most once:
- * "fatimah", "three.kalimah", "three.durud", "three.istighfar", "tahlil", "c-<id>". Deleted custom tasbīḥāt still
- * count on the days they were said. Pure.
+ * The finished sets that count as good deeds on day `key` (see the header), each at most once: "fatimah",
+ * "three.kalimah", "three.durud", "three.istighfar", "tahlil", "c-<id>". Deleted custom tasbīḥāt still count on the
+ * days they were said. A past day counts at its own amounts (day.tba: amountsOn), today at the settings'. `now`: for
+ * which day is today (default the clock). Pure otherwise.
  */
-export function setsDone(S, key) {
+export function setsDone(S, key, now = new Date()) {
   const c = countsFor(S, key), out = [];
   if (!Object.keys(c).length) return out;
-  for (const p of presetDefs(S)) { // at the chosen amounts
+  const a = amountsOn(S, key, now);
+  for (const p of presetDefs(S).map(d => withAmounts(d, a))) { // at the chosen amounts (that day's)
     const done = s => (c[s.unit] || 0) >= s.target * s.rounds;
     if (p.counts === "step") { for (const s of p.steps) if (done(s)) out.push(s.unit); }
     else if (p.steps.every(done)) out.push(p.id);
   }
   for (const cu of settingsOf(S).custom) {
-    if (!cu.target) continue;
-    const u = `c-${cu.id}`;
-    if ((c[u] || 0) >= cu.target * cu.rounds) out.push(u);
+    const s = withAmounts(customDef(cu), a).steps[0];
+    if (!s.target) continue;
+    if ((c[s.unit] || 0) >= s.target * s.rounds) out.push(s.unit);
   }
   return out;
 }
@@ -392,10 +512,23 @@ export function doneName(S, id) {
 }
 
 /* ---------- merge ---------- */
-const canon = tb => JSON.stringify(Object.keys(tb || {}).sort().map(k => [k, tb[k]]));
+/** A stored amount's size, to pick the higher of two (n, or n × rounds; a free count 0). */
+const tbaSize = v => (Array.isArray(v) ? v[0] * v[1] : v);
+/** Two days' stored amounts with equal stamps: every unit of both, the higher amount where both have one (symmetric). */
+function joinTba(x, y) {
+  if (!x || !y) return x || y || null;
+  const out = {};
+  for (const u of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) {
+    if (!(u in x) || !(u in y)) { out[u] = u in x ? x[u] : y[u]; continue; }
+    const sx = tbaSize(x[u]), sy = tbaSize(y[u]);
+    out[u] = sx !== sy ? (sx > sy ? x[u] : y[u]) : JSON.stringify(x[u]) >= JSON.stringify(y[u]) ? x[u] : y[u];
+  }
+  return out;
+}
 /**
- * Two copies of a day's counts joined (see the header): { tb, tbu }, or null when neither copy has any. Symmetric:
- * mergeTb(a, b) and mergeTb(b, a) give the same, so two phones merging the same copies agree.
+ * Two copies of a day's counts joined (see the header): { tb, tbu, tba? }, or null when neither copy has any.
+ * Symmetric: mergeTb(a, b) and mergeTb(b, a) give the same, so two phones merging the same copies agree. tba (the
+ * day's amounts) is the later tbu's copy (with equal stamps both joined); left out when that copy has none.
  */
 export function mergeTb(a, b) {
   const ta = isObj(a?.tb) ? a.tb : null, tb = isObj(b?.tb) ? b.tb : null;
@@ -405,10 +538,14 @@ export function mergeTb(a, b) {
     const x = ta && u in ta ? cleanCount(ta[u]) : null, y = tb && u in tb ? cleanCount(tb[u]) : null;
     out[u] = x == null ? y : y == null ? x : ua > ub ? x : ub > ua ? y : Math.max(x, y);
   }
-  return { tb: out, tbu: Math.max(ua, ub) };
+  // a copy with no counts has no say in the amounts either
+  const xa = ta ? tbaOf(a) : null, xb = tb ? tbaOf(b) : null;
+  const tba = !ta ? xb : !tb ? xa : ua > ub ? xa : ub > ua ? xb : joinTba(xa, xb);
+  return tba ? { tb: out, tbu: Math.max(ua, ub), tba } : { tb: out, tbu: Math.max(ua, ub) };
 }
-/** Whether a merged { tb, tbu } differs from what day `d` holds. */
-export const tbChanged = (d, m) => !!m && (canon(m.tb) !== canon(isObj(d?.tb) ? d.tb : null) || m.tbu !== (Number(d?.tbu) || 0));
+/** Whether a merged { tb, tbu, tba? } differs from what day `d` holds. */
+export const tbChanged = (d, m) => !!m && (canon(m.tb) !== canon(isObj(d?.tb) ? d.tb : null) || m.tbu !== (Number(d?.tbu) || 0)
+  || !!m.tba !== !!tbaOf(d) || canon(m.tba) !== canon(tbaOf(d)));
 
 /* ---------- custom tasbīḥāt ---------- */
 const newId = () => (Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).replace(/[^a-z0-9]/g, "");
@@ -421,11 +558,16 @@ export function addCustom(S, { name, ar, target, rounds, goal } = {}, id = newId
   setSettings(S, { custom: [...st.custom, c] });
   return `c-${c.id}`;
 }
-/** Change a custom tasbīḥ (by def id). A changed target or rounds re-counts its earlier days too (pure function). */
-export function updateCustom(S, defId, patch) {
+/**
+ * Change a custom tasbīḥ (by def id). A changed target or rounds re-counts today only (opts.key: today's tasbīḥ day,
+ * whose stored amounts follow, as setAmount); past days keep the amounts they were said at (day.tba).
+ */
+export function updateCustom(S, defId, patch, { key = null, now = Date.now() } = {}) {
   const st = settingsOf(S);
   const custom = st.custom.map(c => (`c-${c.id}` === defId && !c.del ? cleanCustom({ ...c, ...patch, id: c.id }) : c));
+  keepAmounts(S);
   setSettings(S, { custom });
+  if (key) stampAmounts(S, key, now);
   return custom.some(c => `c-${c.id}` === defId);
 }
 /** Delete a custom tasbīḥ: hidden everywhere, kept (name, target, rounds) so the days it was said still count. */

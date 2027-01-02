@@ -13,6 +13,7 @@ import { recordLevel, defaultProvisions } from "./store.js";
 import { madhhabOf } from "./rules/madhhab.js";
 import { daysBetween, parseKey } from "./util.js";
 import { WEEK_START } from "./times.js";
+import { amountsSig } from "./tasbih.js";
 
 /** Days of use before the one-time Home offer (P3). */
 export const OFFER_AFTER_DAYS = 7;
@@ -69,11 +70,13 @@ export function dismissOffer(S) {
 
 /**
  * What decides how the history is counted, besides the log itself: "Prayer at home counts in full" (also set
- * by choosing sister), the weights version, the madhhab (which sunnah / Witr count) and the install day.
+ * by choosing sister), the weights version, the madhhab (which sunnah / Witr count), the install day, and the tasbīḥ
+ * amounts and custom targets (tasbih.amountsSig): a changed amount re-counts today (and any day from before days kept
+ * their amounts, day.tba), so it is recorded silently, never shown as a level-up. Past days with tba don't move.
  */
 export function scoringSig(S) {
   const p = set(S);
-  return [p.homeFull ? 1 : 0, p.weights || "", madhhabOf(S), S?.createdKey || ""].join("|");
+  return [p.homeFull ? 1 : 0, p.weights || "", madhhabOf(S), S?.createdKey || "", amountsSig(S)].join("|");
 }
 
 let memo = null;

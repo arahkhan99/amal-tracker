@@ -27,14 +27,28 @@ describe("tasbīḥ texts", () => {
     expect(durud.note).toMatch(/short durud was chosen \(7 Nov 2026\)/);
     same(TASBIH_TEXT["three.durud"], durud);
   });
-  it("the third kalimah and Lā ilāha illallāh are not supplied yet: null, so the counter shows the name", () => {
-    for (const u of ["three.kalimah", "tahlil"]) expect(TASBIH_TEXT[u]).toEqual({ ar: null, transliteration: null, translation: null });
+  it("Lā ilāha illallāh: the opening words of TAHLIL (the after-ṣalāh tasbīḥ's 4th part), sliced, never retyped", () => {
+    const p = AFTER_SALAH.find(it => it.id === "tasbih").parts[3];
+    expect(p.name).toBe("To make 100");
+    const t = TASBIH_TEXT.tahlil;
+    expect(p.ar.startsWith(t.ar + " ")).toBe(true);
+    expect(t.ar.split(" ")).toHaveLength(4);
+    expect(p.transliteration.startsWith(t.transliteration + " ")).toBe(true);
+    expect(t.transliteration).toBe("La ilaha illallahu");
+    expect(p.translation.startsWith(t.translation + ",")).toBe(true);
+    expect(t.translation).toBe("There is no god but Allah");
+  });
+  it("the third kalimah: the owner's Arabic (1 Jan 2027), exactly; no transliteration or translation given", () => {
+    // an escaped copy made by reading the owner's file (not typed), so a change to the data file shows here
+    const OWNER = "سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَٰهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ الْعَلِيِّ الْعَظِيمِ";
+    expect(TASBIH_TEXT["three.kalimah"]).toEqual({ ar: OWNER, transliteration: null, translation: null });
+    expect(Buffer.byteLength(OWNER)).toBe(287);
     expect(textOf("nope")).toEqual({ ar: null, transliteration: null, translation: null });
     expect(textOf("c-abc", "x")).toEqual({ ar: "x", transliteration: null, translation: null });
   });
-  it("no Arabic is typed in the tasbīḥ files (texts only by reference)", () => {
+  it("no Arabic is typed in the tasbīḥ files (texts only by reference; the owner's third kalimah the one exception)", () => {
     for (const f of ["src/tasbih.js", "src/tools/data/tasbih.js", "src/views/tools/tasbih.js", "src/css/tasbih.css"]) {
-      expect(ARABIC.test(readFileSync(f, "utf8")), f).toBe(false);
+      expect(ARABIC.test(readFileSync(f, "utf8").replace(TASBIH_TEXT["three.kalimah"].ar, "")), f).toBe(false);
     }
   });
 });

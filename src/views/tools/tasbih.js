@@ -11,6 +11,9 @@
  *   goal"), 100-bead rings for 100-count steps, pocket lock (press and hold to unlock), the undo toast after a double tap.
  * - Counted on your own (1 Jan 2027): "Counted on your own?" under the tap pad (Mark <step> done · Mark all done · Add a
  *   number), and "✓ Done" / "+ Add" at the end of each list row; all through the model's markDone / addTo, with Undo.
+ * - 1 Jan 2027: Count with volume buttons (the app: ZadVolume plugin, on by default, works with the pocket lock), a
+ *   daily reminder (the counter's settings → Daily reminder, a time; src/notify.js), Keep screen on through the
+ *   keep-awake plugin; an amount changed re-counts today only (the view passes today's key: day.tba in src/tasbih.js).
  * The model, the counts and their day are src/tasbih.js; the texts src/tools/data/tasbih.js (never typed here).
  * Everything follows Settings → Features: with the Adhkār tool hidden, nothing here shows (tools/index.js TOOL_OF).
  */
@@ -19,7 +22,7 @@ import { A, S, NOW, esc, I, T, open, redraw, persist, openSheet, closeSheet, toa
 import { commit } from "../../app.js";
 import { toolVisible } from "../../features.js";
 import { tick as hTick, twice as hTwice } from "../../haptics.js";
-import { PRESETS, TARGETS, MAX_ROUNDS, AMOUNT_UNITS, AMOUNT_PICKS, defaultAmount, cleanAmount, amountOf, setAmount, presetDefs, customDefs, defOf, settingsOf, setSettings, dayKey, countsFor, positionOf, fraction, tap, undo, markDone, addTo, restoreCounts, setsDone, shape, fmt, lastOf, setLast, addCustom, updateCustom, deleteCustom } from "../../tasbih.js";
+import { cleanTime, PRESETS, TARGETS, MAX_ROUNDS, AMOUNT_UNITS, AMOUNT_PICKS, defaultAmount, cleanAmount, amountOf, setAmount, presetDefs, customDefs, defOf, settingsOf, setSettings, dayKey, countsFor, positionOf, fraction, tap, undo, markDone, addTo, restoreCounts, setsDone, shape, fmt, lastOf, setLast, addCustom, updateCustom, deleteCustom } from "../../tasbih.js";
 import { textOf } from "../../tools/data/tasbih.js";
 import { goalsOn } from "../../goals.js";
 import { goalFor, openSetGoal } from "../goals.js";
@@ -28,6 +31,8 @@ import { Capacitor } from "@capacitor/core";
 import { isNative, requestNotifications } from "../../platform.js";
 import { markCounting } from "../../tasbih-widget.js";
 import { SETTINGS_X } from "../../strings.js";
+import { fmt12 } from "../../util.js";
+import { edgeStart } from "../../gestures.js";
 
 const W = TT.tb;
 
@@ -274,10 +279,18 @@ function paint(pop = false) {
   if (live && V.live && live.textContent !== V.live) live.textContent = V.live;
   if (focus) root.querySelector(`[data-tb="${focus}"]`)?.focus({ preventScroll: true });
 }
-/** The ring fits the pad both ways: its width, and the height left above the Undo row (a short phone, long Arabic). */
+/**
+ * The ring fits the pad both ways: its width, and the height left above the Undo row (a short phone, long Arabic).
+ * First, with the ring at its smallest: if the counter still doesn't fit the screen's height (a small phone at a large
+ * Text size), it goes .tight (css/tasbih.css: smaller Arabic, a lower pad), so the page never scrolls.
+ */
 function fitRing() {
-  const pad = document.querySelector("#tb-cnt .tb-pad"), ring = pad?.querySelector(".tb-ring");
+  const root = document.getElementById("tb-cnt"), pad = root?.querySelector(".tb-pad"), ring = pad?.querySelector(".tb-ring");
   if (!ring || !pad.clientHeight) return;
+  const sc = document.getElementById("screen");
+  root.classList.remove("tight");
+  ring.style.width = "150px";
+  if (sc && sc.scrollHeight > sc.clientHeight + 1) root.classList.add("tight");
   ring.style.width = `${Math.round(Math.max(150, Math.min(330, pad.clientWidth - 40, pad.clientHeight - 132)))}px`;
 }
 if (typeof addEventListener === "function") addEventListener("resize", () => fitRing());
@@ -308,16 +321,60 @@ function sound(kind) {
   } catch { /* no audio: silent */ }
 }
 
-/* ---------- keep the screen on (no keep-awake plugin is installed: the Wake Lock API, where the WebView has it) ---------- */
-let wl = null;
-async function wake(on) {
+/*
+ * ---------- keep the screen on ----------
+ * The app: @capacitor-community/keep-awake (Android FLAG_KEEP_SCREEN_ON, iOS isIdleTimerDisabled), only while the
+ * counter is open with Keep screen on. The web, or an older native build without the plugin: the Wake Lock API, where
+ * the browser has it. Calls are chained, so a quick leave and come back can't end in the wrong state.
+ */
+let wl = null, kaOn = false, wakeQ = Promise.resolve();
+const wake = on => (wakeQ = wakeQ.then(() => wakeNow(on)).catch(() => {}));
+async function wakeNow(on) {
+  const want = !!on && settingsOf(S).keepAwake && T.screen === "tasbih" && document.visibilityState === "visible";
+  if (isNative()) {
+    try {
+      const { KeepAwake } = await import("@capacitor-community/keep-awake");
+      if (want && !kaOn) { await KeepAwake.keepAwake(); kaOn = true; } else if (!want && kaOn) { await KeepAwake.allowSleep(); kaOn = false; }
+      return;
+    } catch { /* no plugin in this build: the web API below */ }
+  }
   try {
-    if (on && settingsOf(S).keepAwake && T.screen === "tasbih" && document.visibilityState === "visible") {
+    if (want) {
       if (!wl && navigator.wakeLock?.request) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener?.("release", () => { wl = null; }); }
     } else if (wl) { const w = wl; wl = null; await w.release(); }
   } catch { wl = null; /* refused or not available: the screen sleeps as usual */ }
 }
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && document.getElementById("tb-cnt")) wake(true); });
+
+/*
+ * ---------- count with the volume buttons (settings.tasbih.volume, on unless switched off; the app only) ----------
+ * While the counter is open, each press of volume up or down is one count (the common tasbīḥ-app way), even with the
+ * pocket lock on (that is what it is for); elsewhere the buttons set the volume as usual. Native side: the ZadVolume
+ * plugin (Android MainActivity.dispatchKeyEvent, only while enabled; iOS the system volume watched with a hidden
+ * MPVolumeView and put back after each press, ZadBridgeViewController.swift). It sends "press" events. A press while a
+ * sheet is open over the counter, or on the set-done screen, counts nothing. Calls chained, as wake().
+ */
+let volP = null, volL = null, volQ = Promise.resolve();
+const volumeKeys = on => (volQ = volQ.then(() => volumeNow(on)).catch(() => {}));
+async function volumeNow(on) {
+  if (!isNative()) return;
+  const want = !!on && settingsOf(S).volume && T.screen === "tasbih";
+  try {
+    if (!volP) { const { registerPlugin } = await import("@capacitor/core"); volP = registerPlugin("ZadVolume"); }
+    if (want) {
+      if (!volL) volL = await volP.addListener("press", () => onVolume());
+      await volP.enable({ on: true });
+    } else {
+      await volP.enable({ on: false });
+      if (volL) { const l = volL; volL = null; await l.remove(); }
+    }
+  } catch (e) { console.warn("tasbih volume", e); } // an older native build without the plugin: the buttons set the volume
+}
+function onVolume() {
+  if (T.screen !== "tasbih" || !document.getElementById("tb-cnt")) return;
+  if (document.getElementById("scrim")?.classList.contains("on")) return; // a sheet is open over the counter
+  doTap({ key: true });
+}
 
 /* ---------- counting ---------- */
 /**
@@ -328,15 +385,16 @@ function outside(event) {
   if (event) markCounting(S, event);
   if (isNative()) import("../../widget-bridge.js").then(m => m.nudgeWidgets()).catch(() => {});
 }
-function doTap() {
+/** One count. opts.key: a volume button (counts with the pocket lock on; never the double-tap Undo toast). */
+function doTap({ key: byKey = false } = {}) {
   if (V.done) return; // the set-done screen: only its buttons
-  if (V.locked) { V.live = W.holdUnlock; paint(); return; }
+  if (V.locked && !byKey) { V.live = W.holdUnlock; paint(); return; }
   const now = Date.now(), k = key(), l = lastOf(S), def = defOf(S, l.id); if (!def) return;
   const before = setsDone(S, k);
   const r = tap(S, l.id, { key: k, now, prefer: l.step });
   if (!r) return;
   outside(r.event);
-  const dbl = now - V.lastTap < 140;
+  const dbl = !byKey && now - V.lastTap < 140;
   V.lastTap = now; V.lastUnit = r.unit; V.flash = null;
   if ((r.event === "step" || r.event === "set") && l.step != null) setLast(S, l.id, null); // a step chosen by hand is done
   const newly = setsDone(S, k).some(x => !before.includes(x));
@@ -366,9 +424,15 @@ function startHold(btn, e) {
   const end = () => { clearTimeout(t); btn.classList.remove("holding"); btn.removeEventListener("pointerup", end); btn.removeEventListener("pointercancel", end); };
   btn.addEventListener("pointerup", end); btn.addEventListener("pointercancel", end);
 }
+/**
+ * A touch on the pad that starts within the app's back-swipe edge (gestures.EDGE_PX from the left, as nav.js) is left
+ * to that swipe and never counts. A mouse has no edge swipe. x: clientX; left: the app's left edge.
+ */
+export const edgeTouch = (x, left = 0, type = "touch") => type !== "mouse" && edgeStart(x - left);
+const fromEdge = e => edgeTouch(e.clientX, document.getElementById("phone")?.getBoundingClientRect().left || 0, e.pointerType);
 function unlock() { if (!V.locked) return; V.locked = false; V.live = TT.tb.unlocked; feel("tick"); paint(); }
 
-/** After the counter is drawn: one set of listeners on its root (the pad, the hold to unlock, the keys), keep awake. */
+/** After the counter is drawn: one set of listeners on its root (the pad, the hold to unlock, the keys), keep awake, the volume buttons. */
 export function tasbihAfter() {
   const root = document.getElementById("tb-cnt");
   if (!root || root._tb) return;
@@ -378,6 +442,7 @@ export function tasbihAfter() {
     const hold = e.target.closest?.('[data-tb="hold"]');
     if (hold) { startHold(hold, e); return; }
     if (e.target.closest?.("button, a, input, textarea") || !e.target.closest?.('[data-tb="pad"]')) return;
+    if (fromEdge(e)) return; // the app's swipe in from the left edge (back, nav.js): not a count
     e.preventDefault(); // counts on touch down (fast counting), no text selection or double-tap zoom
     doTap();
   });
@@ -391,9 +456,10 @@ export function tasbihAfter() {
   nightPhone(root.classList.contains("night"));
   fitRing();
   wake(true);
+  volumeKeys(true);
 }
-/** Leaving the counter: the screen may sleep again; the round-end, set-done, lock and toast are dropped. */
-export function tasbihLeave() { wake(false); resetV(); nightPhone(false); }
+/** Leaving the counter: the screen may sleep again, the volume buttons set the volume again; the round-end, set-done, lock and toast are dropped. */
+export function tasbihLeave() { wake(false); volumeKeys(false); resetV(); nightPhone(false); }
 
 /* ---------- actions ---------- */
 /** Open the counter on tasbīḥ `id` (from: "card" = the carry-on card on Read, whose Back returns to Read). */
@@ -575,7 +641,8 @@ function settingsHtml() {
     ${howManyHtml()}
     <p class="tb-lsec">${esc(W.beadStyle)}</p><div class="tb-stys" role="radiogroup" aria-label="${esc(W.beadStyle)}">${sty("dots", W.dots)}${sty("wood", W.wood)}</div>
     <p class="tb-lsec">${esc(W.vibrate)}</p><div class="tb-grp" role="radiogroup" aria-label="${esc(W.vibrate)}">${radio("every", W.vibEvery, W.vibEverySub)}${radio("round", W.vibRound)}${radio("off", W.vibOff)}</div>
-    <div class="tb-grp">${sw("sound", W.sound)}${sw("keepAwake", W.keepAwake)}${sw("volume", W.volume, W.volumeSub, true)}</div>
+    <div class="tb-grp">${sw("sound", W.sound)}${sw("keepAwake", W.keepAwake)}${sw("volume", W.volume, W.volumeSub)}</div>
+    <div class="tb-grp"><button type="button" class="tb-opt" onclick="A.tbRemind()" aria-label="${esc(`${W.remind}, ${remindVal(st)}`)}"><span class="t"><b>${esc(W.remind)}</b></span><span class="tb-val${st.remind ? " on" : ""}">${esc(remindVal(st))}</span><span class="rd-cv">${I.chev}</span></button></div>
     <div class="tb-grp">${sw("hideName", W.hideName, W.hideNameSub)}${Capacitor.getPlatform() === "android" ? sw("notify", W.notify, W.notifySub) : ""}</div>
     ${def?.custom ? `<div class="tb-grp"><button type="button" class="tb-opt" onclick="A.tbCustom('${def.id}')"><span class="t"><b>${esc(W.editThis(def.name))}</b></span><span class="rd-cv">${I.chev}</span></button></div>` : ""}
     <p class="tb-foot">${esc(W.motionNote)}</p></div>`;
@@ -583,9 +650,42 @@ function settingsHtml() {
 A.tbSettings = () => openSheet(settingsHtml());
 
 /*
+ * The daily reminder (1 Jan 2027, opt-in): one "Tasbīḥ" notification a day at the chosen time (settings.tasbih.remind,
+ * scheduled by src/notify.js tasbihReminders with the other reminders; commit reschedules). A time field (the phone's
+ * own time picker), Turn on / Save, Turn off. Needs notification permission in the app.
+ */
+const timeDate = hm => { const [h, m] = hm.split(":").map(Number); return new Date(2000, 0, 1, h, m); };
+const remindVal = st => (st.remind ? fmt12(timeDate(st.remind)) : W.remindOff);
+function remindHtml() {
+  const at = settingsOf(S).remind;
+  return `<div class="z-sh tb-sh tb-rem"><div class="z-lhd"><h3>${esc(W.remind)}</h3>${closeBtn()}</div>
+    <label class="tb-lsec" for="tb-rem-t">${esc(W.remindTime)}</label>
+    <input id="tb-rem-t" class="tb-field tb-time" type="time" step="60" value="${at || "21:00"}">
+    <p class="tb-foot">${esc(W.remindFoot)}</p>
+    <button type="button" class="tb-btn pri tb-save" onclick="A.tbRemSave()">${esc(at ? W.save : W.remindOn)}</button>
+    ${at ? `<button type="button" class="tb-reset" onclick="A.tbRemOff()">${esc(W.remindStop)}</button>` : ""}</div>`;
+}
+A.tbRemind = () => openSheet(remindHtml());
+A.tbRemSave = async () => {
+  const f = document.getElementById("tb-rem-t"), at = cleanTime(f?.value || "");
+  if (!at) { toast(W.remindBad); f?.focus(); return; }
+  if (isNative() && !(await requestNotifications())) { toast(SETTINGS_X.notifDenied); return; }
+  setSettings(S, { remind: at });
+  commit(); // the reschedule plans it
+  openSheet(settingsHtml());
+  toast(W.remindSaved(fmt12(timeDate(at))));
+};
+A.tbRemOff = () => {
+  setSettings(S, { remind: null });
+  commit();
+  openSheet(settingsHtml());
+  toast(W.remindGone);
+};
+
+/*
  * How many times (settings.tasbih.amounts): a row for each step of the three tasbīḥāt and for Lā ilāha illallāh, at the
  * top of the counter's settings, opening the amount sheet: quick picks, a number field, "Reset to 100". Tasbīḥ
- * Fāṭimah is fixed at 33 · 33 · 34 (its number is the ḥadīth's): no row, a line under the group says so.
+ * Fāṭimah is fixed at 33 · 33 · 34 (its number is the ḥadīth's): no row (the line saying so went, 1 Jan 2027).
  */
 const stepName = unit => PRESETS.flatMap(p => p.steps).find(s => s.unit === unit)?.name || unit;
 function howManyHtml() {
@@ -593,7 +693,7 @@ function howManyHtml() {
     const n = amountOf(S, u), name = stepName(u), changed = n !== defaultAmount(u);
     return `<button type="button" class="tb-opt" onclick="A.tbAmount('${u}')" aria-label="${esc(W.howManyRow(name, fmt(n)))}"><span class="t"><b>${esc(name)}</b>${changed ? `<small>${esc(W.amountDefault(fmt(defaultAmount(u))))}</small>` : ""}</span><span class="tb-val${changed ? " on" : ""}">${fmt(n)}</span><span class="rd-cv">${I.chev}</span></button>`;
   }).join("");
-  return `<p class="tb-lsec">${esc(W.howMany)}</p><div class="tb-grp">${rows}</div><p class="tb-foot">${esc(W.fatimahFixed)}</p>`;
+  return `<p class="tb-lsec">${esc(W.howMany)}</p><div class="tb-grp">${rows}</div>`;
 }
 let amt = null; // the amount sheet's draft: { unit, n }
 const isPick = n => AMOUNT_PICKS.includes(n);
@@ -627,7 +727,7 @@ A.tbAmtType = v => {
 };
 function applyAmount(n) {
   const { unit } = amt, name = stepName(unit);
-  const now = setAmount(S, unit, n);
+  const now = setAmount(S, unit, n, { key: key() }); // today re-counts; past days keep theirs (day.tba)
   amt = null; V.flash = null; V.done = null;
   commit(); // the counter, the list, Provisions (a step may be finished or not any more at the new number)
   outside(null);
@@ -652,6 +752,7 @@ A.tbSet = async (k, v) => {
   openSheet(settingsHtml());
   if (T.screen === "tasbih") paint(); else redraw();
   if (k === "keepAwake") wake(settingsOf(S).keepAwake);
+  if (k === "volume") volumeKeys(settingsOf(S).volume);
 };
 
 /* ---------- the custom tasbīḥ sheet (30) ---------- */
@@ -670,8 +771,7 @@ function customHtml() {
     <p class="tb-lsec">${esc(W.target)}</p><div class="tb-chips" role="radiogroup" aria-label="${esc(W.target)}">${chips}</div>
     <input id="tb-tgt" class="tb-field tb-tgt${typed && cleanAmount(Number(typed)) && !TARGETS.includes(Number(typed)) ? " on" : ""}" type="number" inputmode="numeric" min="1" max="100000" step="1" autocomplete="off" value="${esc(typed)}" placeholder="${esc(W.targetPh)}" aria-label="${esc(W.targetLabel)}" oninput="A.tbDraftNum(this.value)">
     ${rounds}
-    <div class="tb-grp"><div class="tb-opt"><span class="t"><b>${esc(W.makeGoal)}</b></span><button type="button" class="switch${d.goal ? " on" : ""}" role="switch" aria-checked="${d.goal}" aria-label="${esc(W.makeGoal)}" onclick="A.tbDraft('goal')"></button></div>
-      <div class="tb-opt dis"><span class="t"><b>${esc(W.reminder)}</b></span><span class="tb-val">${esc(W.later)}</span></div></div>
+    <div class="tb-grp"><div class="tb-opt"><span class="t"><b>${esc(W.makeGoal)}</b></span><button type="button" class="switch${d.goal ? " on" : ""}" role="switch" aria-checked="${d.goal}" aria-label="${esc(W.makeGoal)}" onclick="A.tbDraft('goal')"></button></div></div>
     <p class="tb-foot" id="tb-cfoot">${esc(d.target ? W.customFoot : W.freeFoot)}</p>
     <button type="button" class="tb-btn pri tb-save" onclick="A.tbSaveCustom()">${esc(W.save)}</button>
     ${d.id ? `<button type="button" class="tb-del" onclick="A.tbDelCustom()">${esc(W.del)}</button>` : ""}</div>`;
@@ -705,8 +805,6 @@ A.tbDraftNum = v => {
   const rs = q("tb-rsub"); if (rs && d.target) rs.textContent = W.roundsSub(fmt(d.target), d.rounds, fmt(d.target * d.rounds));
   const f = q("tb-cfoot"); if (f) f.textContent = d.target ? W.customFoot : W.freeFoot;
 };
-// TODO(reminders): the Reminder row is shown as "Coming later". A daily reminder needs a scheduled local notification
-// (src/notify.js); store its time on the custom tasbīḥ (e.g. custom[].at = "21:30") and schedule it there.
 A.tbSaveCustom = () => {
   const d = draft; if (!d) return;
   const name = d.name.trim();
@@ -716,7 +814,7 @@ A.tbSaveCustom = () => {
   if (typed !== "") d.target = cleanAmount(Number(typed));
   const fields = { name, ar: d.ar.trim() || undefined, target: d.target, rounds: d.rounds, goal: d.goal };
   let id = d.id;
-  if (id) updateCustom(S, id, { ...fields, ar: fields.ar || null });
+  if (id) updateCustom(S, id, { ...fields, ar: fields.ar || null }, { key: key() }); // today re-counts; past days keep theirs
   else { id = addCustom(S, fields); if (!id) { toast(W.full); return; } }
   draft = null;
   closeSheet();

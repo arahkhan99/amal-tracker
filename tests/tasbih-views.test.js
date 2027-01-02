@@ -80,6 +80,18 @@ describe("the list (Adhkār → Tasbīḥ)", () => {
   });
 });
 
+describe("the pad and the app's edge swipe", () => {
+  it("a touch starting within 24 px of the app's left edge is the back swipe's, not a count; a mouse always counts", () => {
+    expect(V.edgeTouch(0)).toBe(true);
+    expect(V.edgeTouch(24)).toBe(true);
+    expect(V.edgeTouch(25)).toBe(false);
+    expect(V.edgeTouch(130, 110)).toBe(true); // the app offset on a wide screen
+    expect(V.edgeTouch(100, 110)).toBe(false); // outside the app
+    expect(V.edgeTouch(10, 0, "mouse")).toBe(false);
+    expect(V.edgeTouch(10, 0, "pen")).toBe(true);
+  });
+});
+
 describe("the counter", () => {
   it("shows the dhikr's Arabic from the data, with its transliteration and meaning", () => {
     tb.setLast(S, "fatimah");
@@ -89,13 +101,19 @@ describe("the counter", () => {
     expect(h).toContain('data-tb="pad"');
     expect(h).toContain("of 33");
   });
-  it("with no Arabic supplied yet, the name large instead (no empty box)", () => {
-    tb.setLast(S, "tahlil");
+  it("with no Arabic, the name large instead (no empty box); Lā ilāha illallāh and the third kalimah have theirs", () => {
+    const id = tb.addCustom(S, { name: "Mine", target: 33 }, "noar1");
+    tb.setLast(S, id);
     const h = V.tasbihView();
-    expect(h).toContain('<p class="tb-big">Lā ilāha illallāh</p>');
+    expect(h).toContain('<p class="tb-big">Mine</p>');
     expect(h).not.toMatch(/class="tb-ar/);
+    tb.deleteCustom(S, id);
+    tb.setLast(S, "tahlil");
+    expect(V.tasbihView()).toContain('<p class="tb-tr">La ilaha illallahu</p>');
     tb.setLast(S, "three");
-    expect(V.tasbihView()).toContain('<p class="tb-big">Third kalimah</p>');
+    const k = V.tasbihView();
+    expect(k).toMatch(/class="tb-ar long"/);
+    expect(k).not.toContain('class="tb-tr"'); // no transliteration given for the third kalimah
   });
   it("a 100 step draws 100 beads; Night is the dim view with no ring", () => {
     tb.setLast(S, "tahlil");
