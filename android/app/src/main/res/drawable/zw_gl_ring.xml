@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A goal's ring on the Goals widget (a ProgressBar's drawable, so RemoteViews can set how far: setProgressBar): the track,
+     and the arc from the top, clockwise. Colours follow light and dark (zw_gl_track, zw_gl_arc). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="ring" android:innerRadiusRatio="2.75" android:thicknessRatio="11" android:useLevel="false">
+            <solid android:color="@color/zw_gl_track" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <rotate android:fromDegrees="270" android:toDegrees="270" android:pivotX="50%" android:pivotY="50%">
+            <shape android:shape="ring" android:innerRadiusRatio="2.75" android:thicknessRatio="11" android:useLevel="true">
+                <solid android:color="@color/zw_gl_arc" />
+            </shape>
+        </rotate>
+    </item>
+</layer-list>

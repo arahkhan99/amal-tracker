@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Goals widget, small (2x2; RemoteViews): "Goals", the day's ring with "2/5" (goals done of today's), and the first
+     goal not yet done (or "5 of 5 done"). Read-only: a tap opens Progress → Goals. Filled in by widget/GoalsUpdater.java.
+     The sample text doubles as the widget picker's preview. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/zw_gs_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/zw_bg_card" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal">
+        <TextView android:id="@+id/zw_gs_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="serif"
+            android:text="Goals" android:textColor="@color/zw_ink" android:textSize="15sp" android:maxLines="1" />
+        <FrameLayout android:id="@+id/zw_gs_ring_box" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="2dp" android:layout_marginBottom="2dp">
+            <ProgressBar android:id="@+id/zw_gs_ring" style="?android:attr/progressBarStyleHorizontal" android:layout_width="62dp" android:layout_height="62dp" android:layout_gravity="center"
+                android:indeterminate="false" android:max="100" android:progress="40" android:progressDrawable="@drawable/zw_gl_ring" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/zw_gs_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:fontFamily="serif"
+                android:text="2/5" android:textColor="@color/zw_ink" android:textSize="18sp" android:maxLines="1" android:includeFontPadding="false" />
+        </FrameLayout>
+        <TextView android:id="@+id/zw_gs_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_horizontal"
+            android:text="Witr" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+</FrameLayout>

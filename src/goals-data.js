@@ -16,9 +16,12 @@
  *   id, src,                                    what it counts: a key of goals.SOURCES ("prayers", "quran", "tasbih", ...)
  *   p?: { ... },                                the source's own settings: { lvl: "ontime", p: "Fajr" }, { unit: "three.istighfar" }
  *   name?, unit?,                               a custom goal's own name and unit word
- *   t: [{ f, n, s?, per, dw?, un? }],           targets by date: from day f on, n (stretch s) a day or a week (per "day" |
+ *   t: [{ f, n, s?, per, dw?, un?, pl? }],      targets by date: from day f on, n (stretch s) a day or a week (per "day" |
  *                                               "week"); dw: the days of the week counted (0 = Sunday) for "Mon + Thu";
- *                                               un: the Qurʾān goal's unit then. A past day is judged by the entry it had.
+ *                                               un: the Qurʾān goal's unit then; pl: { sk, tr } a "Finish the Qurʾān" plan
+ *                                               (its first day, pages to read: once read, later days aren't judged).
+ *                                               A past day is judged by the entry it had.
+ *   off?: [[from, to]],                         days it wasn't running (removed, then started again: addGoal), not judged
  *   mode?: "manual",                            "You add it" (numbers by hand in day.g) instead of "Fills in by itself"
  *   ex?: false,                                 excused days counted (default: not counted, never "missed")
  *   rem?: "HH:MM",                              a daily reminder (src/notify.js, inside its budget)
@@ -72,6 +75,8 @@ export function targetOn(g, key) {
 }
 export const currentTarget = g => (g?.t?.length ? g.t[g.t.length - 1] : null);
 export const startOf = g => g?.t?.[0]?.f || "";
+/** Whether day `key` is in a gap when the goal wasn't running (g.off: removed, then started again). */
+export const offOn = (g, key) => (g?.off || []).some(r => r[0] <= key && key <= r[1]);
 /** The pause covering day `key`, or null. */
 export function pauseOn(g, key) {
   for (const r of g?.pz || []) if (r[0] <= key && (!r[1] || key <= r[1])) return r;
@@ -84,6 +89,7 @@ function cleanTarget(e) {
   const out = { ...e, n: Number(e.n) };
   if (!(Number(out.s) > out.n)) delete out.s; else out.s = Number(out.s);
   if (Array.isArray(out.dw)) { out.dw = [...new Set(out.dw.map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort(); if (!out.dw.length || out.dw.length === 7 || out.per !== "day") delete out.dw; } else delete out.dw;
+  if (out.pl !== undefined) { if (isObj(out.pl) && isKey(out.pl.sk) && Number(out.pl.tr) > 0) out.pl = { sk: out.pl.sk, tr: Number(out.pl.tr) }; else delete out.pl; }
   return out;
 }
 function cleanGoal(id, x) {
@@ -99,6 +105,10 @@ function cleanGoal(id, x) {
   if (out.pz !== undefined) {
     out.pz = (Array.isArray(out.pz) ? out.pz : []).filter(r => Array.isArray(r) && isKey(r[0]) && (r[1] === "" || isKey(r[1])) && (!r[1] || r[1] >= r[0])).map(r => [r[0], r[1]]);
     if (!out.pz.length) delete out.pz;
+  }
+  if (out.off !== undefined) {
+    out.off = (Array.isArray(out.off) ? out.off : []).filter(r => Array.isArray(r) && isKey(r[0]) && isKey(r[1]) && r[1] >= r[0]).map(r => [r[0], r[1]]);
+    if (!out.off.length) delete out.off;
   }
   if (out.end !== undefined && !isKey(out.end)) delete out.end;
   if (out.rem !== undefined && !/^\d{2}:\d{2}$/.test(out.rem)) delete out.rem;
@@ -183,11 +193,17 @@ export function addGoal(S, spec, key, now = Date.now()) {
   if (!spec?.src || !(Number(spec.n) > 0)) return null;
   if (allGoals(S).filter(g => !g.end).length >= MAX_GOALS) return null;
   const id = spec.id || newGoalId(now);
-  const entry = cleanTarget({ f: key, n: Number(spec.n), s: spec.s, per: spec.per || "day", dw: spec.dw, ...(spec.un ? { un: spec.un } : {}) });
+  const entry = cleanTarget({ f: key, n: Number(spec.n), s: spec.s, per: spec.per || "day", dw: spec.dw, ...(spec.un ? { un: spec.un } : {}), ...(spec.pl ? { pl: spec.pl } : {}) });
   if (!entry) return null;
   const old = list[id] && !list[id].del ? list[id] : null;
   const g = { id, src: spec.src, t: old ? [...old.t.filter(e => e.f < key), entry] : [entry], u: now };
   if (old?.pz) g.pz = old.pz.filter(r => r[0] < key).map(r => [r[0], r[1] && r[1] < key ? r[1] : addDaysKey(key, -1)]);
+  // started again after it was removed: the days between weren't running (not judged by the old target)
+  if (old) {
+    const off = (old.off || []).filter(r => r[0] < key).map(r => [r[0], r[1] < key ? r[1] : addDaysKey(key, -1)]);
+    if (old.end && old.end < key) off.push([old.end, addDaysKey(key, -1)]);
+    if (off.length) g.off = off;
+  }
   for (const k of ["p", "name", "unit", "mode", "rem", "from"]) if (spec[k] !== undefined && spec[k] !== "" && spec[k] !== null) g[k] = typeof spec[k] === "object" ? JSON.parse(JSON.stringify(spec[k])) : spec[k];
   if (spec.ex === false) g.ex = false;
   list[id] = cleanGoal(id, g);
@@ -203,7 +219,7 @@ export function changeGoal(S, id, patch, key, now = Date.now()) {
   const g = goalsOf(S)[id];
   if (!g || g.del) return false;
   const cur = currentTarget(g);
-  const T = ["n", "s", "per", "dw", "un"];
+  const T = ["n", "s", "per", "dw", "un", "pl"];
   if (T.some(k => k in patch)) {
     const next = { ...cur, f: key };
     for (const k of T) if (k in patch) { if (patch[k] === null || patch[k] === undefined || patch[k] === 0 || patch[k] === "") delete next[k]; else next[k] = patch[k]; }
@@ -322,7 +338,7 @@ function quranSpec(q) {
   if (q.type === "khatm") {
     const toRead = Math.max(1, (Number(q.total) || 610) - (Number(q.start) || 1) + 1);
     const days = q.days > 0 ? q.days : isKey(q.endKey) && isKey(q.startKey) ? Math.max(1, Math.round((parseKey(q.endKey) - parseKey(q.startKey)) / 864e5) + 1) : 30;
-    return { n: Math.max(1, Math.ceil(toRead / days)), per: "day", un: "pages", plan: true };
+    return { n: Math.max(1, Math.ceil(toRead / days)), per: "day", un: "pages", plan: true, ...(isKey(q.startKey) ? { pl: { sk: q.startKey, tr: toRead } } : {}) };
   }
   return QUNITS.includes(q.type) && q.n > 0 && PERS.includes(q.per) ? { n: q.n, per: q.per, un: q.type } : null;
 }
@@ -333,7 +349,7 @@ export function quranEntry(S) {
   const sp = quranSpec(S?.settings?.quranGoal);
   if (!sp) return null;
   const f = S.settings.quranGoal.type === "khatm" && isKey(S.settings.quranGoal.startKey) ? S.settings.quranGoal.startKey : (isKey(S.createdKey) ? S.createdKey : "2000-01-01");
-  return { id: "quran", src: "quran", p: { unit: sp.un }, from: "reader", t: [{ f, n: sp.n, per: sp.per, un: sp.un }], u: 0, virtual: true };
+  return { id: "quran", src: "quran", p: { unit: sp.un }, from: "reader", t: [{ f, n: sp.n, per: sp.per, un: sp.un, ...(sp.pl ? { pl: sp.pl } : {}) }], u: 0, virtual: true };
 }
 /**
  * The reader's goal changed from `prev` to `next` (null: cleared) on day `key`: keep goal "quran" in step (a dated
@@ -349,7 +365,7 @@ export function noteQuran(S, prev, next, key, now = Date.now()) {
   }
   if (!sp) { if (cur && !(cur.end && cur.end <= key)) removeGoal(S, "quran", key, now); return; }
   // p.q: the reader's goal itself, so the goal (merged by its own u) is the one place both screens read (quranStored)
-  const fields = { n: sp.n, per: sp.per, un: sp.un, dw: null }, p = { unit: sp.un, q: JSON.parse(JSON.stringify(next)) };
+  const fields = { n: sp.n, per: sp.per, un: sp.un, dw: null, pl: sp.pl || null }, p = { unit: sp.un, q: JSON.parse(JSON.stringify(next)) };
   if (cur && !(cur.end && cur.end <= key)) { changeGoal(S, "quran", { ...fields, p }, key, now); return; }
   addGoal(S, { id: "quran", src: "quran", p, ...fields, from: cur?.from || "reader" }, key, now);
   if (list.quran) delete list.quran.end;

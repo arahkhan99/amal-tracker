@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Goals widget, medium (4x2; RemoteViews): "Goals · 2 of 5 done" and up to six of today's goals in two columns (one
+     column for three or fewer), each with its ring (a ProgressBar drawn by zw_gl_ring) or its met / exceeded mark, its
+     name and its amount. Read-only: a row opens that goal, the rest Progress → Goals. Filled in by
+     widget/GoalsUpdater.java; six identical slots zw_gl_row0..5. The sample text doubles as the widget picker's preview. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/zw_gl_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/zw_bg_card">
+    <ImageView android:layout_width="150dp" android:layout_height="150dp" android:layout_gravity="top|end" android:src="@drawable/zw_girih" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="11dp" android:paddingBottom="10dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/zw_gl_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="serif"
+                android:text="Goals" android:textColor="@color/zw_ink" android:textSize="17sp" android:maxLines="1" />
+            <TextView android:id="@+id/zw_gl_head" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:gravity="end"
+                android:text="2 of 6 done" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <TextView android:id="@+id/zw_gl_msg" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical"
+            android:text="Nothing due today" android:textColor="@color/zw_ink2" android:textSize="14sp" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
+        <LinearLayout android:id="@+id/zw_gl_cols" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/zw_gl_col0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
+            <LinearLayout android:id="@+id/zw_gl_row0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                <FrameLayout android:layout_width="20dp" android:layout_height="20dp">
+                    <ProgressBar android:id="@+id/zw_gl_ring0" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:indeterminate="false" android:max="100" android:progress="100" android:progressDrawable="@drawable/zw_gl_ring" android:visibility="gone" android:importantForAccessibility="no" />
+                    <ImageView android:id="@+id/zw_gl_mark0" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/zw_gl_met"
+                        android:visibility="visible" android:importantForAccessibility="no" />
+                </FrameLayout>
+                <TextView android:id="@+id/zw_gl_name0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp"
+                    android:text="Fajr on time" android:textColor="@color/zw_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/zw_gl_amt0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:text="" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:visibility="gone" android:importantForAccessibility="no" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/zw_gl_row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                <FrameLayout android:layout_width="20dp" android:layout_height="20dp">
+                    <ProgressBar android:id="@+id/zw_gl_ring1" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:indeterminate="false" android:max="100" android:progress="40" android:progressDrawable="@drawable/zw_gl_ring" android:visibility="visible" android:importantForAccessibility="no" />
+                    <ImageView android:id="@+id/zw_gl_mark1" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/zw_gl_met"
+                        android:visibility="gone" android:importantForAccessibility="no" />
+                </FrameLayout>
+                <TextView android:id="@+id/zw_gl_name1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp"
+                    android:text="Istighfār" android:textColor="@color/zw_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/zw_gl_amt1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:text="40/100" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:visibility="visible" android:importantForAccessibility="no" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/zw_gl_row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                <FrameLayout android:layout_width="20dp" android:layout_height="20dp">
+                    <ProgressBar android:id="@+id/zw_gl_ring2" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:indeterminate="false" android:max="100" android:progress="0" android:progressDrawable="@drawable/zw_gl_ring" android:visibility="visible" android:importantForAccessibility="no" />
+                    <ImageView android:id="@+id/zw_gl_mark2" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/zw_gl_met"
+                        android:visibility="gone" android:importantForAccessibility="no" />
+                </FrameLayout>
+                <TextView android:id="@+id/zw_gl_name2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp"
+                    android:text="Witr" android:textColor="@color/zw_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/zw_gl_amt2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:text="" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:visibility="gone" android:importantForAccessibility="no" />
+            </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/zw_gl_col1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical">
+            <LinearLayout android:id="@+id/zw_gl_row3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                <FrameLayout android:layout_width="20dp" android:layout_height="20dp">
+                    <ProgressBar android:id="@+id/zw_gl_ring3" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:indeterminate="false" android:max="100" android:progress="40" android:progressDrawable="@drawable/zw_gl_ring" android:visibility="visible" android:importantForAccessibility="no" />
+                    <ImageView android:id="@+id/zw_gl_mark3" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/zw_gl_met"
+                        android:visibility="gone" android:importantForAccessibility="no" />
+                </FrameLayout>
+                <TextView android:id="@+id/zw_gl_name3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp"
+                    android:text="Qurʾān" android:textColor="@color/zw_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/zw_gl_amt3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:text="3/5" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:visibility="visible" android:importantForAccessibility="no" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/zw_gl_row4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                <FrameLayout android:layout_width="20dp" android:layout_height="20dp">
+                    <ProgressBar android:id="@+id/zw_gl_ring4" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:indeterminate="false" android:max="100" android:progress="100" android:progressDrawable="@drawable/zw_gl_ring" android:visibility="gone" android:importantForAccessibility="no" />
+                    <ImageView android:id="@+id/zw_gl_mark4" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/zw_gl_ex"
+                        android:visibility="visible" android:importantForAccessibility="no" />
+                </FrameLayout>
+                <TextView android:id="@+id/zw_gl_name4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp"
+                    android:text="Durūd" android:textColor="@color/zw_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/zw_gl_amt4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:text="100/100" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:visibility="visible" android:importantForAccessibility="no" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/zw_gl_row5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                <FrameLayout android:layout_width="20dp" android:layout_height="20dp">
+                    <ProgressBar android:id="@+id/zw_gl_ring5" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:indeterminate="false" android:max="100" android:progress="40" android:progressDrawable="@drawable/zw_gl_ring" android:visibility="visible" android:importantForAccessibility="no" />
+                    <ImageView android:id="@+id/zw_gl_mark5" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/zw_gl_met"
+                        android:visibility="gone" android:importantForAccessibility="no" />
+                </FrameLayout>
+                <TextView android:id="@+id/zw_gl_name5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp"
+                    android:text="Tahajjud" android:textColor="@color/zw_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/zw_gl_amt5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:text="1/3" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:visibility="visible" android:importantForAccessibility="no" />
+            </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

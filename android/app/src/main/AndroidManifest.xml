@@ -82,6 +82,19 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/zw_tasbih_info" />
         </receiver>
         <receiver android:name=".widget.TasbihActionReceiver" android:exported="false" />
+        <!-- The Goals widgets (src/goals-widget.js, read-only): today's goals (medium) and the day's ring (small) -->
+        <receiver android:name=".widget.ZadGoalsWidgetProvider" android:exported="false" android:label="@string/zw_goals_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/zw_goals_info" />
+        </receiver>
+        <receiver android:name=".widget.ZadGoalsSmallWidgetProvider" android:exported="false" android:label="@string/zw_goals_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/zw_goals_small_info" />
+        </receiver>
         <!-- One-tap logging from the widgets and the Now notification: appends to the pending-log queue (src/pending.js merges it) -->
         <receiver android:name=".widget.LogActionReceiver" android:exported="false" />
         <!-- "Snooze 10 min" on the prayer reminders, without opening the app (src/notify.js SNOOZE); after a restart it

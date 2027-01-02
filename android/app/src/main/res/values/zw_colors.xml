@@ -38,4 +38,11 @@
     <color name="zw_tb_btn_label">#E5C55C</color>
     <color name="zw_tb_undo">#0F3D2E</color>
     <color name="zw_tb_round">#EEE8D9</color>
+    <!-- The Goals widget (src/goals-widget.js): the app's goal marks (css/goals.css: met disc and tick, the exceeded gold
+         ring, the progress arc, the ring's track) -->
+    <color name="zw_gl_met">#0F3D2E</color>
+    <color name="zw_gl_met_ink">#E5C55C</color>
+    <color name="zw_gl_ex_ring">#A9821A</color>
+    <color name="zw_gl_arc">#1B5A43</color>
+    <color name="zw_gl_track">#DDD4BE</color>
 </resources>

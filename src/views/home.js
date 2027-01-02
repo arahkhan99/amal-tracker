@@ -529,7 +529,7 @@ A.deedsSheet = (key = todayKey(), back = "") => showSheet(() => {
   const label = key === todayKey() ? weekday(parseKey(key)) : longDate(parseKey(key));
   const pct = g.of ? Math.round(g.done / g.of * 100) : 0;
   const group = (title, items, after = "") => items.length || after ? `<div class="lsec">${esc(title)}</div><div class="drows">${items.map(it => deedRow(it, key, from)).join("")}</div>${after}` : "";
-  if (back !== "day") return chosenSheet(g, key, label, pct, group);
+  if (back !== "day") return chosenSheet(g, key, label, group, deedsLine(S, key, now, g));
   const add = `<button type="button" class="addd" data-f="add-deed" onclick="A.addAmal('${key}','${back}')">${ic("plus", "")}<span>${esc(TODAY.addDeed)}</span></button>`;
   const nf = store.isExcusedDay(S, key) ? "" : naflHead(key, back) + (g.nafl.length ? `<div class="drows">${g.nafl.map(it => deedRow(it, key, from)).join("")}</div>` : `<p class="note2">${esc(NAFL.noneShown)}</p>`);
   return `<div class="sh gd"><div class="lhd"><div><h3>${esc(TODAY.goodDeeds)}</h3><p class="sub">${esc(g.of ? TODAY.deedsDaily(label, g.done, g.of) : TODAY.deedsNoDaily(label))}</p></div><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
@@ -543,8 +543,10 @@ A.deedsSheet = (key = todayKey(), back = "") => showSheet(() => {
  * ticked exactly as before (Read's tick, the deed, the nafl's sunnah item), so nothing is counted twice. Everything
  * else is behind one quiet row, "Add or change daily deeds" (Choose daily deeds, with "+ Add your own"). Nothing
  * chosen: a short note and that row. (From a day in the calendar the sheet still lists all that day's deeds.)
+ * The head counts as the Today pill does (dl: today.deedsLine): the daily deeds and the daily goals due today.
  */
-function chosenSheet(g, key, label, pct, group) {
+function chosenSheet(g, key, label, group, dl) {
+  const pct = dl.of ? Math.round(dl.done / dl.of * 100) : 0;
   const pick = items => items.filter(i => i.daily), from = "deeds";
   const reading = pick(g.reading), deeds = pick(g.deeds), nafl = pick(g.nafl);
   const nf = nafl.length ? `<div class="lsec nfh"><span>${esc(NAFL.title)}</span>${xi("nafl")}</div><div class="drows">${nafl.map(it => deedRow(it, key, from)).join("")}</div>` : "";
@@ -552,8 +554,8 @@ function chosenSheet(g, key, label, pct, group) {
   // personal goals due today, with their amounts, on top (views/goals.js; Progress → Goals holds the list and calendars)
   const goals = goalsDeedsGroup(key), gfoot = goals ? goalsDeedsFoot(key) : "";
   const body = g.of ? `${goals}${group(TODAY.groupReading, reading)}${group(TODAY.groupDeeds, deeds)}${nf}${edit}${gfoot}` : `${goals}<p class="note2 gde" data-f="deeds-empty">${esc(TODAY.deedsEmpty)}</p>${edit}${gfoot}`;
-  return `<div class="sh gd"><div class="lhd"><div><h3>${esc(TODAY.goodDeeds)}</h3><p class="sub">${esc(g.of ? TODAY.deedsDaily(label, g.done, g.of) : label)}</p></div><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
-    ${g.of ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}
+  return `<div class="sh gd"><div class="lhd"><div><h3>${esc(TODAY.goodDeeds)}</h3><p class="sub">${esc(dl.of ? TODAY.deedsDaily(label, dl.done, dl.of) : label)}</p></div><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
+    ${dl.of ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}
     ${body}
     </div>`; // no Done: ticks save as they are tapped; ✕, a tap outside or a drag down closes
 }
@@ -910,7 +912,7 @@ const pill = (icon, label, value, onclick, f) => `<button type="button" class="z
 /** Below the list: the two pills (Good deeds, then Make-ups), the provisions offer, the excused-day line, the footer. */
 function restHTML(now, key, lean) {
   const parts = [], pills = [];
-  // Good deeds (while the feature is on): the daily deeds done today (today.deedsLine)
+  // Good deeds (while the feature is on): the daily deeds and the daily goals due today, done (today.deedsLine)
   const dl = deedsLine(S, key, now);
   if (dl) pills.push(pill("heart", esc(TODAY.goodDeeds), esc(dl.empty ? TODAY.deedsChoose : COMMON.nOfM(dl.done, dl.of)), `A.deedsSheet('${key}')`, "deeds"));
   // "Make-ups · 8 left" (today.makeupsLine): opens the "I made one up" sheet; "all caught up" opens the chapter

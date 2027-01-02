@@ -167,7 +167,7 @@ describe("making a goal", () => {
     expect(last()).toContain(G.pauseWeek);
     expect(last()).toContain(G.pauseFoot);
     A.glPauseGo();
-    expect(GD.goalsOf(S).gw.pz).toEqual([[KEY, "2026-12-24"]]);
+    expect(GD.goalsOf(S).gw.pz).toEqual([[KEY, "2026-12-23"]]); // a week: today and the 6 days after (7 days, not 8)
     A.glResume("gw");
     expect(GD.goalsOf(S).gw.pz).toBeUndefined();
     A.glRemove("gw");

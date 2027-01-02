@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Goals widget, medium (4x2; src/goals-widget.js). Read-only. updatePeriodMillis is a 30-minute safety net; the day
+     turns at midnight with the prayer widgets' boundary tick (WidgetUpdater), and every new snapshot redraws it. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/zw_goals_medium"
+    android:previewLayout="@layout/zw_goals_medium"
+    android:previewImage="@mipmap/ic_launcher"
+    android:description="@string/zw_goals_desc"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />

@@ -214,3 +214,21 @@
 
 /* the durūd reader's "Make this a daily goal" */
 .tl-goal{display:block;margin:4px auto 12px;min-height:44px;padding:0 16px;font-size:var(--t-sub);font-weight:600;color:var(--link)}
+
+/* the Year view (views/goals.js yearBody): twelve small months, a day a dot in the Month view's shapes */
+.gl-year{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 2px}
+.gl-ym{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:10px 9px 9px;border-radius:14px;background:var(--card);border:1px solid var(--card-line);color:var(--ink);text-align:left;min-width:0}
+.gl-ym b{font-size:var(--t-foot);font-weight:600;color:var(--ink);line-height:1}
+.gl-ym small{font-size:11px;color:var(--mute);line-height:1;min-height:11px}
+.gl-ym.off{opacity:.55}
+button.gl-ym:active{background:var(--neutral)}
+.gl-ydots{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;justify-items:center}
+.gl-ydots i,.gl-yk{display:block;width:10px;height:10px;border-radius:50%;box-sizing:border-box;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.gl-ydots i.pad{background:none}
+.gl-ydots i.met,.gl-yk.met{background:var(--m-met)}
+.gl-ydots i.ex,.gl-yk.ex{background:var(--m-met);background-clip:content-box;padding:1.2px;border:1.4px solid var(--m-ex-ring)}
+.gl-ydots i.sh,.gl-yk.sh{background:none;border:1.3px solid var(--m-empty)}
+.gl-ydots i.nc,.gl-yk.nc{background:none;border:1.3px dotted var(--m-nc)}
+.gl-ydots i.op{background:none;border:1.6px solid var(--m-arc)}
+.gl-ydots i.t{outline:1.5px solid var(--gold-dot);outline-offset:1.5px}
+.gl-ylegend .gl-yk{width:11px;height:11px}

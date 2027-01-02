@@ -14,4 +14,8 @@
     <string name="zw_tasbih_desc">Count dhikr with +1, Undo and the next dhikr, without opening Zad</string>
     <string name="zw_tb_channel">Tasbīḥ counter</string>
     <string name="zw_tb_channel_desc">While you count: +1, Undo and Stop (turn it on in Zad: the counter settings)</string>
+    <!-- The Goals widget (src/goals-widget.js; its words come in the snapshot, these are only for the picker) -->
+    <string name="zw_goals_label">Zad · Goals</string>
+    <string name="zw_goals_desc">Today\'s goals, each with its ring or tick</string>
+    <string name="zw_goals_small_desc">How many of today\'s goals are done</string>
 </resources>

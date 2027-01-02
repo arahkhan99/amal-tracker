@@ -29,6 +29,8 @@ import { mergePendingLogs } from "./pending.js";
 import { getSession, mergedIds } from "./tasbih-widget.js";
 import { lastOf } from "./tasbih.js";
 import { dkey } from "./util.js";
+import { goalsOn } from "./goals.js";
+import * as GD from "./goals-data.js";
 
 const ZadWidgets = registerPlugin("ZadWidgets");
 
@@ -138,6 +140,13 @@ function handleUrl(url) {
   if (link.kind === "tasbih") {
     // The tasbīḥ widgets: the counter on the tasbīḥ in use (Today when the Adhkār tool is hidden)
     if (toolVisible(S, "adhkar") && A.tbOpen) A.tbOpen(lastOf(S).id); else go("home");
+    return;
+  }
+  if (link.kind === "goals") {
+    // The Goals widget (src/goals-widget.js): Progress → Goals, and a goal's row opens that goal (Today while goals are off)
+    if (!goalsOn(S) || !A.progressChapter) { go("home"); return; }
+    A.progressChapter("goals");
+    if (link.id && GD.allGoals(S).some(g => g.id === link.id)) A.glOpen?.(link.id);
     return;
   }
   if (link.kind === "voice") {

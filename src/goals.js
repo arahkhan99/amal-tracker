@@ -76,6 +76,21 @@ export function tasbihUnits(S) {
 const tbAmount = (counts, unit) => { const c = counts[unit] || 0, set = TB_SETS[unit]; return set ? Math.floor(c / set.per) : c; };
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const salawatN = day => parseInt(day?.amal?.salawat?.done ? day.amal.salawat.detail : "", 10) || 0;
+/**
+ * Whether the forty durūd were read on day `key` (the "forty durūd" goal): the reader's own finished mark,
+ * S.tools.durud[key].done (kept under the Jumuʿah day when read on Thursday night, as the reader keys it). day.reads.durud
+ * is not enough: a plain Durūd / Salawāt tick sets it too. The reader keeps only its last READER_KEEP.durud days, so a
+ * day older than every one it kept falls back to the day log: day.reads.durud with the salawāt count of 40 or more that
+ * finishing the forty writes.
+ */
+export function fortyRead(S, key) {
+  const t = isObj(S.tools?.durud) ? S.tools.durud : {};
+  if (t[key]?.done) return true;
+  const kept = Object.keys(t).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+  if (kept.length && key >= kept[0]) return false;
+  const day = S.days?.[key];
+  return !!day?.reads?.durud && salawatN(day) >= 40;
+}
 
 /**
  * What each source counts. kind: "auto" (fills in by itself), "manual" (you add it) or "both" (either, the goal's mode).
@@ -103,7 +118,7 @@ export const SOURCES = {
       return { v: Math.round(amountIn(r, e?.un || g.p?.unit || "pages", total) * 10) / 10 };
     } },
   read: { kind: "both", icon: g => (g.p?.id === "durud" ? "heart" : "book"), binary: () => true,
-    amount(S, key, g) { return { v: store.getDay(S, key).reads?.[g.p?.id] ? 1 : 0 }; } },
+    amount(S, key, g) { return { v: (g.p?.id === "durud" ? fortyRead(S, key) : store.getDay(S, key).reads?.[g.p?.id]) ? 1 : 0 }; } },
   adhkar: { kind: "both", icon: () => "sparkle",
     amount(S, key, g) {
       const a = store.getDay(S, key).amal || {}, w = g.p?.which;
@@ -148,11 +163,35 @@ function quranToday(S, g, e, key, todayK) {
   if (q.type === "khatm") { const p = planStatus(S, q, parseKey(key)); return p.scheduled || p.complete || !p.daily ? e : { ...e, n: p.daily, per: "day", un: "pages" }; }
   return { ...e, n: q.n, per: q.per, un: q.type };
 }
+/**
+ * A "Finish the Qurʾān" plan on day `key`: the pages still to read before that day, or -1 when no plan covers it. The
+ * plan is the target entry's own (e.pl: { sk: its first day, tr: pages to read }, goals-data noteQuran), else, for an
+ * entry from before pl was kept, the reader's plan now when it began by then. 0: finished before that day, so the
+ * days after it aren't judged (dayResult "none", reason "finished"); the finishing day asks only for what was left.
+ */
+function planLeft(S, g, e, key) {
+  if (g.src !== "quran") return -1;
+  let pl = e?.pl;
+  if (!pl) {
+    const q = quranGoalOf(S);
+    if (q?.type !== "khatm" || !q.startKey) return -1;
+    pl = { sk: q.startKey, tr: Math.max(1, (q.total || pagesIn(q.mushaf)) - (q.start || 1) + 1) };
+  }
+  if (!pl.sk || key < pl.sk || !(pl.tr > 0)) return -1;
+  const total = pagesIn(mushafOf(S));
+  let read = 0;
+  for (let d = parseKey(pl.sk), k = pl.sk; k < key; d = addDays(d, 1), k = dkey(d)) {
+    read += dayReading(S, k, total).pages;
+    if (read >= pl.tr) return 0;
+  }
+  return pl.tr - read;
+}
 
 /**
  * How goal g went on day `key` (todayK: today's key):
  * { state, v, n, s, frac, e } with state
- *   "none"   the goal didn't exist that day (before it began, or after it was removed)
+ *   "none"   the goal didn't exist that day (before it began, after it was removed, a gap it wasn't running: g.off),
+ *            or reason "finished": a "Finish the Qurʾān" plan read to the end before that day (planLeft)
  *   "future" a day still to come
  *   "off"    not one of the goal's days (Mon + Thu fasts on a Tuesday)
  *   "nc"     not counted (paused, excused, every prayer excused): reason "paused" | "excused"
@@ -161,9 +200,12 @@ function quranToday(S, g, e, key, todayK) {
  */
 export function dayResult(S, g, key, todayK) {
   let e = GD.targetOn(g, key);
-  if (!e || (g.end && key >= g.end)) return { state: "none" };
+  if (!e || (g.end && key >= g.end) || GD.offOn(g, key)) return { state: "none" };
   if (key > todayK) return { state: "future", e };
   e = quranToday(S, g, e, key, todayK);
+  const left = planLeft(S, g, e, key);
+  if (left === 0) return { state: "none", reason: "finished", e };
+  if (left > 0 && e.per === "day" && (e.un || "pages") === "pages") e = { ...e, n: Math.max(1, Math.min(e.n, Math.ceil(left))) };
   if (e.per === "day" && e.dw && !e.dw.includes(parseKey(key).getDay())) return { state: "off", e };
   if (GD.pauseOn(g, key)) return { state: "nc", reason: "paused", e };
   if (g.ex !== false && excused(S, key)) return { state: "nc", reason: "excused", e };
@@ -251,6 +293,73 @@ export function monthView(S, g, year, month, now) {
   return { cells, weeks, summary: { judged: judged.length, done: judged.filter(c => isDone(c.res.state)).length, exceeded: judged.filter(c => c.res.state === "ex").length, nc: cells.filter(c => c.res.state === "nc").length } };
 }
 
+/**
+ * The Year view (12 small months, reached from the Month view's pills): for `year`, { year, months: [{ m, cells:
+ * [{ key, day, dow, state }], judged, done, exceeded }], summary }. state is dayResult's (met, ex, short, nc, open, off,
+ * none, future; a weekly goal's days done / empty). Excused and paused days are "nc", never "short".
+ * summary: daily goals { judged, done, exceeded } (days; today while open is left out, as the Month view);
+ * weekly goals { weeks, metWeeks } (finished weeks of the year that were counted, and of those met or exceeded).
+ */
+export function yearView(S, g, year, now) {
+  const todayK = dkey(now), months = [];
+  const sum = { judged: 0, done: 0, exceeded: 0 };
+  for (let m = 0; m < 12; m++) {
+    const last = new Date(year, m + 1, 0), cells = [];
+    let judged = 0, done = 0, exceeded = 0;
+    for (let d = new Date(year, m, 1); d <= last; d = addDays(d, 1)) {
+      const key = dkey(d), st = key > todayK ? "future" : dayResult(S, g, key, todayK).state;
+      cells.push({ key, day: d.getDate(), dow: d.getDay(), state: st });
+      if (counted(st) && st !== "open") { judged++; if (isDone(st)) done++; if (st === "ex") exceeded++; }
+    }
+    months.push({ m, cells, judged, done, exceeded });
+    sum.judged += judged; sum.done += done; sum.exceeded += exceeded;
+  }
+  const out = { year, months, summary: sum };
+  if (GD.currentTarget(g)?.per === "week") {
+    let weeks = 0, metWeeks = 0;
+    for (let d = weekDates(new Date(year, 0, 1))[0]; d.getFullYear() <= year; d = addDays(d, 7)) {
+      if (d.getFullYear() < year) continue; // a week is the year's when its Sunday is
+      const w = weekResult(S, g, d, todayK);
+      if (!w.past || !["met", "ex", "short"].includes(w.state)) continue;
+      weeks++; if (w.state !== "short") metWeeks++;
+    }
+    out.summary = { ...sum, weeks, metWeeks };
+  }
+  return out;
+}
+
+/* =================================================================================================
+   Today's Good deeds pill: the daily goals due today, beside the daily deeds
+   ================================================================================================= */
+/**
+ * The Good deeds sheet items (today.deedGroups ids) a goal counts the same deed as: ticking one ticks the other, so
+ * "Good deeds · n of m" counts the deed once and leaves the goal out. [] for goals no deed stands for (prayers, sunnah,
+ * witr, tasbīḥ, make-ups, fasts, muṭālaʿah, custom).
+ */
+export function goalDeedIds(g) {
+  const p = g?.p || {};
+  switch (g?.src) {
+    case "deed": return p.id ? [store.DEED_ITEM_ID[p.id] || p.id] : [];
+    case "adhkar": return p.which === "morning" ? ["morning"] : p.which === "evening" ? ["evening"] : ["morning", "evening"];
+    case "read": return p.id ? [p.id] : [];
+    case "nafl": return p.k ? [p.k] : [];
+    case "quran": return ["quran", "listen"];
+    case "durud": return ["durud"]; // the salawāt count is the Durūd / Salawāt deed's own count
+    default: return [];
+  }
+}
+/**
+ * The daily goals the Good deeds pill counts today: every goal due today (not weekly, not paused, one of its days,
+ * counted: excused days leave it out) whose deed isn't already one of the daily deeds counted (deedIds, a Set of the
+ * sheet ids counted). { done, of, items: [todayGoals item] }. Nothing while goals are off.
+ */
+export function deedsGoals(S, now, deedIds = new Set()) {
+  if (!goalsOn(S)) return { done: 0, of: 0, items: [] };
+  const items = todayGoals(S, now).filter(it => !it.weekly && !it.paused && counted(it.res.state)
+    && !goalDeedIds(it.g).some(id => deedIds.has(id)));
+  return { done: items.filter(it => isDone(it.res.state)).length, of: items.length, items };
+}
+
 /** Every goal on day `key` (the day sheet): { daily: [{ g, res }], weekly: [{ g, res, week }] }. Removed goals' past days too. */
 export function dayGoals(S, key, now) {
   const todayK = dkey(now), daily = [], weekly = [];
@@ -334,6 +443,7 @@ export function progressText(S, it, { stretch = true } = {}) {
   const { g, res, week } = it;
   if (it.paused) return G.pausedUntil(it.paused[1]);
   if (res.state === "nc") return G.notCountedToday;
+  if (res.state === "none") return res.reason === "finished" ? G.finished : "";
   if (res.state === "off") return G.notToday;
   const u = unitOf(S, g, res.e);
   if (res.e?.per === "week") return G.ofN(week.sum, week.need, u);
@@ -353,8 +463,13 @@ export function setWhere(g, { auto = true } = {}) {
 /** Whether goals show at all: they live in Progress (a chapter of its own). */
 export const goalsOn = S => isOn(S, "progress") && progressOn(S);
 /**
+ * Whether something in the app counts durūd (the durūd count goal's sources): the Tasbīḥ counter (the Adhkār tool), the
+ * forty durūd reader, or Good deeds' Durūd / Salawāt count.
+ */
+export const durudCountOn = S => toolVisible(S, "adhkar") || toolVisible(S, "durud") || (isOn(S, "deeds") && (S.amalList || []).some(a => a.id === "salawat"));
+/**
  * The templates, grouped: [{ group, items: [{ id, spec, icon }] }]. spec is a draft for the set-goal sheet. Only what
- * the person's features show (sunnah, good deeds, Make-ups, the readers).
+ * the person's features show (sunnah, good deeds, Make-ups, the readers, the Tasbīḥ counter: the Adhkār tool).
  */
 export function templates(S) {
   const sister = store.genderOf(S) === "f", sunnahOn = isOn(S, "sunnah"), deedsOn = isOn(S, "deeds");
@@ -371,10 +486,10 @@ export function templates(S) {
   ];
   const quran = [
     toolVisible(S, "quran") && { id: "quran", spec: { src: "quran", p: { unit: "pages" }, n: 5, per: "day", un: "pages" } },
-    { id: "durud", spec: { src: "durud", n: 100, per: "day" } },
+    durudCountOn(S) && { id: "durud", spec: { src: "durud", n: 100, per: "day" } },
     toolVisible(S, "durud") && { id: "durud40", spec: { src: "read", p: { id: "durud" }, n: 1, per: "day", dw: [5] } },
     (deedsOn || toolVisible(S, "adhkar")) && { id: "adhkar", spec: { src: "adhkar", n: 2, per: "day" } },
-    { id: "tasbih", spec: { src: "tasbih", p: { unit: "three.istighfar" }, n: 100, per: "day" } },
+    toolVisible(S, "adhkar") && { id: "tasbih", spec: { src: "tasbih", p: { unit: "three.istighfar" }, n: 100, per: "day" } },
     (toolVisible(S, "quran") || toolVisible(S, "manzil") || toolVisible(S, "hizb")) && { id: "reading", spec: { src: "read", p: { id: "mulk" }, n: 1, per: "day" } },
   ];
   const study = [
@@ -453,7 +568,7 @@ export function smallStart(S, now) {
     }
   }
   // Tasbīḥ units and the durūd count
-  for (const u of tasbihUnits(S)) {
+  for (const u of toolVisible(S, "adhkar") ? tasbihUnits(S) : []) {
     const vals = keys.map(k => tbAmount(countsFor(S, k), u.unit)).filter(v => v > 0);
     if (vals.length < 3) continue;
     const n = niceDown(median(vals)), spec = { src: "tasbih", p: { unit: u.unit }, n, per: "day", from: "suggest" };
@@ -563,7 +678,8 @@ export function goalReminders(S, now, days = 7) {
       if (!e || GD.pauseOn(g, key) || (g.end && key >= g.end)) continue;
       if (e.per === "day" && e.dw && !e.dw.includes(date.getDay())) continue;
       if (g.ex !== false && (excused(S, key) || (since && key >= since))) continue;
-      if (key === todayK) { const r = dayResult(S, g, key, todayK); if (isDone(r.state) || r.state === "nc") continue; if (e.per === "week") { const w = weekResult(S, g, date, todayK); if (w.sum >= w.need) continue; } }
+      if (planLeft(S, g, e, key) === 0) continue; // a "Finish the Qurʾān" plan already read to the end
+      if (key === todayK) { const r = dayResult(S, g, key, todayK); if (isDone(r.state) || r.state === "nc" || r.state === "none") continue; if (e.per === "week") { const w = weekResult(S, g, date, todayK); if (w.sum >= w.need) continue; } }
       const [h, m] = g.rem.split(":").map(Number), at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
       if (at <= now) continue;
       out.push({ id: 7000 + i * 10 + n, at, title: goalName(S, g), body: G.remBody(targetText(S, g, e)) });

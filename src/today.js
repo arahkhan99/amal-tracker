@@ -24,6 +24,7 @@ import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
 import { sunnahMeasureDay, isJumuahDay } from "./stats.js";
 import { readItems, READ_DEEDS } from "./reading.js";
 import { NAFL_ADDON, itemById, madhhabOf } from "./rules/madhhab.js";
+import { deedsGoals } from "./goals.js";
 
 /** The one-tap statuses, in order (the first is the primary one): widgets, notifications and the options sheet's order. */
 export function logButtons(S) {
@@ -284,7 +285,8 @@ export function naflTimes(key, settings, now = new Date()) {
  * - deeds: the rest of the deeds list (sadaqah, the user's own; Duʿāʾ & istighfār on an excused day).
  * - nafl: the nafl add-on shown (naflShown), ticked as their sunnah items.
  * Each item: { id (the sheet id: Read item, deed id or nafl key), kind: "read" | "amal" | "nafl", done, daily, … }.
- * done / of: the items chosen as daily deeds (store.dailyIds) that are on the sheet that day. On an excused day
+ * done / of: the items chosen as daily deeds (store.dailyIds) that are on the sheet that day; ids: their sheet and deed
+ * ids (so deedsLine doesn't count a goal for one of them again). On an excused day
  * Listen to Qurʾān stands in for recitation, and Duʿāʾ & istighfār counts.
  */
 export function deedGroups(S, key, now = new Date(), extra = {}) {
@@ -303,7 +305,8 @@ export function deedGroups(S, key, now = new Date(), extra = {}) {
   }
   for (const x of naflShown(S, key)) nafl.push({ id: x.key, sid: x.id, kind: "nafl", x, done: store.sunnahDone(S, key, x.id), daily: daily.has(x.key) });
   const counted = [...reading, ...deeds, ...nafl].filter(i => i.daily);
-  return { reading, deeds, nafl, done: counted.filter(i => i.done).length, of: counted.length };
+  const ids = new Set(counted.flatMap(i => [i.id, i.amal, i.deed].filter(Boolean)));
+  return { reading, deeds, nafl, done: counted.filter(i => i.done).length, of: counted.length, ids };
 }
 
 /** Everything "Choose daily deeds" offers: { reading: [ids], deeds: [amal], nafl: [keys] } (whatever the day shows). */
@@ -332,13 +335,18 @@ export function setDaily(S, id, on) {
 
 /* ---------- the quiet lines on the Today page ---------- */
 /**
- * "Good deeds · n of m" (while the Good deeds feature is on): the daily deeds done today (deedGroups).
- * empty: none chosen (the pill offers to choose). Null when the feature is off.
+ * "Good deeds · n of m" (while the Good deeds feature is on): the daily deeds done today (deedGroups) and, on today,
+ * the daily goals due today (goals.deedsGoals: not weekly, paused, excused or "not one of its days"). Each counts
+ * once: a goal for a deed already counted (a Sūrat al-Mulk goal while al-Mulk is a daily deed) is left out. The Good
+ * deeds sheet's head ("Friday · 1 of 5 daily goals") shows the same numbers. deeds / goals: the two parts.
+ * empty: no daily deeds and no goals due (the pill offers to choose). Null when the feature is off.
+ * g: deedGroups for the day, when the caller already has it.
  */
-export function deedsLine(S, key, now = new Date()) {
+export function deedsLine(S, key, now = new Date(), g = deedGroups(S, key, now)) {
   if (!isOn(S, "deeds")) return null;
-  const g = deedGroups(S, key, now);
-  return { done: g.done, of: g.of, empty: g.of === 0 };
+  const gl = key === dkey(now) ? deedsGoals(S, now, g.ids) : { done: 0, of: 0 };
+  const done = g.done + gl.done, of = g.of + gl.of;
+  return { done, of, empty: of === 0, deeds: { done: g.done, of: g.of }, goals: { done: gl.done, of: gl.of } };
 }
 
 /* ---------- the time of day (the Today header's band, 19 Nov 2026 Direction B) ---------- */

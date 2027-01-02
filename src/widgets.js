@@ -40,14 +40,17 @@
  *     (widgetModel chips).
  *   // The tasbīḥ +1 (still version 1): tasbih: { v: 1, cur, step, defs, days, hidden, vibrate, notify, session,
  *   //   sessionKey, merged, labels } | null (the Adhkār tool hidden). Format and logic: src/tasbih-widget.js.
+ *   // The Goals widget (read-only; still version 1): goals: { v: 1, hidden, any, days: [{ date, done, of, items }],
+ *   //   labels } | null (goals off). Format and logic: src/goals-widget.js.
  * }
  */
-import { timesFor, ishaBestBefore } from "./times.js";
+import { timesFor, ishaBestBefore, weekDates } from "./times.js";
 import * as store from "./store.js";
 import { hijriLabel } from "./hijri.js";
 import { PRAYERS, dkey, addDays, parseKey } from "./util.js";
 import { isOn, toolVisible } from "./features.js";
 import { buildTasbihSnapshot } from "./tasbih-widget.js";
+import { buildGoalsSnapshot } from "./goals-widget.js";
 import { prayerName, PRAYER_NAME, NOTIFY, DEEDS, STATUS_EXTRA, HOME_X, TODAY, WITR_UI, SHORTCUTS, VOICE } from "./strings.js";
 import { witrShown } from "./witr.js";
 
@@ -179,6 +182,7 @@ export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged 
     lockDots: !!settings.lockDots,
     sunnahOn,
     tasbih: buildTasbihSnapshot(S, now, { session: tbSession, merged: tbMerged, visible: toolVisible(S, "adhkar") }),
+    goals: buildGoalsSnapshot(S, now),
   };
 }
 
@@ -189,14 +193,18 @@ export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged 
  * Hijri, features, sunnah options), the four days' records, the deeds list, make-ups, and the Hijri labels
  * (a moon-sighting committee's months can arrive without S changing). The snapshot has no time-of-day
  * content (the widgets work out now / next from its times), so nothing else changes at a prayer boundary.
+ * The goals part (src/goals-widget.js) also reads the goals (S.goals), this week's days (a weekly goal's week so far), the
+ * Qurʾān reader's state (S.tools.quran: pages read, a plan's start) and the forty durūd reader's (S.tools.durud).
  * Keep this in step with buildSnapshot when it starts reading something new.
  */
 export function snapshotInputSig(S, now = new Date(), { tbSession = null, tbMerged = [] } = {}) {
   const dates = DAY_OFFSETS.map(off => addDays(now, off));
+  const week = S.goals ? weekDates(now).map(d => S.days?.[dkey(d)] ?? null) : null;
   return JSON.stringify([
     tbSession, tbMerged, // the tasbīḥ part also reads the tasbīḥ day (covered by the dates and the settings: Fajr)
     SNAPSHOT_VERSION, dkey(now), store.genderOf(S), S.settings ?? null, S.amalList ?? null, S.qada ?? null, S.excusedMode ?? null,
     dates.map(d => S.days?.[dkey(d)] ?? null), dates.map(d => hijriLabel(d)),
+    S.goals ?? null, week, S.goals ? [S.tools?.quran?.read ?? null, S.tools?.durud ?? null] : null,
   ]);
 }
 
@@ -455,6 +463,8 @@ export const deepLink = {
   read: () => "zad://read",
   // The tasbīḥ widgets (src/tasbih-widget.js): the counter, on the tasbīḥ in use
   tasbih: () => "zad://tasbih",
+  // The Goals widget (src/goals-widget.js): Progress → Goals, or one goal's page
+  goals: (id = "") => `zad://goals${id ? `?id=${encodeURIComponent(id)}` : ""}`,
   // Android voice (src/voice.js voiceTarget): opens the log sheet of p (one of the five), or of the prayer whose time
   // is in now (Today when none is). It never logs by itself: any app can open a link.
   voice: (p = null, congregation = false) => {
@@ -491,7 +501,8 @@ function featureLink(name) {
 
 /**
  * Parse a zad:// URL. Returns { kind: "log", p, date } | { kind: "today" } | { kind: "open", view } |
- * { kind: "qibla" } | { kind: "read" } | { kind: "tasbih" } | { kind: "voice", p: "Asr" | null, congregation } | null.
+ * { kind: "qibla" } | { kind: "read" } | { kind: "tasbih" } | { kind: "goals", id ("" or a goal id) } |
+ * { kind: "voice", p: "Asr" | null, congregation } | null.
  * zad://feature?name=… (an assistant's "open app feature") becomes one of those.
  * Only well-formed values pass (the prayer must be one of the five, the date YYYY-MM-DD).
  */
@@ -510,6 +521,10 @@ export function parseDeepLink(url) {
   if (what === "qibla") return { kind: "qibla" };
   if (what === "read") return { kind: "read" };
   if (what === "tasbih") return { kind: "tasbih" };
+  if (what === "goals") {
+    const id = u.searchParams.get("id") || "";
+    return { kind: "goals", id: /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : "" };
+  }
   if (what === "voice") {
     const raw = u.searchParams.get("p") || "", p = PRAYERS.includes(raw) ? raw : prayerFromSpeech(raw);
     if (raw && !p) return null;

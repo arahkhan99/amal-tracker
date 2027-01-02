@@ -12,7 +12,8 @@ import android.widget.RemoteViews;
 
 /**
  * Redraws everything that shows the current prayer: every placed Zad widget, the optional ongoing "Now"
- * notification and the Quick Settings tile (and the tasbīḥ widget and counting notification: TasbihUpdater), from the stored snapshot plus the unmerged one-tap queue, and
+ * notification and the Quick Settings tile (and the tasbīḥ widget and counting notification: TasbihUpdater; the Goals
+ * widgets: GoalsUpdater, whose day turns at midnight), from the stored snapshot plus the unmerged one-tap queue, and
  * schedules the next redraw.
  * The countdown is a count-down Chronometer that ticks by itself, so the only redraw needed is at the next
  * boundary (a prayer starts or its window ends, sunrise, the middle of the night, midnight:
@@ -75,7 +76,10 @@ public final class WidgetUpdater {
         // The app-icon shortcuts' "Log ʿAsr" follows the same boundaries (ZadShortcuts), so the tick runs for them too
         boolean shortcuts = ZadShortcuts.active(c);
         if (shortcuts) ZadShortcuts.update(c);
-        schedule(c, any || ongoing || shortcuts || tasbih, model, now);
+        // The Goals widgets (src/goals-widget.js, read-only): today's goals from the snapshot; their day turns at midnight
+        boolean goals = false;
+        try { GoalsUpdater.update(c); goals = GoalsUpdater.active(c); } catch (Exception e) { Log.w(TAG, "goals update failed", e); }
+        schedule(c, any || ongoing || shortcuts || tasbih || goals, model, now, goals ? GoalsModel.nextMidnight(now) : Long.MAX_VALUE);
     }
 
     /** One layout; a failure falls back to the message, never leaving what an older version drew in place. */
@@ -123,13 +127,15 @@ public final class WidgetUpdater {
         return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static void schedule(Context c, boolean any, WidgetModel model, long now) {
+    /** alsoAt: another boundary to redraw at (the Goals widgets' midnight), Long.MAX_VALUE for none. */
+    private static void schedule(Context c, boolean any, WidgetModel model, long now, long alsoAt) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         PendingIntent pi = tickIntent(c);
         if (!any) { am.cancel(pi); return; }
         // Just after the next boundary. Without a model (no snapshot for today) check again in an hour.
         long at = model != null && model.nextChange > now ? model.nextChange + 500 : now + 3_600_000L;
+        if (alsoAt > now && alsoAt + 500 < at) at = alsoAt + 500;
         if (canExact(am)) {
             try { am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, pi); return; }
             catch (SecurityException e) { /* permission revoked meanwhile: fall back below */ }

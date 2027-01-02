@@ -1718,6 +1718,7 @@ export const GOALS = {
   done: "Done", notYet: "Not yet today",
   pausedUntil: to => (to ? `Paused until ${gShort(to)}` : "Paused until you resume"),
   notCountedToday: "Not counted today",
+  finished: "Finished", // a "Finish the Qurʾān" plan read to the end
   notToday: "Not one of its days",
   thisWeek: "This week",
   // where it was set (the Progress list)
@@ -1822,7 +1823,7 @@ export const GOALS = {
   stepAria: (d, what) => `${d > 0 ? "Add" : "Take away"} ${Math.abs(d)}${what ? ` ${what}` : ""}`,
   // the goal page
   back: "Goals", more: "More",
-  view: { weeks: "Weeks", month: "Month" },
+  view: { weeks: "Weeks", month: "Month", year: "Year" },
   weeksMet: (k, n) => [String(k), `of the last ${n === 1 ? "week" : `${n} weeks`} met`],
   weekSoFar: (v, n) => [String(v), `of ${n} this week so far`],
   weekRange: (a, b) => `${a} – ${b}`,
@@ -1856,6 +1857,15 @@ export const GOALS = {
   until: d => `Until ${gShort(d)}`,
   pauseBtn: "Pause", paused: "Goal paused",
   pauseFoot: "To stop for good: ••• → Remove goal. Its past days stay in your history.",
+  // the year view (12 small months; the Month view's marks, smaller)
+  prevYear: "Earlier year", nextYear: "Later year", weeksMetYear: "Weeks met",
+  monthAria: (m, done, of) => (of ? `${m}: ${done} of ${of} days met` : `${m}: no days counted`),
+  // the home-screen widget (src/goals-widget.js): {a} {b} {n} are numbers
+  widget: {
+    title: "Goals", doneOf: "{a} of {b} done", more: "+{n} more",
+    none: "Nothing due today", empty: "No goals yet", hidden: "Open Zad to see your goals", stale: "Open Zad to update",
+    done: "done", notYet: "not yet",
+  },
   // the Good deeds sheet
   inDeeds: "Goals", deedsFoot: "Goals and their calendar are in Progress → Goals.",
   // reminders (src/notify.js)

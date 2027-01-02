@@ -24,7 +24,7 @@ SRC_ROOT = File.dirname(PROJECT_PATH) # ios/App: the project's main group and th
 APP_TARGET = 'App'
 WIDGET = 'ZadWidget'
 WIDGET_DIR = 'ZadWidget' # relative to ios/App
-WIDGET_SOURCES = %w[ZadWidget.swift WidgetModel.swift ZadActions.swift TasbihModel.swift TasbihWidget.swift].freeze # Tasbih*: the tasbīḥ +1 widgets (widget target only)
+WIDGET_SOURCES = %w[ZadWidget.swift WidgetModel.swift ZadActions.swift TasbihModel.swift TasbihWidget.swift GoalsWidget.swift].freeze # Tasbih*: the tasbīḥ +1 widgets; GoalsWidget: the Goals widget (widget target only)
 # Compiled into the App target too (relative to ios/App): the shared widget code, and the app's Siri / quick actions
 APP_SHARED_SOURCES = %w[WidgetModel.swift ZadActions.swift].freeze # in ZadWidget/
 APP_OWN_SOURCES = %w[ZadVoice.swift].freeze # in App/

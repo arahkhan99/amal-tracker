@@ -99,6 +99,7 @@ function ring(frac, { size = 40, w = 4, icon = "target", paused = false } = {}) 
 }
 const fracOf = it => {
   if (it.paused) return 0;
+  if (it.res.reason === "finished") return 1;
   if (it.res.e?.per === "week" || it.weekly) return it.week.need ? it.week.sum / it.week.need : 0;
   if (GL.isDone(it.res.state)) return it.res.v / it.res.n;
   return it.res.n ? it.res.v / it.res.n : 0;
@@ -207,6 +208,9 @@ A.glOpen = id => { V.id = id; V.view = ""; V.mo = 0; redraw(); toTop(); };
 A.glBack = () => { const id = V.id; resetGoalsView(); redraw(); document.querySelector(`#pr-ch-goals [data-f="gl-${id}"]`)?.focus({ preventScroll: true }); };
 A.glView = v => { V.view = v; redraw(); };
 A.glMonth = d => { V.mo = Math.min(0, V.mo + d); redraw(); };
+A.glYear = d => { V.yr = Math.min(0, (V.yr || 0) + d); redraw(); };
+/** A month of the Year view: that month in the Month view. */
+A.glYearMonth = (y, m) => { const now = NOW(); V.view = "month"; V.mo = Math.min(0, (y - now.getFullYear()) * 12 + m - now.getMonth()); redraw(); toTop(); };
 
 function goalPage(g) {
   const now = NOW(), e = GD.currentTarget(g), weekly = e.per === "week";
@@ -218,8 +222,37 @@ function goalPage(g) {
   const head = `<div class="gl-ph"><button type="button" class="zt-link back gl-back" data-f="gl-back" onclick="A.glBack()">${ic("back")}${esc(G.back)}</button>
     <div class="gl-pt"><h1 class="zt-title">${esc(GL.goalName(S, g))}</h1><button type="button" class="gl-more" aria-label="${esc(G.more)}" data-f="gl-more" onclick="A.glMore('${g.id}')">${ic("dots")}</button></div>
     <p class="zt-sub">${esc(sub)}</p>
-    <div class="gl-pills" role="group">${["weeks", "month"].map(v => `<button type="button" data-f="gl-v-${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}" onclick="A.glView('${v}')">${esc(G.view[v])}</button>`).join("")}</div></div>`;
-  return head + (view === "weeks" ? weeksBody(g, now) : monthBody(g, now)) + `<div class="zt-fill"></div>`;
+    <div class="gl-pills" role="group">${["weeks", "month", "year"].map(v => `<button type="button" data-f="gl-v-${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}" onclick="A.glView('${v}')">${esc(G.view[v])}</button>`).join("")}</div></div>`;
+  return head + (view === "weeks" ? weeksBody(g, now) : view === "year" ? yearBody(g, now) : monthBody(g, now)) + `<div class="zt-fill"></div>`;
+}
+
+/**
+ * The Year view: twelve small months, a day a small mark (the Month view's shapes: met a filled dot, exceeded the
+ * same with a gold ring, not met an empty ring, not counted a dotted ring, today an accent ring). Excused and
+ * paused days are "not counted", never "not met". A month is a button: it opens in the Month view.
+ */
+const Y_CLS = { met: "met", ex: "ex", short: "sh", nc: "nc", open: "op", done: "met", empty: "sh" };
+function yearBody(g, now) {
+  const y = now.getFullYear() + (V.yr || 0), start = GD.startOf(g), weekly = GD.currentTarget(g).per === "week";
+  const yv = GL.yearView(S, g, y, now), todayK = todayKey();
+  const canPrev = start < `${y}-01-01`, canNext = (V.yr || 0) < 0;
+  const nav = `<div class="gl-mnav"><button type="button" class="zt-ib" data-f="gl-yp" aria-label="${esc(G.prevYear)}" ${canPrev ? "" : "disabled"} onclick="A.glYear(-1)">${ic("back")}</button><h2>${y}</h2><button type="button" class="zt-ib" data-f="gl-yn" aria-label="${esc(G.nextYear)}" ${canNext ? "" : "disabled"} onclick="A.glYear(1)">${ic("chev")}</button></div>`;
+  const month = mo => {
+    const lead = mo.cells[0].dow, firstK = mo.cells[0].key;
+    const dots = `<i class="pad" style="grid-column:span ${lead}"></i>`.repeat(lead ? 1 : 0) + mo.cells.map(c => `<i class="${Y_CLS[c.state] || ""}${c.key === todayK ? " t" : ""}"></i>`).join("");
+    const label = G.monthAria(MON[mo.m], mo.done, mo.judged);
+    const live = firstK <= todayK && dkey(new Date(y, mo.m + 1, 0)) >= start;
+    const inner = `<b>${esc(MON3[mo.m])}</b><span class="gl-ydots" aria-hidden="true">${dots}</span><small aria-hidden="true">${mo.judged ? esc(G.nOf(mo.done, mo.judged)) : ""}</small>`;
+    return live ? `<button type="button" class="gl-ym" aria-label="${esc(label)}" onclick="A.glYearMonth(${y},${mo.m})">${inner}</button>` : `<span class="gl-ym off" aria-hidden="true">${inner}</span>`;
+  };
+  const legend = (weekly ? [["done", G.legend.done], ["nc", G.legend.nc]] : [["ex", G.legend.ex], ["met", G.legend.met], ["short", G.legend.short], ["nc", G.legend.nc]])
+    .map(([k, l]) => `<span><i class="gl-yk ${Y_CLS[k]}"></i>${esc(l)}</span>`).join("");
+  const s = yv.summary;
+  const sum = weekly
+    ? `<div class="gl-card gl-sum"><div class="r"><span class="t"><b>${esc(G.weeksMetYear)}</b></span><span class="v"><b>${s.metWeeks}</b> ${esc(`of ${s.weeks}`)}</span></div></div>`
+    : `<div class="gl-card gl-sum"><div class="r"><span class="t"><b>${esc(G.metOrEx)}</b><small>${esc(G.leftOut)}</small></span><span class="v"><b>${s.done}</b> ${esc(`of ${s.judged}`)}</span></div>
+      <div class="r"><span class="t"><b>${esc(G.exceeded)}</b></span><span class="v">${esc(G.daysN(s.exceeded))}</span></div></div>`;
+  return nav + `<div class="gl-year">${yv.months.map(month).join("")}</div><div class="gl-legend gl-ylegend" aria-hidden="true">${legend}</div>` + sum;
 }
 
 function weeksBody(g, now) {
@@ -347,7 +380,7 @@ A.glMore = id => {
 let PZ = { id: "", mode: "week", to: "" };
 A.glPause = (id, draft = null) => {
   const g = goalById(id); if (!g) return;
-  const todayK = todayKey(), week = dkey(addDays(parseKey(todayK), 7));
+  const todayK = todayKey(), week = dkey(addDays(parseKey(todayK), 6)); // a week: today and the 6 days after (to is inclusive)
   PZ = draft ? { ...PZ, ...draft } : { id, mode: "week", to: dkey(addDays(parseKey(todayK), 14)) };
   const opt = (k, label, sub, extra = "") => `<button type="button" role="radio" aria-checked="${PZ.mode === k}" class="gl-opt${PZ.mode === k ? " on" : ""}" data-f="gl-pz-${k}" onclick="A.glPause('${id}',{mode:'${k}'})"><span class="t"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${PZ.mode === k ? ic("check", "i gl-ok") : extra}</button>`;
   const date = PZ.mode === "date" ? `<div class="z-field"><label for="glPzTo">${esc(G.pauseUntilDate.replace("…", ""))}</label><input id="glPzTo" type="date" min="${todayK}" value="${PZ.to}" onchange="A.glPause('${id}',{to:this.value||'${PZ.to}'})"></div>` : "";
@@ -357,7 +390,7 @@ A.glPause = (id, draft = null) => {
     <p class="z-fine gl-center">${esc(G.pauseFoot)}</p></div>`);
 };
 A.glPauseGo = () => {
-  const todayK = todayKey(), to = PZ.mode === "week" ? dkey(addDays(parseKey(todayK), 7)) : PZ.mode === "date" ? (document.getElementById("glPzTo")?.value || PZ.to) : "";
+  const todayK = todayKey(), to = PZ.mode === "week" ? dkey(addDays(parseKey(todayK), 6)) : PZ.mode === "date" ? (document.getElementById("glPzTo")?.value || PZ.to) : "";
   if (to && to < todayK) return;
   GD.pauseGoal(S, PZ.id, todayK, to);
   closeSheet(); commit(); toast(G.paused);
@@ -593,7 +626,7 @@ export function goalLineFor(St, g) {
  */
 export function goalsDeedsGroup(key = todayKey()) {
   if (!GL.goalsOn(S) || key !== todayKey()) return "";
-  const items = GL.todayGoals(S, NOW()).filter(it => !it.paused && it.res.state !== "off" && it.res.state !== "nc");
+  const items = GL.todayGoals(S, NOW()).filter(it => !it.paused && it.res.state !== "off" && it.res.state !== "nc" && it.res.state !== "none");
   if (!items.length) return "";
   const rows = items.map(it => {
     const { g, res } = it, name = GL.goalName(S, g), line = GL.progressText(S, it);

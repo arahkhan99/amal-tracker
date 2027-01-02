@@ -34,4 +34,10 @@
     <color name="zw_tb_btn_label">#FFFFFF</color>
     <color name="zw_tb_undo">#D6B868</color>
     <color name="zw_tb_round">#2B3A2C</color>
+    <!-- The Goals widget -->
+    <color name="zw_gl_met">#D6B868</color>
+    <color name="zw_gl_met_ink">#13281F</color>
+    <color name="zw_gl_ex_ring">#E8D28E</color>
+    <color name="zw_gl_arc">#8FB39C</color>
+    <color name="zw_gl_track">#3A4C41</color>
 </resources>

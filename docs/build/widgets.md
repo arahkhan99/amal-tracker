@@ -155,6 +155,15 @@ The owner's choices (design-review/mockups2/redesign/tasbih-beads): **W2** Andro
 - **Android notification** (`TasbihUpdater.notification`, channel `zad_tasbih`, low importance, silent, ongoing, public on the lock screen, buttons need no unlock): off by default; the switch "Count from the notification" in the counter's settings (Android only; asks for notification permission). It shows while counting: switched on, the app counted today (`session`, stamped by each tap in the counter, `markCounting`), and not stopped since. It goes on Stop, when swiped away, and when a set is finished (in the app, or by its own +1: the native "stopped" stamp).
 - **iPhone** (`TasbihWidget.swift`, kind `ZadTasbih`, small and medium, iOS 17 App Intents `TasbihPlusIntent` / `TasbihUndoIntent` / `TasbihSwitchIntent`, `openAppWhenRun` false; iOS 16: links to the counter). No vibration from a widget. `scripts/ios/add-widget-target.rb` compiles both new files into the widget target. Not compiled on Windows: CI is the first check.
 
+## Goals widget (1 Jan 2027, read-only)
+
+Today's goals, each with its ring (how far) or the app's met / exceeded mark: Android medium (4x2, up to six in two columns, "2 of 5 done") and small (2x2, the day's ring "2/5"); iPhone small and medium (home screen only: no lock-screen kind, so no goal shows on the lock screen). A tap opens Progress → Goals (`zad://goals`); a goal's row opens that goal (`zad://goals?id=…`). No buttons: goals are worked out from the whole log, which only the app can do.
+
+- **Reference:** `src/goals-widget.js` (header = the format, `goalsWidgetModel`); ports `android/.../widget/GoalsModel.java` and `ios/App/ZadWidget/GoalsWidget.swift`. `tests/goals-widget.test.js`.
+- **Snapshot:** `snapshot.goals` (still version 1; null while goals are off): today and the next two days as Progress → Goals would show them, so the widget turns at midnight without the app. "Show times only" stores no goal at all (`hidden`: the widget says "Open Zad to see your goals"); a Tasbīḥ goal is named only "Tasbīḥ" with the counter's "Hide the dhikr name".
+- **Android:** `ZadGoalsWidgetProvider` / `ZadGoalsSmallWidgetProvider`, drawn by `GoalsUpdater` from `WidgetUpdater.updateAll` (midnight is one of its boundaries while a Goals widget is placed). Rings are ProgressBars (`zw_gl_ring`), marks vectors (`zw_gl_met`, `zw_gl_ex`), colours `zw_gl_*` (light and dark).
+- It shows what the app last worked out: a prayer logged from a widget or a tasbīḥ +1 reaches it the next time Zad is open.
+
 ## Tests
 
 `tests/widgets.test.js` covers:

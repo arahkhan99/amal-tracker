@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A goal exceeded (the stretch reached; the app's mark): the met disc and tick inside a gold ring -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="@color/zw_gl_ex_ring" android:strokeWidth="1.8" android:pathData="M12,1.4a10.6,10.6 0 1,0 0.001,0z" />
+    <path android:fillColor="@color/zw_gl_met" android:pathData="M12,4.2a7.8,7.8 0 1,0 0.001,0z" />
+    <path android:strokeColor="@color/zw_gl_met_ink" android:strokeWidth="1.9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8.6,12.2l2.4,2.4L15.6,10" />
+</vector>
