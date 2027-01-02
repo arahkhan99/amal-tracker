@@ -315,6 +315,7 @@ export function applyGender(S, g, { todayKey: key, excusedPrayers = [], undoHome
  *   reads?: { hizb: true, mulk: true, kahf: true, manzil: true, yasinAm: true, yasinPm: true, durud: true } // readings done in Read and the readers (setRead, backfillReads; points.readsByDay)
  *   quran?: { pages: ["indopak15:12"], sec: { [phone]: s }, manual: [{ id, unit, n, at, e } | { id, del }] } // Qurʾān goal reading (src/quran-goal.js, mergeQuranDay)
  *   tb?: { "fatimah.subhan": 33, ... }, tbu?: ms  // tasbīḥ counts of the day by unit, and when they changed (src/tasbih.js, mergeTb)
+ *   tba?: { "three.durud": 300, "c-k3f9": 33, ... } // the tasbīḥ amounts that day was said at (src/tasbih.js), merged with tb
  *   g?: { [goalId]: n }, gu?: ms       // personal goals' numbers entered by hand, and when they changed (src/goals-data.js, mergeDayG)
  *   first?: ms                        // when the user first logged anything for this day; set once (markLogged)
  *   u: ms                              // last edit, for cloud merges
@@ -862,7 +863,11 @@ function mergeCore(local, remote) {
     // never drops a count and an Undo isn't undone by the cloud's older count; a changed day's u goes one step on (as reads)
     if (isObj(d) && (a?.tb || b?.tb) && a !== b) {
       const m = mergeTb(a, b);
-      if (tbChanged(d, m)) d = { ...d, tb: m.tb, tbu: m.tbu, u: (Number(d.u) || 0) + 1 };
+      if (tbChanged(d, m)) {
+        // day.tba (the amounts the day was said at) goes with the counts: the later tbu's copy (mergeTb)
+        const { tba: _drop, ...rest } = d;
+        d = { ...rest, tb: m.tb, tbu: m.tbu, ...(m.tba ? { tba: m.tba } : {}), u: (Number(d.u) || 0) + 1 };
+      }
     }
     // day.g (numbers entered by hand for personal goals, src/goals-data.js): joined by their own stamp (gu), like day.tb
     if (isObj(d) && (a?.g || b?.g) && a !== b) {

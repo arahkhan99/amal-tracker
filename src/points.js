@@ -20,7 +20,9 @@
  *   an excused day (Read leaves them off that day's list too); the Hizb is duʿāʾ and still counts.
  * - Tasbīḥ sets finished in the counter (src/tasbih.js setsDone: Tasbīḥ Fāṭimah, each of the three tasbīḥāt at 100,
  *   Lā ilāha illallāh at 100, a custom tasbīḥ at target × rounds) count as good deeds, one each a day, inside the
- *   same daily cap, on excused days too (dhikr). Owner's decision of 31 Dec 2026, still to be confirmed by the scholar.
+ *   same daily cap, on excused days too (dhikr). Owner's decision of 31 Dec 2026, approved 1 Jan 2027 (no minimum
+ *   amount). The Durūd step is the Durūd good deed: with the Durūd / Salawāt deed or a durūd reading the same day it
+ *   adds nothing more (one good deed for durūd a day, owner 1 Jan 2027).
  *   Their counts live in the day record (day.tb), so they are part of the history like everything else.
  * - Days before S.createdKey and days after `today` count as nothing.
  * - Today: an excused prayer (and its remembrance) counts only once its time has begun. The caller passes
@@ -125,7 +127,10 @@ export function dayProvisions(day, { w = WEIGHTS[CURRENT], homeFull = false, mak
   }
   // good deeds, the nafl add-on, the readings (a day with only a reading may have no day record) and the tasbīḥ sets, one cap
   const rd = countedReads(day, reads);
-  const tb = Array.isArray(tasbih) ? [...new Set(tasbih)] : [];
+  // Durūd is one good deed a day whichever way it was done (owner, 1 Jan 2027): the Durūd / Salawāt deed, a durūd
+  // reading, or the tasbīḥ step "three.durud" at its amount. The step counts only when neither of the others does.
+  const durudElse = !!day?.amal?.salawat?.done || rd.includes("durud");
+  const tb = Array.isArray(tasbih) ? [...new Set(tasbih)].filter(id => !(id === "three.durud" && durudElse)) : [];
   const deeds = Object.values(day?.amal || {}).filter(a => a?.done).length + rd.length + nafl.length + tb.length;
   if (deeds) parts.push({ id: "deeds", kind: "deeds", count: deeds, n: Math.min(deeds * w.deeds.each, w.deeds.cap), ...(rd.length ? { reads: rd } : {}), ...(nafl.length ? { nafl } : {}), ...(tb.length ? { tasbih: tb } : {}) });
   if (makeups > 0) parts.push({ id: "makeups", kind: "makeups", count: makeups, n: Math.min(makeups * w.makeups.each, w.makeups.cap) });

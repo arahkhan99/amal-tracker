@@ -297,6 +297,21 @@ describe("after ṣalāh: ✓ Done", () => {
     expect(AFS.asState(prayer, key).c[ist.n]).toEqual([3]);
     expect(AFS.afterSalahView()).not.toContain(`A.asFill(${ist.n})`); // done: no ✓ Done
   });
+  it("Mark all done (the bar at the foot) fills every card of that prayer; Undo puts back exactly what was there", () => {
+    const { prayer, key } = AFS.slot(NOWD);
+    const before = JSON.parse(JSON.stringify(AFS.asState(prayer, key)));
+    expect(AFS.asProgress(prayer, key).complete).toBe(false);
+    expect(AFS.afterSalahView()).toContain('onclick="A.asAll()"');
+    expect(AFS.afterSalahView()).toContain("Mark all done");
+    A.asAll();
+    expect(AFS.asProgress(prayer, key).complete).toBe(true);
+    expect(AFS.asState(prayer, key).done).toBeGreaterThan(0);
+    expect(lastToast().m).toMatch(/^Adhkār after .+ done$/);
+    expect(AFS.afterSalahView()).not.toContain("A.asAll()"); // all done: no bar
+    lastToast().o.undo();
+    expect(AFS.asState(prayer, key)).toEqual(before);
+    expect(AFS.asProgress(prayer, key).complete).toBe(false);
+  });
 });
 
 describe("forty durūd: Mark all 40 read", () => {

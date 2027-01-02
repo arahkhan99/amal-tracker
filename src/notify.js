@@ -5,8 +5,9 @@ import { getDay, statusOf, amalForDay, genderOf } from "./store.js";
 import { timesFor, windowEnd, ishaBestBefore, madeUpDeadline } from "./times.js";
 import { seerahFor } from "./reflections.js";
 import { NOTIFY, PRAYER_NAME, prayerName } from "./strings.js";
-import { isOn } from "./features.js";
+import { isOn, toolVisible } from "./features.js";
 import { goalReminders } from "./goals.js";
+import { settingsOf as tbSettings, setsDone, dayKey as tbDayKey } from "./tasbih.js";
 
 const DAYS_AHEAD = 7;
 /** Whether prayer `p` on `date` shows as Jumuʿah (exactly prayerName's rule: Zuhr, a Friday, settings.jumuah on). */
@@ -127,7 +128,8 @@ export const canSnooze = (at, end, min = SNOOZE.min) => +at + min * 60000 <= +en
  * the app sees it, so a day ahead isn’t flagged yet; the widgets and Siri read the mode the same way). So an excused
  * day never shows a log button.
  * Ids: 1000+ prayer time, 2000+ before-window-ends, 3000+ evening check-in, 4000+ Friday seerah, 5000+ make-up nudge,
- * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId), 7000+ personal goals.
+ * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId), 7000+ personal goals,
+ * 8000+ the tasbīḥ reminder (tasbihReminders).
  */
 export function planNotifications(S, now = new Date()) {
   const st = S.settings, out = [], jumuah = st.jumuah !== false, min = snoozeMinOf(st), since = S.excusedMode?.since;
@@ -183,8 +185,29 @@ export function planNotifications(S, now = new Date()) {
   // Personal goals with a reminder time (src/goals.js goalReminders): ids 7000+, at most 3 a day, none on a day the
   // goal is paused, excused or already met. They count toward the same budget (iOS keeps the soonest 60).
   try { out.push(...goalReminders(S, now, DAYS_AHEAD)); } catch (e) { console.warn("notify: goal reminders", e); }
+  try { out.push(...tasbihReminders(S, now, DAYS_AHEAD)); } catch (e) { console.warn("notify: tasbih reminder", e); }
   return out;
 }
+
+/**
+ * The tasbīḥ counter's daily reminder (1 Jan 2027, opt-in: settings.tasbih.remind "HH:MM", set in the counter's
+ * settings): one "Tasbīḥ" notification a day at that time, ids 8000+ (a day each). None while the Adhkār tool is
+ * hidden, and none today once a set is done today (the reschedule after each commit takes it away). Excused days
+ * too (dhikr). A tap opens the counter (extra.open, onAction).
+ */
+export function tasbihReminders(S, now = new Date(), days = DAYS_AHEAD) {
+  const at0 = tbSettings(S).remind;
+  if (!at0 || !toolVisible(S, "adhkar")) return [];
+  const [h, m] = at0.split(":").map(Number), out = [];
+  const doneToday = setsDone(S, tbDayKey(S, now), now).length > 0;
+  for (let i = 0; i < days; i++) {
+    const d = addDays(now, i), at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
+    if (at <= now || (i === 0 && doneToday)) continue;
+    out.push({ id: TASBIH_REMINDER_BASE + i, at, title: NOTIFY.tasbihTitle, body: NOTIFY.tasbihBody, open: "tasbih" });
+  }
+  return out;
+}
+export const TASBIH_REMINDER_BASE = 8000;
 
 /**
  * The reminders about each prayer, { "YYYY-MM-DD|Fajr": [ids] }: the prayer-time and before-it-ends ones.
@@ -242,6 +265,7 @@ export function pluginNotification(n, typeId, exact) {
   let alt = null;
   const k = n.log || n.prayer;
   if (k) out.extra = { p: k.p, date: k.date };
+  else if (n.open) out.extra = { open: n.open }; // a tap opens that screen (onAction): the tasbīḥ reminder
   if (k && n.jumuah) {
     out.actionTypeId = n.snooze ? st.js : ACTION_TYPES.j;
     alt = ACTION_TYPES.j;
@@ -404,6 +428,12 @@ async function onAction(a) {
     return;
   }
   if (!lastS?.profile?.onboarded) return;
+  // the tasbīḥ reminder: a tap opens the counter where it was left (views/tools/tasbih.js A.tbOpen)
+  if (a?.actionId === "tap" && a.notification?.extra?.open === "tasbih") {
+    const { lastOf } = await import("./tasbih.js");
+    setTimeout(() => { try { globalThis.A?.tbOpen?.(lastOf(lastS).id); } catch (e) { console.warn("notify", e); } }, 300);
+    return;
+  }
   const entry = actionEntry(a);
   if (!entry) return;
   const { applyEntriesNow } = await import("./pending.js");

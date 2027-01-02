@@ -127,6 +127,32 @@
 .tb-cnt.locked .tb-num small{opacity:.6}
 .tb-cnt.locked .tb-pad{cursor:default}
 .tb-lockw{position:absolute;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;text-align:center}
+/* ---------- small phones and large text (1 Jan 2027) ----------
+   Narrow (the counter under 380 px wide, e.g. 360 px, or any phone at a large Text size): the title gets a row of its
+   own under the buttons (two lines at most) instead of "The…". The number follows the ring's size (cqw of .tb-ring).
+   .tight (views/tools/tasbih.js fitRing, when the counter would not fit the screen's height): smaller Arabic, a closer
+   step row and a lower least height for the pad, so nothing scrolls. */
+.tb-cnt{container-type:inline-size}
+.tb-ring{container-type:inline-size}
+.tb-num b{font-size:min(96px,34cqw)}
+.tb-num b.sm{font-size:min(66px,24cqw)}
+.tb-num b.f{font-size:min(36px,12cqw)}
+@container (max-width:379px){
+  .tb-top{flex-wrap:wrap;height:auto;min-height:56px;align-content:center}
+  .tb-top > .tb-ib:first-child{margin-right:auto}
+  .tb-ttl{order:9;flex:1 1 100%;height:auto;min-height:32px;padding:0 12px 4px;font-size:var(--t-body)}
+  .tb-ttl span{white-space:normal;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+.tb-cnt.tight .tb-dk{padding-top:4px}
+.tb-cnt.tight .tb-ar{font-size:calc(30px * var(--ar-scale))}
+.tb-cnt.tight .tb-ar.long{font-size:calc(19px * var(--ar-scale));line-height:1.6}
+.tb-cnt.tight .tb-big{font-size:28px;padding:6px 0 2px}
+.tb-cnt.tight .tb-steps{margin-top:4px;gap:0 12px}
+.tb-cnt.tight .tb-steps > *{min-height:30px}
+.tb-cnt.tight .tb-pad{min-height:200px;margin-top:8px}
+.tb-cnt.tight .tb-ring{margin-top:-28px}
+.tb-cnt.tight .tb-own{min-height:40px;margin-top:0}
+.tb-cnt.tight .tb-hint{display:none} /* the pad speaks for itself here; its label says it */
 .tb-lockw b{font-size:var(--t-sub);font-weight:600;margin-top:8px}
 .tb-lockw small{font-size:var(--t-foot);color:var(--mute);margin-top:2px}
 .tb-hold{position:relative;width:72px;height:72px;border-radius:36px;display:grid;place-items:center;color:var(--ink);touch-action:none}

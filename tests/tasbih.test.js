@@ -55,7 +55,7 @@ describe("counting", () => {
     expect(d.tbu).toBe(1767000000000);
     expect(d.u).toBe(1767000000000);
     expect(d.first).toBeUndefined(); // not a log of the day (store.markLogged)
-    expect(Object.keys(d).sort()).toEqual(["amal", "note", "prayers", "tb", "tbu", "u"]);
+    expect(Object.keys(d).sort()).toEqual(["amal", "note", "prayers", "tb", "tba", "tbu", "u"]);
   });
 
   it("custom: rounds end on every target, the set at target × rounds; a free count never ends", () => {
@@ -206,6 +206,17 @@ describe("which finished sets count (Provisions)", () => {
     expect(total).toBe(dayProvisions(day, { tasbih: tb.setsDone(S, KEY) }).total);
     expect(dayBreakdown(S, KEY, { today: KEY }).parts.find(p => p.id === "deeds").tasbih).toEqual(["fatimah", "tahlil"]);
   });
+  it("durūd is one good deed a day: the tasbīḥ step adds nothing beside the Durūd / Salawāt deed or a durūd reading", () => {
+    const S = fresh();
+    taps(S, "three", 200); // third kalimah 100, Durūd 100
+    const day = S.days[KEY], sets = tb.setsDone(S, KEY, new Date(2026, 10, 19, 15));
+    expect(sets.sort()).toEqual(["three.durud", "three.kalimah"]);
+    expect(dayProvisions(day, { tasbih: sets }).parts.find(p => p.id === "deeds")).toMatchObject({ count: 2, tasbih: ["three.durud", "three.kalimah"] });
+    day.amal.salawat = { done: true, detail: "100" };
+    expect(dayProvisions(day, { tasbih: sets }).parts.find(p => p.id === "deeds")).toMatchObject({ count: 2, tasbih: ["three.kalimah"] });
+    delete day.amal.salawat;
+    expect(dayProvisions(day, { tasbih: sets, reads: ["durud"] }).parts.find(p => p.id === "deeds")).toMatchObject({ count: 2, reads: ["durud"], tasbih: ["three.kalimah"] });
+  });
   it("a day with only tasbīḥ counts; partial counts give nothing", () => {
     const S = fresh();
     S.createdKey = "2026-11-01";
@@ -279,7 +290,7 @@ describe("merge between two phones", () => {
 
 describe("settings, places and what a widget shows", () => {
   it("defaults, and anything malformed dropped", () => {
-    expect(tb.settingsOf({})).toEqual({ custom: [], amounts: {}, style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, last: null });
+    expect(tb.settingsOf({})).toEqual({ custom: [], amounts: {}, style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, volume: true, remind: null, last: null });
     const st = tb.settingsOf({ settings: { tasbih: { style: "pearl", vibrate: "loud", custom: [{ id: "BAD!" }, { id: "ok1", name: " x ", target: 7, rounds: 9 }, { id: "ok1", name: "dupe" }], last: { id: "fatimah", step: -1 } } } });
     expect(st.style).toBe("dots");
     expect(st.vibrate).toBe("every");
@@ -315,7 +326,8 @@ describe("settings, places and what a widget shows", () => {
     taps(T, id, 33);
     expect(tb.setsDone(T, KEY)).toEqual(["c-z1"]);
     tb.updateCustom(T, id, { target: 100 });
-    expect(tb.setsDone(T, KEY)).toEqual([]);
+    expect(tb.setsDone(T, KEY, new Date(2026, 10, 19, 15))).toEqual([]); // that day is today: re-counted
+    expect(tb.setsDone(T, KEY, new Date(2026, 10, 21, 15))).toEqual(["c-z1"]); // a past day keeps the 33 it was said at
   });
   it("shape and names", () => {
     expect(tb.shape(tb.defOf({}, "fatimah"))).toBe("33 · 33 · 34");

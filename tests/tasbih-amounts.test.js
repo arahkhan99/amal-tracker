@@ -114,7 +114,7 @@ describe("the presets at the chosen amounts", () => {
     expect(pos()).toMatchObject({ step: 1, n: 80, total: 300, stepsDone: 1 });
     tb.setAmount(S, "three.durud", 50); // lower than said: Durūd is done, Istighfār is next
     expect(pos()).toMatchObject({ step: 2, n: 0, total: 100, stepsDone: 2 });
-    expect(tb.setsDone(S, KEY).sort()).toEqual(["three.durud", "three.kalimah"]);
+    expect(tb.setsDone(S, KEY, NOWD).sort()).toEqual(["three.durud", "three.kalimah"]);
     tb.setAmount(S, "three.durud", null);
     expect(pos()).toMatchObject({ step: 1, n: 80, total: 100 });
   });
@@ -129,18 +129,18 @@ describe("Provisions: a finished step at its chosen number is one good deed", ()
     tb.addCount(S, "three.durud", 100, KEY, 1);
     tb.addCount(S, "three.istighfar", 70, KEY, 2);
     tb.addCount(S, "tahlil", 999, KEY, 3);
-    expect(tb.setsDone(S, KEY)).toEqual(["three.istighfar"]);
+    expect(tb.setsDone(S, KEY, NOWD)).toEqual(["three.istighfar"]);
     tb.addCount(S, "three.durud", 200, KEY, 4);
     tb.addCount(S, "tahlil", 1, KEY, 5);
-    expect(tb.setsDone(S, KEY).sort()).toEqual(["tahlil", "three.durud", "three.istighfar"]);
+    expect(tb.setsDone(S, KEY, NOWD).sort()).toEqual(["tahlil", "three.durud", "three.istighfar"]);
     tb.addCount(S, "three.durud", 300, KEY, 6); // twice in a day: still once
-    expect(tb.setsDone(S, KEY).filter(x => x === "three.durud")).toHaveLength(1);
+    expect(tb.setsDone(S, KEY, NOWD).filter(x => x === "three.durud")).toHaveLength(1);
   });
   it("Tasbīḥ Fāṭimah still counts at 33 · 33 · 34, whatever is stored", () => {
     const S = fresh();
     S.settings.tasbih = { amounts: { "fatimah.subhan": 100, "fatimah.hamd": 100, "fatimah.takbir": 100 } };
     taps(S, "fatimah", 100);
-    expect(tb.setsDone(S, KEY)).toEqual(["fatimah"]);
+    expect(tb.setsDone(S, KEY, NOWD)).toEqual(["fatimah"]);
   });
 });
 
@@ -151,9 +151,9 @@ describe("custom tasbīḥāt: any whole number", () => {
     expect(tb.defOf(S, id).steps[0]).toMatchObject({ target: 70, rounds: 3 });
     expect(tb.shape(tb.defOf(S, id))).toBe("70 × 3");
     taps(S, id, 209);
-    expect(tb.setsDone(S, KEY)).toEqual([]);
+    expect(tb.setsDone(S, KEY, NOWD)).toEqual([]);
     taps(S, id, 1);
-    expect(tb.setsDone(S, KEY)).toEqual(["c-m1"]);
+    expect(tb.setsDone(S, KEY, NOWD)).toEqual(["c-m1"]);
     for (const t of [33, 100, 500, 1000]) expect(tb.settingsOf({ settings: { tasbih: { custom: [{ id: "a", name: "A", target: t }] } } }).custom[0].target).toBe(t);
     for (const t of [0, -1, 100001, 7.5, "70", null]) expect(tb.settingsOf({ settings: { tasbih: { custom: [{ id: "a", name: "A", target: t, rounds: 4 }] } } }).custom[0]).toMatchObject({ target: null, rounds: 1 });
     expect(tb.settingsOf({ settings: { tasbih: { custom: [{ id: "a", name: "A", target: 100000 }] } } }).custom[0].target).toBe(100000);
@@ -229,8 +229,32 @@ describe("the views", () => {
     expect(h).not.toContain("A.tbAmount('fatimah");
     expect(h).toContain("Durūd, 300 times");
     expect(h).toContain("Default 100");
-    expect(h).toContain("Tasbīḥ Fāṭimah is always 33 · 33 · 34.");
+    expect(h).not.toContain("is always 33"); // the line went (owner, 1 Jan 2027)
     expect(h.indexOf("How many times")).toBeLessThan(h.indexOf("Bead style"));
+  });
+  it("the settings: Count with volume buttons (on by default, switchable) and the Daily reminder row", () => {
+    A.tbSettings();
+    let h = sheet.html;
+    expect(h).toMatch(/<b>Count with volume buttons<\/b><small>While the counter is open, even locked<\/small><\/span><button type="button" class="switch on" role="switch" aria-checked="true"/);
+    expect(h).toContain(`onclick="A.tbSet('volume')"`);
+    expect(h).toContain('aria-label="Daily reminder, Off"');
+    tb.setSettings(AS, { remind: "21:30" });
+    A.tbSettings();
+    expect(sheet.html).toContain('aria-label="Daily reminder, 9:30 PM"');
+    A.tbRemind();
+    h = sheet.html;
+    expect(h).toContain('type="time"');
+    expect(h).toContain('value="21:30"');
+    expect(h).toContain("A.tbRemOff()");
+    tb.setSettings(AS, { remind: null });
+    A.tbRemind();
+    expect(sheet.html).toContain('value="21:00"');
+    expect(sheet.html).toContain(">Turn on<");
+    expect(sheet.html).not.toContain("A.tbRemOff()");
+  });
+  it("the custom tasbīḥ sheet has no \"Coming later\" reminder row", () => {
+    A.tbCustom();
+    expect(sheet.html).not.toContain("Coming later");
   });
   it("the amount sheet: quick picks, a number field, Default 100; Reset only when changed; save and reset", () => {
     A.tbAmount("three.durud");

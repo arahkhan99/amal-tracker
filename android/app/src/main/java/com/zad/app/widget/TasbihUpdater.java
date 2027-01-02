@@ -29,14 +29,15 @@ import java.util.List;
  * boundary tick: the tasbīḥ day turns at Fajr) and by TasbihActionReceiver after each tap (only the tasbīḥ surfaces).
  *
  * The notification (off by default; the switch "Count from the notification" in the counter's settings): an ongoing,
- * silent, low-importance notification "Subḥānallāh · 21 / 33" with "Tasbīḥ Fāṭimah · 1 of 3", a progress bar and
+ * silent notification (no sound, vibration or heads-up; see ensureChannel for why it isn't low-importance) "Subḥānallāh · 21 / 33" with "Tasbīḥ Fāṭimah · 1 of 3", a progress bar and
  * +1 / Undo / Stop. It shows while counting (TasbihModel.notify: switched on, the app counted today, not stopped since)
  * and goes when the set is finished, on Stop, or when swiped away (its delete intent is Stop). With "Hide the dhikr
  * name" it says only "Tasbīḥ · 21 / 33" (and "1 of 3"). It is public on the lock screen and its buttons need no
  * unlock (they only queue a count, like the Now notification's): counting with the phone locked is the point.
  */
 public final class TasbihUpdater {
-    static final String CHANNEL = "zad_tasbih";
+    /** The counting notification's channel (see ensureChannel); "zad_tasbih" was the first, IMPORTANCE_LOW one. */
+    static final String CHANNEL = "zad_tasbih_count", OLD_CHANNEL = "zad_tasbih";
     static final int NOTIF_ID = 73011;
     private static final int COLOR = 0xFF0F3D2E;
     /** The ring bitmaps' size in pixels (drawn white, tinted by the layout: zw_tb_bead / zw_tb_bead_off). */
@@ -189,7 +190,7 @@ public final class TasbihUpdater {
             .setLocalOnly(true)
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT) // before Android 8 (no channels): the same as the channel
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(WidgetRenderer.link(c, "zad://tasbih"))
             .setDeleteIntent(TasbihActionReceiver.pending(c, TasbihActionReceiver.STOP, "ongoing"));
@@ -209,14 +210,25 @@ public final class TasbihUpdater {
         return new NotificationCompat.Action.Builder(0, title, pi).setAuthenticationRequired(false).build();
     }
 
+    /**
+     * The channel (1 Jan 2027): IMPORTANCE_DEFAULT with no sound and no vibration, instead of the first channel's
+     * IMPORTANCE_LOW. A LOW channel puts the notification in the shade's "Silent" group, drawn collapsed, so +1 and
+     * Undo were hidden until it was expanded. At DEFAULT it sits with the other notifications (an ongoing one near the
+     * top, usually drawn expanded, buttons showing) and still makes no sound, no vibration and no heads-up (that is
+     * HIGH's); the notification itself is setSilent and alerts only once. A channel's importance can't change once
+     * made, so this is a new channel id and the old one is deleted.
+     */
     private static void ensureChannel(Context c) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (nm == null || nm.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, c.getString(R.string.zw_tb_channel), NotificationManager.IMPORTANCE_LOW);
+        if (nm == null) return;
+        if (nm.getNotificationChannel(OLD_CHANNEL) != null) nm.deleteNotificationChannel(OLD_CHANNEL);
+        if (nm.getNotificationChannel(CHANNEL) != null) return;
+        NotificationChannel ch = new NotificationChannel(CHANNEL, c.getString(R.string.zw_tb_channel), NotificationManager.IMPORTANCE_DEFAULT);
         ch.setDescription(c.getString(R.string.zw_tb_channel_desc));
         ch.setSound(null, null);
         ch.enableVibration(false);
+        ch.enableLights(false);
         ch.setShowBadge(false);
         ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(ch);

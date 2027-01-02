@@ -144,7 +144,11 @@ export function afterSalahView() {
   return `${readerHead({ title: TT.asTitle, aa: "afterSalah", cls: "tl-rd", lead: `${auto ? `<span class="tl-autob">${TT.auto}</span> ` : ""}${esc(autoLine)}`,
     extra: `<div class="tl-segw zb-chips five" role="tablist" aria-label="${TT.asWhich}">${chips}</div>${bandBar(100 * pg.said / pg.total, `<b>${pg.complete ? pg.n : first + 1} of ${pg.n}</b> · ${pg.said}/${pg.total} said`)}` })}
     <div class="tl-list">${doneCard}${cards}</div>
-    <p class="tl-draftline">${esc(TT.asSource)}</p><div class="space"></div>`;
+    <p class="tl-draftline">${esc(TT.asSource)}</p>${pg.complete ? `<div class="space"></div>` : `<div class="rd-gap"></div>${allBar(prayer)}`}`;
+}
+/** The bar at the foot (1 Jan 2027, as the adhkār done bar): "Mark all done · Said them all? Fills every card after ʿAsr". */
+function allBar(prayer) {
+  return `<div class="rd-bar tl-asbar"><button type="button" class="rd-tickl" onclick="A.asAll()" aria-label="${esc(TT.asAllLabel(pname(prayer)))}"><span class="rd-bx"></span><span class="t"><b>${esc(TT.asAll)}</b><small>${esc(TT.asAllSub(pname(prayer)))}</small></span></button></div>`;
 }
 
 export function afterSalahAfter() {
@@ -206,6 +210,29 @@ A.asFill = n => {
   toast(msg, { undo: () => {
     const s = store_(prayer, key);
     if (prev) s.c[n] = prev; else delete s.c[n];
+    if (!wasDone && s.done) store.clearToolStamp(S, `afterSalah/${key}/${prayer}/done`);
+    persist(); redraw();
+  } });
+};
+/**
+ * "Mark all done" (the bar at the foot): every card of the prayer shown filled at once (counts never lowered), the
+ * prayer's set done; Undo in the toast puts back exactly the counts and the done stamp there were.
+ */
+A.asAll = () => {
+  const { prayer, key } = slot(NOW());
+  if (asProgress(prayer, key).complete) return;
+  const st = store_(prayer, key);
+  const prev = JSON.parse(JSON.stringify(st.c)), wasDone = !!st.done;
+  for (const it of AFTER_SALAH) { const need = unitsFor(it, prayer); st.c[it.n] = need.map((x, i) => Math.max(x, st.c[it.n]?.[i] || 0)); }
+  if (!st.done) { st.done = Date.now(); store.noteToolSet(S, `afterSalah/${key}/${prayer}/done`); }
+  vibrate(25);
+  prune(S.tools.afterSalah, 14);
+  persist();
+  redraw();
+  $("#screen").scrollTop = 0;
+  toast(TT.asDone(pname(prayer)), { undo: () => {
+    const s = store_(prayer, key);
+    s.c = prev;
     if (!wasDone && s.done) store.clearToolStamp(S, `afterSalah/${key}/${prayer}/done`);
     persist(); redraw();
   } });

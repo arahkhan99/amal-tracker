@@ -661,6 +661,8 @@ export const NOTIFY = {
   eveningBody: "A few things are still unlogged today. Take a minute to fill them in.",
   seerahTitle: "Weekly sīrah moment",
   durudTitle: "Friday durūd",
+  // the tasbīḥ counter's daily reminder (settings.tasbih.remind, notify.js tasbihReminders)
+  tasbihTitle: "Tasbīḥ", tasbihBody: "A few minutes of dhikr. Tap to open the counter.",
   // the reminders' Snooze button; its length is chosen in Settings → Reminders (settings.snoozeMin, notify.js)
   snoozeAction: m => `Snooze ${m} min`,
   // The log buttons outside the app (31 Dec 2026): the reminders and their snoozed copies, the Now notification and
