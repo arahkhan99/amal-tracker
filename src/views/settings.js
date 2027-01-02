@@ -41,6 +41,8 @@ import { goalSummary } from "./quran-goal.js";
 import { QGOAL } from "../strings.js";
 import { bandHead, bandCover } from "../band.js";
 import { navRegister, locOf } from "../nav.js";
+import { markBackedUp, nudgeOn, setNudgeOn } from "../backup-nudge.js";
+import { BACKUP_NUDGE } from "../strings.js";
 
 /* Settings-only labels (strings.js SETTINGS_X). */
 const X = SETTINGS_X;
@@ -436,10 +438,14 @@ A.exportCsv = async () => {
   try { await saveFile(`${X.csvFile}-${new Date().toISOString().slice(0, 10)}.csv`, rows.map(r => r.map(csvCell).join(",")).join("\n"), "text/csv"); }
   catch (e) { toast(T.exportCancelled); }
 };
+/** Back up to a file (also the Today backup card's Back up). True once the file was saved or shared. */
 A.backup = async () => {
   try { await saveFile(`${X.csvFile}-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S, null, 1), "application/json"); }
-  catch (e) { toast(T.backupCancelled); }
+  catch (e) { toast(T.backupCancelled); return false; }
+  markBackedUp(); // this phone's own: keeps the backup reminder away for a month (backup-nudge.js)
+  return true;
 };
+A.backupNudgeToggle = () => { setNudgeOn(!nudgeOn()); renderSettings(); };
 A.restore = async () => {
   const text = await pickFile("application/json,.json");
   if (!text) return;
@@ -744,6 +750,8 @@ function dataPage() {
     navRow({ icon: "download", tone: "green", title: T.exportCsv, value: "CSV", onclick: "A.exportCsv()" }),
     navRow({ icon: "upload", tone: "green", title: T.backup, onclick: "A.backup()" }),
     navRow({ icon: "history", tone: "green", title: T.restore, onclick: "A.restore()" }),
+    // not while signed in: cloud backup keeps the copy then (views/backup-card.js)
+    ...(signedIn ? [] : [switchRow({ icon: "bell", tone: "green", title: BACKUP_NUDGE.setting, sub: BACKUP_NUDGE.settingSub, key: "backupNudge", on: nudgeOn(), fn: "A.backupNudgeToggle()" })]),
   ])}<section class="sgroup"><div class="card scard">${arow("privacy.html", T.privacy, "shield", X.privacySub)}${arow("health-data.html", X.healthData, "heart", X.healthDataSub)}${arow("terms.html", T.terms, "file")}${arow("licenses.html", X.licences, "book")}</div></section>
   ${group("", [
     navRow({ icon: "trash", title: T.reset, danger: true, onclick: "A.resetSheet()" }),

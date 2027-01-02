@@ -1895,3 +1895,11 @@ export const GOALS = {
   readerOffer: n => `You read ${n} ${n === 1 ? "page" : "pages"} today`,
   makeGoal: "Make it a goal",
 };
+
+/* The backup reminder at the bottom of Today (src/backup-nudge.js, views/backup-card.js) and its switch in
+   Settings → Privacy & data. */
+export const BACKUP_NUDGE = {
+  line: "Keep a copy of your records?",
+  backUp: "Back up", cloud: "Turn on cloud backup",
+  setting: "Backup reminder", settingSub: "Now and then, without cloud backup",
+};

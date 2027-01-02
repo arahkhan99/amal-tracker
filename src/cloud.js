@@ -107,6 +107,7 @@ export async function initCloud() {
   const { auth, a } = await firebase();
   auth.onAuthStateChanged(a, u => {
     cloud.user = u ? userInfo(u) : null;
+    cloud.authKnown = true; // signed in or not is known now (the backup reminder waits for it: views/backup-card.js)
     cloud.consentNeeded = false;
     if (u && !signingIn) {
       // Consent first, upload after: a pending consent from a redirect sign-in (web) is recorded before the first

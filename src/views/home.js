@@ -33,6 +33,7 @@ import { tourDue } from "../guide.js";
 import { READ, NAFL, SUNNAH_NAME, MEASURE } from "../strings.js";
 import { ROW_SWIPE } from "../strings.js";
 import { swipeAct } from "../gestures.js";
+import { backupCard } from "./backup-card.js";
 
 const { APP, COMMON, STATUS, HOME, TIMES, LOG, DEEDS, EXCUSED, SUNNAH_UI, TIER, WEEK_UI } = T;
 export { STATUS };
@@ -924,6 +925,7 @@ function restHTML(now, key, lean) {
   if (!isOn(S, "deeds")) parts.push(naflRow(key)); // with Good deeds on, the nafl are in its sheet
   const pvo = pvOffer(); // the one-time provisions offer
   if (pvo) parts.push(`<div class="zt-pv">${pvo}</div>`);
+  else parts.push(backupCard()); // "Keep a copy of your records?" (views/backup-card.js); never beside the offer
   if (store.isExcusedDay(S, key)) parts.push(excusedFoot(key));
   if (lean) parts.push(wantMore());
   const loc = S.settings.location || FALLBACK_LOCATION;
