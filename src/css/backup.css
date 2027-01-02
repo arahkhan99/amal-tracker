@@ -1,0 +1,8 @@
+/* The backup reminder card at the bottom of Today (views/backup-card.js): quiet, one line and small buttons. */
+.zt-bk{margin:14px 2px 0;padding:14px 16px 10px;border-radius:var(--r-m);background:var(--card);border:1px solid var(--line)}
+.zt-bk p{display:flex;align-items:center;gap:10px;font-size:var(--t-sub);font-weight:600;line-height:1.35;color:var(--ink)}
+.zt-bk .bk-i{width:18px;height:18px;flex:none;fill:none;stroke:var(--acc2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.zt-bk .bk-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:10px}
+.zt-bk .go{background:var(--btn-bg);color:var(--btn-fg);font-weight:700;font-size:var(--t-foot);padding:8px 14px;border-radius:var(--r-s)}
+.zt-bk .later{font-weight:600;font-size:var(--t-foot);color:var(--mute);padding:8px 6px}
+.zt-bk .cl{margin-left:auto;font-weight:600;font-size:var(--t-foot);color:var(--link);padding:8px 0}
