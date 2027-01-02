@@ -20,13 +20,15 @@ import { madhhabOptions, madhhabOf } from "../rules/madhhab.js";
 import { loginBodyHtml, loginButtonsHtml, consentTicked, signInError } from "./consent.js";
 import { setCrashReporting, crashSupported } from "../crash.js";
 import { SETUP, SETTINGS as T, COMMON, MAKEUPS as M, APP, prayerName, TIMES, CONSENT, MADHHAB_NAME } from "../strings.js";
-import { SETUP_X, GUIDE as G, GENDER, WHATS_NEW, TOUR } from "../strings.js";
+import { SETUP_X, GUIDE as G, GENDER, WHATS_NEW, TOUR, NOTIFY } from "../strings.js";
 import { applyReading, readingOf, READING, queueTour } from "../guide.js";
 import { readPreview } from "./help.js";
 import { REFLECTIONS } from "../reflections.js";
 import { whatsNewBody, markWhatsNewSeen, whatsNewDue, notesDue, markNotesSeen, notesBody } from "./whatsnew.js";
 import { UPDATE_NOTES } from "../strings.js";
 import { pvOn, turnOn, turnOff } from "../provisions.js";
+import { timeZoneCity, GENERIC_PLACE } from "../geo-cities.js";
+import { locationUnset } from "../travel.js";
 import "../css/onboarding.css";
 import { bandCover } from "../band.js";
 
@@ -39,7 +41,7 @@ export const AYAH_2_197 = REFLECTIONS.find(r => r.src === "Quran 2:197")?.ar || 
 const logo = (w = 72) => `<img class="logo" src="logo/zad-symbol.png" srcset="logo/zad-symbol.png 1x, logo/zad-symbol@2x.png 2x" width="${w}" height="${Math.round(w * 1.26)}" style="width:${w}px;height:${Math.round(w * 1.26)}px" alt="">`;
 const ic = {
   back: '<path d="M15 5l-7 7 7 7"/>', pin: '<path d="M12 22s7-6.3 7-12a7 7 0 1 0-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', chev: '<path d="M9 6l6 6-6 6"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4.5l8.5 15h-17z"/><path d="M12 10.5v4M12 17.2v.1"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', chev: '<path d="M9 6l6 6-6 6"/>',
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
   finger: '<path d="M12 11a2 2 0 0 0-2 2c0 3 .5 5 1.5 7M12 7a6 6 0 0 0-6 6c0 2 .3 3.6.9 5M12 3a10 10 0 0 0-9 6M12 7a6 6 0 0 1 6 6c0 3-.5 5-1.5 7M16 13c0 3-.3 5-1 7M20 13a8 8 0 0 0-1.5-4.7"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
@@ -82,7 +84,7 @@ const btn = (label, fn, cls = "pri", extra = "") => `<button class="ob-btn ${cls
 const note = t => (t ? `<p class="ob-note">${esc(t)}</p>` : "");
 const radio = (on, t, s, fn, right = "") => `<button class="ob-opt" role="radio" aria-checked="${on}" onclick="${fn}"><span class="ob-rd${on ? " on" : ""}"></span><span class="t"><b>${t}</b>${s ? `<small>${esc(s)}</small>` : ""}</span>${right}</button>`;
 const seg = (items, label) => `<div class="ob-seg" role="radiogroup" aria-label="${esc(label)}">${items.map(([on, html, fn]) => `<button class="${on ? "on" : ""}" role="radio" aria-checked="${on}" onclick="${fn}">${html}</button>`).join("")}</div>`;
-const checkRow = (t, s = "", icon = "check") => `<div class="ob-row"><span class="ob-mk${icon === "check" ? "" : " soft"}">${svg(icon)}</span><span class="t"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ""}</span></div>`;
+const checkRow = (t, s = "", icon = "check") => `<div class="ob-row"><span class="ob-mk${icon === "check" ? "" : icon === "warn" ? " warn" : " soft"}">${svg(icon)}</span><span class="t"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ""}</span></div>`;
 
 /* ---------- welcome, log in ---------- */
 /*
@@ -143,8 +145,9 @@ function sName() {
 function sTimes() {
   const loc = S.settings.location, now = NOW(), t = timesFor(now, S.settings);
   const cw = currentWindow(now, S.settings), cur = cw && cw.date.toDateString() === now.toDateString() ? cw.p : null;
-  const src = loc?.source;
-  const locLine = loc ? `<b>${esc(loc.label)}</b> · ${esc(src === "gps" ? X.foundGps : X.chosenByYou)}` : esc(X.locNotSet(FALLBACK_LOCATION.label));
+  const src = loc?.source, unset = locationUnset(S.settings); // unset: none yet, or the time-zone stand-in (A3)
+  // no name found (offline): "Your location · found from your location" said it twice (UI review B13)
+  const locLine = !unset ? (loc.label === GENERIC_PLACE ? `<b>${esc(X.foundGpsNoName)}</b>` : `<b>${esc(loc.label)}</b> · ${esc(src === "gps" ? X.foundGps : X.chosenByYou)}`) : esc(X.locNotSet(loc?.label || FALLBACK_LOCATION.label));
   const m = madhhabOf(S), later = S.settings.asr === "hanafi";
   // Sunrise (muted, between Fajr and Zuhr): when Fajr's time ends
   const rows = PRAYERS.map(p => `<div class="${p === cur ? "cur" : ""}"><span>${esc(prayerName(p))}${p === cur ? ' <i class="ob-dot" aria-hidden="true"></i>' : ""}</span><b>${fmt12(t[p])}</b></div>${p === "Fajr" ? `<div class="sun"><span>${esc(prayerName("Sunrise"))}</span><b>${fmt12(t.Sunrise)}</b></div>` : ""}`).join("");
@@ -158,9 +161,30 @@ function sTimes() {
     ${note(`${X.calcNote} ${X.methodLine(METHOD_SHORT[S.settings.method] || S.settings.method)}`)}`;
   // M3: the full privacy note (who receives the location) sits above the button that asks for it.
   // Before the location is known: one big "Use my location", and "Skip for now". Once found: "Looks right".
-  const btns = loc ? btn(esc(X.looksRight), "A.obNext()") : `${btn(`${svg("pin", "xs")}${esc(locating ? X.locating : SETUP.useLocation)}`, "A.obLocate()", "pri", locating ? 'aria-busy="true"' : "")}${btn(esc(SETUP.skipForNow), "A.obNext()", "txt")}`;
+  const btns = !unset ? btn(esc(X.looksRight), "A.obNext()") : `${btn(`${svg("pin", "xs")}${esc(locating ? X.locating : SETUP.useLocation)}`, "A.obLocate()", "pri", locating ? 'aria-busy="true"' : "")}${btn(esc(SETUP.skipForNow), "A.obSkipLoc()", "txt", skipping ? 'aria-busy="true"' : "")}`;
   return frame(body, { top: stepTop("times"), btns });
 }
+/**
+ * Skip for now: rather than another continent's times (Chicago, times.FALLBACK_LOCATION), a stand-in city from the
+ * phone's time zone (geo-cities.timeZoneCity, the offline list), saved as a city marked guess "tz": Today says
+ * "Location not set" until one is chosen (travel.locationUnset). Not found or too slow: no location, as before.
+ */
+let skipping = false;
+const SKIP_MS = 6000;
+A.obSkipLoc = async () => {
+  if (skipping) return;
+  if (!S.settings.location) {
+    skipping = true; drawn = ""; commit();
+    let timer;
+    try {
+      const c = await Promise.race([timeZoneCity(NOW()), new Promise(res => { timer = setTimeout(() => res(null), SKIP_MS); })]);
+      if (c && !S.settings.location) S.settings.location = { lat: c.lat, lng: c.lng, label: c.label, source: "city", guess: "tz" };
+    } catch (e) { /* the list couldn't be read: no stand-in */ }
+    clearTimeout(timer);
+    skipping = false; drawn = ""; commit();
+  }
+  if (screen === "times") A.obNext();
+};
 /** ʿAsr for madhhab m today, so each option shows what the choice changes. */
 export function asrFor(m) {
   return fmt12(timesFor(NOW(), { ...S.settings, asr: m === "hanafi" ? "hanafi" : "shafi" }).Asr);
@@ -248,7 +272,7 @@ function sOwe() {
     const e = estimate();
     const spans = [["none", X.none], ["under", X.underYear], ["oneTwo", X.oneTwo], ["threeFive", X.threeFive]];
     body = `<div class="ob-card pad ob-owe"><p class="ob-flab first">${esc(X.howLong)}</p><div class="ob-chips">${spans.map(([k, l]) => `<button class="${owe.span === k ? "on" : ""}" aria-pressed="${owe.span === k}" onclick="A.obSpan('${k}')">${esc(l)}</button>`).join("")}</div>
-      ${owe.exact ? `<div class="ob-qgrid">${[...store.qadaKeys(S), "fasts"].map(p => `<label class="ob-field sm"><span>${esc(p === "fasts" ? M.fasts : prayerName(p))}</span><input type="number" inputmode="numeric" min="0" id="ob_${p}" value="${q[p] || 0}"></label>`).join("")}</div>`
+      ${owe.exact ? `<div class="ob-qgrid">${[...store.qadaKeys(S), "fasts"].map(p => `<label class="ob-field sm"><span>${esc(p === "fasts" ? M.fasts : prayerName(p))}</span><input type="number" inputmode="numeric" min="0" id="ob_${p}" value="${q[p] || ""}" placeholder="0" oninput="A.obExactInput()"></label>`).join("")}</div>`
       : owe.span ? `<p class="ob-est">${esc(X.about.replace(/^./, c => c.toUpperCase()))} <b>${num(e.prayers)}</b> ${esc(X.prayersWord)} · ${num(e.fasts)} ${esc(X.fastsWord)}</p>${hasWitr ? `<p class="ob-note tight">${esc(X.includesWitr)}.</p>` : ""}` : ""}
       <button class="ob-link" onclick="A.obExact()" aria-pressed="${owe.exact}">${esc(X.exact)}${svg("chev", "xs")}</button>
       <hr class="ob-hr"><p class="ob-flab first">${esc(X.perDay)} <span>· ${esc(X.yourGoal)}</span></p>
@@ -258,6 +282,11 @@ function sOwe() {
   }
   return frame(`${head(X.oweTitle, X.oweLead, X.oweKick)}${seg(segs, X.oweTitle)}${body}`,
     { top: stepTop("owe"), btns: btn(esc(COMMON.continue), "A.obNext()") });
+}
+/** "Yes" with exact numbers, and every box empty or 0. */
+function exactEmpty() {
+  if (owe.mode !== "yes" || !owe.exact) return false;
+  return [...store.qadaKeys(S), "fasts"].every(p => !(parseInt($(`#ob_${p}`)?.value) > 0));
 }
 /** Save the make-ups answer (only "Yes" changes anything). Safe to run again after going back and forth. */
 function applyOwe() {
@@ -270,19 +299,22 @@ function applyOwe() {
 /* ---------- 6. reminders ---------- */
 function sReminders() {
   const now = NOW(), t = timesFor(now, S.settings), cw = currentWindow(now, S.settings), nx = nextPrayer(now, S.settings);
-  const p = cw?.p || nx.p, at = cw ? t[cw.p] : nx.time, nm = prayerName(p), sister = store.genderOf(S) === "f";
-  const acts = sister ? [X.remOnTime] : [X.remCong, X.remOnTime];
+  const p = cw?.p || nx.p, at = cw ? t[cw.p] : nx.time, sister = store.genderOf(S) === "f";
+  // the buttons the real reminder has (notify.js NOTIFY_ACTION): Jamāʿah · On time; sisters On time; on a Friday
+  // Zuhr is Jumuʿah, with Jumuʿah · Prayed Zuhr for everyone (UI review B15)
+  const nm = prayerName(p, { date: at || now, jumuah: S.settings.jumuah !== false }), jum = nm === prayerName("Jumuah");
+  const acts = jum ? [NOTIFY.jumuahAction, NOTIFY.prayedZuhrAction] : sister ? [NOTIFY.onTimeAction] : [NOTIFY.jamaahAction, NOTIFY.onTimeAction];
   return frame(`${head(X.remTitle, X.remLead)}
     <div class="ob-card ob-notif" aria-hidden="true"><div class="h">${logo(16)}<b>${esc(APP.name)}</b><span>${esc(X.now)}</span></div><b class="ti">${esc(nm)} · ${fmt12(at)}</b><p>${esc(X.notifBody(nm))}</p>
       <div class="acts">${acts.map(a => `<span>${esc(a)}</span>`).join("")}</div></div>
-    <p class="ob-note c">${esc(store.genderOf(S) ? X.remExampleShort : X.remExample)}</p>`,
+    <p class="ob-note c">${esc(store.genderOf(S) || jum ? X.remExampleShort : X.remExample)}</p>`,
     { top: stepTop("reminders"), btns: `${btn(`${svg("bell", "xs")}${esc(X.remYes)}`, "A.obRemind(true)")}${btn(esc(COMMON.notNow), "A.obRemind(false)", "txt")}<p class="ob-foot">${esc(X.remFoot)}</p>` });
 }
 A.obRemind = async yes => {
   if (yes) {
     const ok = await requestNotifications();
     S.settings.prayerAlerts = ok;
-    if (!ok) toast(X.remDenied);
+    // refused: no toast (it covered "Show me around"); You're all set says "Reminders are off" (UI review B16)
     commit();
   }
   A.obNext();
@@ -310,7 +342,9 @@ function sReady() {
   const chosen = setupRows().filter(r => r.on);
   const owed = store.qadaKeys(S).reduce((a, p) => a + (S.qada[p] || 0), 0);
   const rows = [
-    checkRow(X.readyTimes(loc ? loc.label : FALLBACK_LOCATION.label), X.readyAsr(MADHHAB_NAME[m] || m)),
+    // location skipped: a warning, not a tick (UI review A3)
+    locationUnset(S.settings) ? checkRow(X.readyNoLoc, `${X.readyNoLocSub(loc?.label || FALLBACK_LOCATION.label)} · ${X.readyAsr(MADHHAB_NAME[m] || m)}`, "warn")
+      : checkRow(X.readyTimes(loc.label), X.readyAsr(MADHHAB_NAME[m] || m)),
     checkRow(X.readyChosen(chosen.length), chosen.map(r => r.name).join(", ")),
     S.settings.prayerAlerts ? checkRow(X.readyRem) : checkRow(X.readyRemOff, X.readyRemOffSub, "bell"),
     ...(feat.isOn(S, "makeups") && owe.mode === "yes" && owed > 0 ? [checkRow(X.readyMakeups(owed), X.readyPerDay(owe.goalPerDay))] : []),
@@ -356,6 +390,11 @@ A.obNext = () => {
   const list = stepList(), i = list.indexOf(screen);
   keepName();
   if (screen === "read") applyReading(S, readingOf(S)); // keep the answer shown, even if untouched
+  if (screen === "owe" && exactEmpty() && !owe.warned) {
+    // "Enter exact numbers" left empty: say so once instead of saving 0 without a word (UI review B17); Continue
+    // again keeps 0
+    owe.warned = true; toast(X.exactEmpty); $("#ob_Fajr")?.focus(); return;
+  }
   if (screen === "owe") applyOwe();
   if (i >= 0 && i < list.length - 1) A.obGo(list[i + 1]);
   else if (i === list.length - 1) A.obGo("ready");
@@ -395,7 +434,8 @@ A.obPreset = p => {
 };
 A.obOwe = k => { owe.mode = k; if (k === "yes" && !owe.span) owe.span = "oneTwo"; drawn = ""; commit(); };
 A.obSpan = k => { owe.span = k; owe.exact = false; drawn = ""; commit(); };
-A.obExact = () => { owe.exact = !owe.exact; drawn = ""; commit(); };
+A.obExact = () => { owe.exact = !owe.exact; owe.warned = false; drawn = ""; commit(); };
+A.obExactInput = () => { owe.warned = false; };
 A.obGoal = n => { owe.goalPerDay = n; drawn = ""; commit(); };
 A.obTurnOn = async () => { notifOK = await requestNotifications(); if (notifOK) { S.settings.prayerAlerts = true; toast(X.remindersOn); } drawn = ""; commit(); };
 

@@ -84,7 +84,9 @@ export function makeupsChapter(group = "makeups") {
   const goal = Math.max(1, q.goal), pctG = Math.min(100, Math.round(m.prayers / goal * 100));
   const pace = Math.min(100, Math.round(dom / dim * 100));
   const ahead = m.prayers - Math.round(goal * dom / dim);
-  const paceWord = m.prayers >= goal ? M.goalReachedMonth : ahead > 0 ? X.ahead : ahead === 0 ? X.onPace : X.behind;
+  // nothing left to make up: no pace ("Behind pace" beside "All clear" read as a telling-off; UI review B8)
+  const paceWord = m.prayers >= goal ? M.goalReachedMonth : owed <= 0 ? "" : ahead > 0 ? X.ahead : ahead === 0 ? X.onPace : X.behind;
+  const withPace = s => (paceWord ? `${s} · ${paceWord}` : s);
   const added = store.addedToday(S, now);
   const perDay = keys.length, cleared = qadaClearedTotal(S);
   const miles = [[X.oneDay, perDay], [X.oneWeek, perDay * 7], [X.oneMonth, perDay * 30], [X.threeMonths, perDay * 90], [X.oneYear, perDay * 365]];
@@ -99,10 +101,10 @@ export function makeupsChapter(group = "makeups") {
   const head = `<header class="zt-chh"><h1 class="zt-title">${esc(NAV.qada)}</h1><p class="zt-sub pr-subi">${esc(PROG.mkSub)} <span class="pr-ar">(qaḍāʾ)</span>${glossBtn("qada")}</p></header>`;
   const rows = keys.map(p => `<div class="mk-row"><span class="t">${esc(nameOf(p))}${p === "Witr" ? `${X.witrTag ? ` <small>${esc(X.witrTag)}</small>` : ""}${glossBtn("witr")}` : ""}</span><b class="${q[p] ? "" : "z"}">${num(q[p] || 0)}</b></div>`).join("");
   const goalLine = `<div class="mk-bar" role="progressbar" aria-label="${esc(PROG.madeThisMonth(m.prayers, goal))}" aria-valuenow="${m.prayers}" aria-valuemin="0" aria-valuemax="${goal}"><i style="width:${pctG}%"></i><u style="left:${pace}%" title="${esc(X.paceFor)}"></u></div>
-    <div class="mk-line"><span>${esc(PROG.madeThisMonth(m.prayers, goal))} · <b>${esc(paceWord)}</b>${m.prayers < goal ? `<small>${esc(M.moreInDays(goal - m.prayers, daysLeft, Math.ceil((goal - m.prayers) / Math.max(1, daysLeft))))}</small>` : ""}</span><button type="button" class="zt-link" data-f="mkgoal" onclick="A.goalSheet()">${esc(X.changeGoal)}</button></div>`;
+    <div class="mk-line"><span>${esc(PROG.madeThisMonth(m.prayers, goal))}${paceWord ? ` · <b>${esc(paceWord)}</b>` : ""}${m.prayers < goal && owed > 0 ? `<small>${esc(M.moreInDays(goal - m.prayers, daysLeft, Math.ceil((goal - m.prayers) / Math.max(1, daysLeft))))}</small>` : ""}</span><button type="button" class="zt-link" data-f="mkgoal" onclick="A.goalSheet()">${esc(X.changeGoal)}</button></div>`;
   const main = `<div class="zt-card pad mk-main">
     ${owed > 0 ? `<div class="pr-big"><b>${num(owed)}</b><span>${esc(PROG.leftToMakeUp)}</span></div>` : `<p class="mk-clear">${esc(M.clear)}</p>`}
-    <p class="mk-p mk-mo">${esc(PROG.madeThisMonth(m.prayers, goal))} · ${esc(paceWord)}</p>
+    <p class="mk-p mk-mo">${esc(withPace(PROG.madeThisMonth(m.prayers, goal)))}</p>
     <div class="mk-rows">${rows}</div>
     <button type="button" class="zt-btn pri" data-f="mkone" ${owed > 0 ? "" : "disabled"} onclick="A.mkPick()">${icon("plus")}${esc(PROG.madeOneUp)}</button>
     ${added > 0 ? `<p class="mk-today">${esc(M.plusToday(added))}</p>` : ""}

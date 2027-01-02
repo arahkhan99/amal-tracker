@@ -9,7 +9,7 @@
  */
 import { committeeData, committeeParts, dayNum, keyOfDayNum } from "./hijri-committees.js";
 
-export const HIJRI_MONTHS = ["Muharram", "Safar", "Rabi' al-Awwal", "Rabi' al-Thani", "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qa'dah", "Dhu al-Hijjah"];
+export const HIJRI_MONTHS = ["Muharram", "Safar", "Rabiʿ al-Awwal", "Rabiʿ al-Thani", "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Shaʿban", "Ramadan", "Shawwal", "Dhu al-Qaʿdah", "Dhu al-Hijjah"];
 
 export const CALENDARS = { umalqura: "islamic-umalqura", civil: "islamic-civil", tbla: "islamic-tbla" };
 export const DEFAULT_HIJRI = { method: "umalqura", committee: "", adjust: 0 };
@@ -59,7 +59,7 @@ export function hijriParts(date, st = currentHijri()) {
   return p.d ? p : null;
 }
 
-/** "25 Rabi' al-Awwal 1448" */
+/** "25 Rabiʿ al-Awwal 1448" */
 export function hijriLabel(date, st) {
   try {
     const p = hijriParts(date, st);

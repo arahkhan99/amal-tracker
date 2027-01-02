@@ -351,7 +351,7 @@ describe("the page and its speed", () => {
     expect(h.indexOf('data-f="deeds"')).toBeLessThan(h.indexOf('data-f="mkline"'));
     expect(h).not.toContain('data-f="sunnah"');
     expect(h).not.toContain(TODAY.thisWeek);
-    expect(h).toContain(`${TODAY.makeups}<em>${TODAY.makeupsLeft(3, 0)}</em>`);
+    expect(h).toContain(`${TODAY.makeups}</span><em>${TODAY.makeupsLeft(3, 0)}</em>`);
   });
   it("all five prayed: no line on Today any more (it lives in Progress)", () => {
     clock.now = at("Isha", 30);

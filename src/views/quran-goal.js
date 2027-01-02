@@ -70,7 +70,8 @@ export function goalCard(now = NOW()) {
   }
   if (ex) sub.push(Q.listenCounts);
   const man = manualEntries(S, key);
-  const today = ex ? "" : `<p class="qg-src">${esc(Q.inApp(r.autoPages, r.autoMin))}${man.length ? ` · ${esc(Q.added(man.map(m => Q.unitN(m.unit, m.n)).join(", ")))}` : ""}</p>`;
+  const src = ex ? "" : [Q.inApp(r.autoPages, r.autoMin), man.length ? Q.added(man.map(m => Q.unitN(m.unit, m.n)).join(", ")) : ""].filter(Boolean).join(" · ");
+  const today = src ? `<p class="qg-src">${esc(src)}</p>` : "";
   return `<div class="zt-card pad qg-card"><div class="qg-hd"><p class="rd-kick">${esc(Q.cardKick)} · ${esc(Q.goalName(g))}</p><button type="button" class="zt-link qg-edit" data-f="qg-edit" onclick="A.qgGoal()">${esc(COMMON.edit)}</button></div>
     <p class="qg-big${st.paused && !(st.per === "week" && !st.weekPaused) ? " pz" : ""}">${esc(big)}</p>${st.paused && st.per !== "week" ? "" : goalBar(st, "lg")}
     ${sub.length ? `<p class="qg-sub">${sub.map(esc).join(" · ")}</p>` : ""}${today}
@@ -215,7 +216,7 @@ A.qgRead = (key = "", draft = null) => {
     ${isToday && !ticked && !R.edit ? `<label class="qg-chk"><input type="checkbox" id="qgTick" ${R.tick ? "checked" : ""} onchange="A.qgTickPref(this.checked)"><span>${esc(Q.alsoTick)}</span></label>` : ""}
     <div class="z-shfoot"><button class="z-gbtn" onclick="${R.edit ? `A.qgRead('${key}',{edit:''})` : R.fromDay ? `A.daySheet('${key}')` : "A.closeSheet()"}">${esc(COMMON.cancel)}</button><button class="z-pbtn" data-f="qg-add" onclick="A.qgAdd('${key}')">${esc(R.edit ? Q.saveEdit : Q.addBtn)}</button></div>
     ${rows ? `<p class="qg-lab">${esc(isToday ? Q.entries : Q.entriesDay)}</p><div class="qg-ents">${rows}</div>` : ""}
-    <p class="z-fine">${esc(Q.inApp(r.autoPages, r.autoMin))}</p></div>`);
+    ${Q.inApp(r.autoPages, r.autoMin) ? `<p class="z-fine">${esc(Q.inApp(r.autoPages, r.autoMin))}</p>` : ""}</div>`);
 };
 A.qgTickPref = on => { R.tick = !!on; };
 A.qgAdd = key => {

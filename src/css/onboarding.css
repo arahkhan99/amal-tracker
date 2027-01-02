@@ -52,6 +52,7 @@
 .ob-mk{width:36px;height:36px;border-radius:50%;background:var(--soft);color:var(--acc2);display:grid;place-items:center;flex:none}
 .ob-mk svg{width:18px;height:18px;stroke-width:2.4}
 .ob-mk.soft{background:var(--neutral);color:var(--mute)}.ob-mk.soft svg{stroke-width:1.8}
+.ob-mk.warn{color:var(--gold-dot)}.ob-mk.warn svg{width:20px;height:20px;stroke-width:2}
 .ob-ico{width:36px;height:36px;border-radius:var(--r-s);background:var(--neutral);color:var(--acc2);display:grid;place-items:center;flex:none}
 .ob-ico svg{width:18px;height:18px}
 

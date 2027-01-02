@@ -256,6 +256,7 @@ export const TODAY = {
   mkNowTitle: p => `Make up ${p} now?`,
   mkNowSub: "Its time has passed; you can still pray it",
   yesterday: n => `Yesterday: ${n} not logged`,
+  locUnset: "Location not set", setLoc: "Set location", // until a location is chosen (travel.locationUnset)
   calendar: "Calendar", settings: "Settings",
   // a prayer's options sheet (long press or ⋯ on Today)
   otherTitleSub: (day, a, b) => `${day} · ${a} – ${b}`,
@@ -958,6 +959,7 @@ export const SETUP_X = {
   continueN: n => `Continue · ${n} chosen`,
   oweEyebrow: "Last one · optional", oweTitle: "Do you have missed prayers to make up?", yes: "Yes", no: "No", notSure: "Not sure",
   howLong: "Roughly how long?", none: "None", underYear: "Under a year", oneTwo: "1–2 years", threeFive: "3–5 years", exact: "Enter exact numbers",
+  exactEmpty: "No numbers entered. Tap Continue again to keep 0.",
   about: "about", prayersWord: "prayers", fastsWord: "fasts", includesWitr: "Includes Witr", witrWajib: "",
   perDay: "How many a day?", yourGoal: "your goal", aMonth: n => `${n} a month`,
   fine: "That’s completely fine", fineBody: "You can add an estimate any time from Make-ups. Zad will start counting from today: missed prayers add, made-up ones subtract.",
@@ -988,11 +990,13 @@ export const SETUP_X = {
   oweKick: "Optional", oweLead: "An honest estimate is enough.",
   remTitle: "Remind me at prayer times?", remLead: "One quiet note when each prayer begins.",
   remYes: "Remind me at prayer times", remFoot: "Your phone will ask next.",
-  remExample: "An example. Sisters see Prayed on time.", remExampleShort: "An example.", remCong: "In congregation", remOnTime: "Prayed on time",
+  remExample: "An example. Sisters see On time only.", remExampleShort: "An example.", // the buttons: NOTIFY.jamaahAction etc.
   remDenied: "Notifications are off for Zad. You can turn them on later in Settings.",
   readyTitle: n => n ? `You're all set, ${n}` : "You're all set",
   readyLead: "You can change any of this in Settings.",
   readyTimes: l => `Prayer times for ${l}`, readyAsr: m => `${m} ʿAsr`,
+  readyNoLoc: "Location not set", readyNoLocSub: l => `Times for ${l} for now`,
+  foundGpsNoName: "Your current location",
   readyChosen: n => `${n} ${n === 1 ? "thing" : "things"} chosen`,
   readyRem: "Reminders at each prayer", readyRemOff: "Reminders are off", readyRemOffSub: "",
   readyMakeups: n => `Make-ups: about ${n.toLocaleString("en")}`, readyPerDay: n => `${n} a day`,
@@ -1006,7 +1010,7 @@ export const SETTINGS_X = {
   appearanceLead: "Zad can follow your phone, or stay light or dark.",
   deeds: "Good Deeds list", deedsSub: n => `${n} ${n === 1 ? "item" : "items"} · edit or reorder`,
   deedsLead: "Past logs are kept.", deedAdd: "Add", deedPlaceholder: "A new good deed", deedsEmpty: "Your list is empty.",
-  deedsSaved: "Good Deeds list saved", move: "Move", remove: "Remove",
+  deedsSaved: "Good Deeds list saved", move: "Move", remove: "Remove", deedName: "Good deed name",
   asrFollows: "Follows your madhhab. Change it only if you need a different ʿAsr time.",
   releaseNotes: "Release notes", deleteAcct: "Delete account and data", privacySub: "What is stored and where",
   healthData: "Consumer health data", healthDataSub: "How excused days are handled", licences: "Credits and licences", supportSub: "Help, questions and feedback",
@@ -1041,7 +1045,7 @@ export const SETTINGS_X = {
     shows: "What Zad shows", help: "Help & feedback", data: "Privacy & data", about: "About",
   },
   youSub: "",
-  signIn: "Sign in", signInSub: "Back up and sync with Google or Apple",
+  signIn: "Sign in", signInSub: apple => `sign in with ${apple ? "Google or Apple" : "Google"} to back up and sync`, // after "Off · "
   madhhabAsr: "Madhhab & ʿAsr", asrHead: "ʿAsr time",
   dailyDeeds: "Daily good deeds", dailyDeedsSub: "",
   nOn: n => `${n} on`, onPhone: "On this phone", backedUp: ago => `Backed up ${ago}`,
@@ -1338,7 +1342,7 @@ export const PROVISIONS = {
 export const CONSENT = {
   // the block shown before every sign-in (HTML: <b> only, no user text). apple: Sign in with Apple is offered
   // (consent.js APPLE_READY); while it is hidden the text names Google only.
-  what: apple => `To back up and sync, Zad stores your <b>prayer log, good deeds and notes, make-ups, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days</b> on Google Firebase in the US, linked to your ${apple ? "Google or Apple" : "Google"} account. Only your account can open them in the app. You can export them at any time, or withdraw this consent and delete them with Settings → Privacy &amp; data → Delete account and data.`,
+  what: apple => `To back up and sync, Zad stores your <b>prayer log, good deeds, tasbīḥ, goals and notes, make-ups and fasts, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days and reasons for not fasting</b> on Google Firebase in the US, linked to your ${apple ? "Google or Apple" : "Google"} account. Only your account can open them in the app. You can export them at any time, or withdraw this consent and delete them with Settings → Privacy &amp; data → Delete account and data.`,
   policy: "Privacy policy", healthPolicy: "Health data policy", // healthPolicy: public/health-data.html (WA MHMDA)
   agree: "I agree that Zad may store this, including religious and health information",
   terms: "Signing in also means you accept the {terms}.", // {terms} becomes a link
@@ -1350,17 +1354,17 @@ export const CONSENT = {
   signInApple: "Sign in with Apple", continueApple: "Continue with Apple",
   appleHidden: "your Apple ID (email hidden)",
   otherProvider: "This email already uses a different sign-in. Use the button you signed in with before.",
-  // re-consent for signed-in users, shown when cloud.TERMS_VERSION changes. Bullets are for the 2026-11-15 change
-  // only: replace them (and the version) next time.
+  // re-consent for signed-in users, shown when cloud.TERMS_VERSION changes. Bullets are for the launch change
+  // (tasbīḥ, goals, fasts): reVersion moves to the launch date together with cloud.TERMS_VERSION, on launch day.
   reVersion: "2026-11-15",
   reTitle: "We've updated our privacy policy",
   reLead: "Please have a look before your backup carries on. What's changed:",
   reBullets: [
-    "We now ask clearly before backing up your prayer records and excused days, because they are religious and health information.",
-    "It says where your backup is kept (Google Firebase, US), that we as the developer could technically open it but don't look unless you ask, and how long copies last after you delete it.",
-    "It explains crash reports, and what your phone's own backups may hold.",
+    "Your backup now also holds your tasbīḥ counts, goals and fasts.",
+    "What shows on the lock screen and widgets is explained, with how to hide it.",
+    "A missed fast's reason, like excused days, can be health information.",
   ],
-  reWhat: acct => `Your backup holds your <b>prayer log, good deeds and notes, make-ups, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days</b>, linked to ${acct}. Only your account can open it in the app. You can export it at any time, or withdraw this consent and delete it with Settings → Privacy &amp; data → Delete account and data.`, // acct is escaped by the caller
+  reWhat: acct => `Your backup holds your <b>prayer log, good deeds, tasbīḥ, goals and notes, make-ups and fasts, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days and reasons for not fasting</b>, linked to ${acct}. Only your account can open it in the app. You can export it at any time, or withdraw this consent and delete it with Settings → Privacy &amp; data → Delete account and data.`, // acct is escaped by the caller
   reContinue: "Continue",
   reSignOut: "Sign out, keep data on this phone",
   reNote: "Signing out stops syncing. Your cloud copy stays until you delete it.",
@@ -1373,7 +1377,7 @@ export const CONSENT = {
   crashLead: "If Zad crashes or hits an error, it can send us a short technical report so we can fix it. It's up to you.",
   crashSent: "What's sent", crashSentSub: "Phone model, app version and which part of the app went wrong",
   crashNever: "Never sent", crashNeverSub: "Your name, account, location, prayers, deeds, notes or excused days",
-  crashLater: "You can change this any time in Settings → Send crash reports.",
+  crashLater: "You can change this any time in Settings → Privacy & data → Send crash reports.",
   crashYes: "Yes, send crash reports", crashNo: "No thanks",
 };
 
@@ -1558,7 +1562,8 @@ export const QGOAL = {
   setGoal: "Set a goal",
   edit: "Edit goal",
   iRead: "I read…",
-  inApp: (p, m) => `In the app: ${[p ? unitN("pages", p) : "", m ? unitN("min", m) : ""].filter(Boolean).join(" · ") || "nothing yet"}`,
+  // "" when nothing was read in the app (the line is left out; "In the app: nothing yet" read as cryptic, UI review B12)
+  inApp: (p, m) => { const s = [p ? unitN("pages", p) : "", m ? unitN("min", m) : ""].filter(Boolean).join(" · "); return s ? `Read in the app: ${s}` : ""; },
   added: list => `Added: ${list}`,
   weekSoFar: "This week",
   // the set-goal sheet

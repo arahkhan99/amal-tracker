@@ -90,6 +90,8 @@ function inPlace(L, i, wheres) {
 }
 
 export const MIN_QUERY = 2;
+/** platform.cityName's label when no name could be found (offline, nothing listed within 30 km). */
+export const GENERIC_PLACE = "Your location";
 
 /**
  * Search the list: [{ lat, lng, label, i }], best first. Exact names, then names that start with the query,
@@ -119,6 +121,38 @@ export function searchCities(L, q, limit = 8) {
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/**
+ * A stand-in place from the phone's time zone, when set-up's location step is skipped (UI review A3): the IANA zone's
+ * own city ("Europe/London" → London, "America/Indiana/Indianapolis" → Indianapolis), the one with most people
+ * whose name is that (or starts with it: "America/New_York" → New York City), and whose longitude fits the zone's
+ * UTC offset (offsetMin, minutes east of UTC; within 35°, so "America/Santiago" isn't a Santiago in Spain).
+ * { lat, lng, label } or null for zones without a city (UTC, Etc/GMT+5) or without a match.
+ */
+export function cityForTimeZone(L, tz, offsetMin = null) {
+  const m = /^(?:America|Europe|Asia|Africa|Australia|Pacific|Atlantic|Indian)\/(?:[^/]+\/)?([^/]+)$/.exec(String(tz || ""));
+  if (!m) return null;
+  const k = fold(m[1].replace(/_/g, " "));
+  if (k.length < MIN_QUERY) return null;
+  const fits = i => {
+    if (offsetMin == null || !Number.isFinite(offsetMin)) return true;
+    let d = Math.abs(L.lng[i] - offsetMin / 4); // 15° an hour
+    if (d > 180) d = 360 - d;
+    return d <= 35;
+  };
+  const find = test => { for (let i = 0; i < L.n; i++) if (test(i) && fits(i)) return i; return -1; };
+  let i = find(j => L.key[j] === k || !!(L.alt[j] && L.alt[j].includes(k)));
+  if (i < 0) i = find(j => L.key[j].startsWith(k + " "));
+  return i < 0 ? null : { lat: L.lat[i], lng: L.lng[i], label: cityLabel(L, i) };
+}
+
+/** cityForTimeZone for this phone's zone and offset now (loads the list). Null when it can't tell. */
+export async function timeZoneCity(now = new Date()) {
+  let tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* no Intl zone */ }
+  if (!tz) return null;
+  return cityForTimeZone(await loadCities(), tz, -now.getTimezoneOffset());
 }
 
 /**
