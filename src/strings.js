@@ -1255,8 +1255,22 @@ export const FEEDBACK = {
   thanksItem: "Jazāk Allāhu khayran for reporting", thanksItemEnd: "We’ll look into it carefully.",
   thanksReply: "We’ll reply to the email you left.",
   sent: "Sent to the Zad team.", queued: "You’re offline. It will send when you’re back online.", mailNext: "Press Send in your email app to finish.",
+  // Report a problem (Help & feedback, About, the What’s new sheet): the screen it was on, an optional screenshot
+  problemRow: "Report a problem", problemSub: "Something not working? A screenshot helps.",
+  problemTitle: "Report a problem", problemLead: "Tell us what went wrong.", messageProblem: "What happened?",
+  removeScreen: "Remove the screen from this report",
+  tools: { adhkar: "Adhkār", tasbih: "Tasbīh", afterSalah: "After salāh", durud: "Durūd", durudRead: "Durūd", hizb: "Hizb", hizbRead: "Hizb", manzil: "Manzil", quran: "Qurʾān", picker: "Mushaf" },
+  shotAdd: "Add a screenshot", shotNote: "Sent only if you add one.", shotWith: "Sent with this report.", shotRemove: "Remove", shotAlt: "Your screenshot",
+  shotSize: kb => `Screenshot · ${kb} KB`, shotBusy: "Preparing…", shotBad: "Couldn’t use that image. Try another.",
+  shotSignedOut: "Sign in to attach a screenshot, or add it in your email app.",
+  signedOutShare: "This opens the <b>share sheet</b>. Pick your email app and send to", // HTML, then the address
+  openShare: "Choose email app", shareDialog: "Send with your email app",
+  shareNext: to => `Send it to ${to} from your email app to finish.`,
+  shotDropped: "The screenshot couldn’t be attached. Your message was sent.",
+  shotByHand: "Add your screenshot to the email, then press Send.",
+  whatsNewReport: "Found a problem? Report it",
   // item labels (shown to the user and stored as itemTitle)
-  kind: { ayah: "Āyah", hadith: "Hadīth", dua: "Duʿāʾ", seerah: "Sīrah", sunnah: "Sunnah", sahabi: "Companion", adhkar: "Adhkār", aftersalah: "After salāh", durud: "Durūd", hizb: "Hizb", manzil: "Manzil", quran: "Qurʾān" },
+  kind: { ayah: "Āyah", hadith: "Hadīth", dua: "Duʿāʾ", seerah: "Sīrah", sunnah: "Sunnah", sahabi: "Companion", adhkar: "Adhkār", aftersalah: "After salāh", durud: "Durūd", hizb: "Hizb", manzil: "Manzil", quran: "Qurʾān", screen: "Screen" },
   fact: n => `fact ${n}`, page: n => `Page ${n}`,
   inDhikr: (n, total, t) => `In this dhikr: ${n} of ${total}${t ? `, ${t}` : ""}`,
   inItem: t => `In ${t}`,

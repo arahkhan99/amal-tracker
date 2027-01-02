@@ -10,6 +10,7 @@
     { "collectionGroup": "years", "fieldPath": "savedAt", "indexes": [] },
     { "collectionGroup": "meta", "fieldPath": "rev", "indexes": [] },
     { "collectionGroup": "meta", "fieldPath": "n", "indexes": [] },
-    { "collectionGroup": "meta", "fieldPath": "savedAt", "indexes": [] }
+    { "collectionGroup": "meta", "fieldPath": "savedAt", "indexes": [] },
+    { "collectionGroup": "feedback", "fieldPath": "screenshot", "indexes": [] }
   ]
 }

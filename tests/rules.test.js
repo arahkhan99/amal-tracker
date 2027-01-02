@@ -340,6 +340,14 @@ describe.skipIf(!emulator)("firestore.rules", () => {
       await assertSucceeds(setDoc(doc(alice(), "feedback/n2"), fb("alice", { message: "😀".repeat(1000) }))); // 2000 UTF-16 units, like feedback.js clip
       await assertSucceeds(setDoc(doc(alice(), "feedback/n3"), fb("alice", { parts: ["arabic", "qtext", "translit", "translation", "source", "text"] })));
     });
+    it("an attached screenshot: a JPEG data URL within the cap (Report a problem)", async () => {
+      const shot = n => "data:image/jpeg;base64," + "A".repeat(n);
+      await assertSucceeds(setDoc(doc(alice(), "feedback/s1"), fb("alice", { screenshot: shot(1000) + "==" })));
+      await assertSucceeds(setDoc(doc(alice(), "feedback/s2"), fb("alice", { screenshot: shot(350000 - 23) }))); // the whole cap
+      await assertSucceeds(setDoc(doc(alice(), "feedback/s3"), fb("alice", { itemId: "screen:tools.quran", itemTitle: "Read → Qurʾān", parts: [], type: "bug", screenshot: shot(400) })));
+      for (const bad of [shot(350000 - 22), "data:image/png;base64,AAAA", "AAAA", "data:image/jpeg;base64,AA AA", "data:image/jpeg;base64,", 5, null])
+        await assertFails(setDoc(doc(alice(), "feedback/s9"), fb("alice", { screenshot: bad })));
+    });
     it("nobody can change feedback once sent", async () => {
       await seed();
       await assertFails(updateDoc(doc(alice(), "feedback/a1"), { message: "changed" }));
