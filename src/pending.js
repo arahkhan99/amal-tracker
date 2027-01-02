@@ -13,9 +13,10 @@
  *   or a sunnah chip ticked (on: true) or cleared (on: false) on a widget:
  *   { id, date, prayer, status: "sunnah", chip: "<madhhab item id>" | "witr" (prayer "Isha"), on: bool, at, src }
  * Android keeps it in WidgetStore's SharedPreferences ("pendingLogs"), iOS in the App Group UserDefaults.
- * Plugin ZadWidgets: getPending() → { logs, tasbih }, clearPending({ ids }) (ids of either queue).
+ * Plugin ZadWidgets: getPending() → { logs, tasbih, goals }, clearPending({ ids }) (ids of any of the three queues).
  * The tasbīḥ +1 / Undo / ⇄ entries (widgets, the counting notification) are a queue of their own ("tasbihQueue",
- * getPending's `tasbih`), merged by src/tasbih-widget.js applyTasbihQueue in the same pass.
+ * getPending's `tasbih`), merged by src/tasbih-widget.js applyTasbihQueue in the same pass; so are the Goals widget's
+ * +1 / ✓ ("goalsQueue", getPending's `goals`: src/goals-widget.js applyGoalsQueue).
  *
  * Rules (the same as logging in the app, home.js applyStatus / A.rememberAt):
  * - Nothing is logged before its prayer began (logging.js logAllowed, checked at the time of the tap).
@@ -35,6 +36,7 @@ import { logAllowed } from "./logging.js";
 import { PRAYERS } from "./util.js";
 import { itemById, madhhabOf } from "./rules/madhhab.js";
 import { applyTasbihQueue, loadTbSeen, saveTbSeen, setMergedIds } from "./tasbih-widget.js";
+import { applyGoalsQueue, loadGlSeen, saveGlSeen, setGlMergedIds } from "./goals-widget.js";
 
 export const QUEUE_STATUSES = ["congregation", "ontime", "remember", "undo", "sunnah"];
 export const QUEUE_SOURCES = ["widget", "notif", "tile", "ongoing", "control", "lock", "siri"];
@@ -218,7 +220,7 @@ export async function applyEntriesNow(S, entries, deps = {}) {
  * instead of skipping logs the saved state doesn't have. In memory they still keep this session from merging twice.
  */
 const MEM = new WeakMap(), NO_STORAGE = {};
-const memOf = st => { const k = st && typeof st === "object" ? st : NO_STORAGE; let m = MEM.get(k); if (!m) MEM.set(k, (m = { seen: null, tb: null })); return m; };
+const memOf = st => { const k = st && typeof st === "object" ? st : NO_STORAGE; let m = MEM.get(k); if (!m) MEM.set(k, (m = { seen: null, tb: null, gl: null })); return m; };
 
 async function refreshAfter(deps) {
   try { await (deps.refresh || (await import("./widget-bridge.js")).refreshWidgets)(); } catch (e) { console.warn("pending", e); }
@@ -255,25 +257,30 @@ async function doMerge(S, deps) {
     plugin = registerPlugin("ZadWidgets");
   }
   const got = (await plugin.getPending()) || {};
-  const logs = Array.isArray(got.logs) ? got.logs : [], tb = Array.isArray(got.tasbih) ? got.tasbih : [];
-  if (!logs.length && !tb.length) return { processed: [], applied: [], refused: [], changed: false };
+  const logs = Array.isArray(got.logs) ? got.logs : [], tb = Array.isArray(got.tasbih) ? got.tasbih : [], gl = Array.isArray(got.goals) ? got.goals : [];
+  if (!logs.length && !tb.length && !gl.length) return { processed: [], applied: [], refused: [], changed: false };
   const storage = deps.storage ?? globalThis.localStorage, now = deps.now || new Date();
   const mem = memOf(storage);
   const res = applyPendingLogs(S, logs, { seen: mem.seen || loadSeen(storage), now });
   // The tasbīḥ +1 / Undo / ⇄ from the widgets and the notification (src/tasbih-widget.js): their own queue
   const tbRes = applyTasbihQueue(S, tb, { seen: mem.tb || loadTbSeen(storage), now });
-  mem.seen = res.seen; mem.tb = tbRes.seen;
-  res.tasbih = tbRes;
+  // The Goals widget's +1 / ✓ on goals entered by hand (src/goals-widget.js): their own queue too
+  const glRes = applyGoalsQueue(S, gl, { seen: mem.gl || loadGlSeen(storage), now });
+  mem.seen = res.seen; mem.tb = tbRes.seen; mem.gl = glRes.seen;
+  res.tasbih = tbRes; res.goals = glRes;
   setMergedIds(tbRes.processed); // the next snapshot says these are in its counts (the native side drops them)
-  if (res.changed || tbRes.changed) (deps.commit || (await import("./app.js")).commit)();
+  setGlMergedIds(glRes.processed);
+  if (res.changed || tbRes.changed || glRes.changed) (deps.commit || (await import("./app.js")).commit)();
   // Saved as merged, and cleared from the queue, only once the state holding them is saved (mem, above)
-  if (store.saveStatus.failed) { setMergedIds([]); return res; }
+  if (store.saveStatus.failed) { setMergedIds([]); setGlMergedIds([]); return res; }
   saveSeen(res.seen, storage);
   saveTbSeen(tbRes.seen, storage);
+  saveGlSeen(glRes.seen, storage);
   // The new snapshot first, so the widgets never briefly lose a log between the queue clearing and the redraw
   await refreshAfter(deps);
-  // (entries without an id are dropped by the native side on any clear; clearPending clears both queues)
-  await plugin.clearPending({ ids: [...res.processed, ...tbRes.processed] });
+  // (entries without an id are dropped by the native side on any clear; clearPending clears all three queues)
+  await plugin.clearPending({ ids: [...res.processed, ...tbRes.processed, ...glRes.processed] });
   setMergedIds([]);
+  setGlMergedIds([]);
   return res;
 }

@@ -43,8 +43,8 @@
  *     (widgetModel chips).
  *   // The tasbīḥ +1 (still version 1): tasbih: { v: 1, cur, step, defs, days, hidden, vibrate, notify, session,
  *   //   sessionKey, merged, labels } | null (the Adhkār tool hidden). Format and logic: src/tasbih-widget.js.
- *   // The Goals widget (read-only; still version 1): goals: { v: 1, hidden, any, days: [{ date, done, of, items }],
- *   //   labels } | null (goals off). Format and logic: src/goals-widget.js.
+ *   // The Goals widget (still version 1; the +1 / ✓ on hand-entered goals since 2 Jan 2027): goals: { v: 1, hidden,
+ *   //   any, days: [{ date, done, of, items }], merged, labels } | null (goals off). Format and logic: src/goals-widget.js.
  * }
  */
 import { timesFor, ishaBestBefore, weekDates } from "./times.js";
@@ -147,9 +147,10 @@ function chipsOfDay(S, key, excused, sunnahOn, prayers = PRAYERS) {
 
 /**
  * Build the snapshot from the app state. Pure: pass `now` (a Date). opts (the tasbīḥ part, src/tasbih-widget.js):
- * { tbSession: the counting session, tbMerged: tasbīḥ queue ids just merged }.
+ * { tbSession: the counting session, tbMerged: tasbīḥ queue ids just merged }; the goals part: { glMerged: the goals
+ * queue ids just merged } (src/goals-widget.js).
  */
-export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged = [] } = {}) {
+export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged = [], glMerged = [] } = {}) {
   const settings = S.settings || {};
   const jumuah = settings.jumuah !== false;
   const sunnahOn = isOn(S, "sunnah");
@@ -200,7 +201,7 @@ export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged 
     lockDots: !!settings.lockDots,
     sunnahOn,
     tasbih: buildTasbihSnapshot(S, now, { session: tbSession, merged: tbMerged, visible: toolVisible(S, "adhkar") }),
-    goals: buildGoalsSnapshot(S, now),
+    goals: buildGoalsSnapshot(S, now, { merged: glMerged }),
   };
 }
 
@@ -215,11 +216,11 @@ export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged 
  * Qurʾān reader's state (S.tools.quran: pages read, a plan's start) and the forty durūd reader's (S.tools.durud).
  * Keep this in step with buildSnapshot when it starts reading something new.
  */
-export function snapshotInputSig(S, now = new Date(), { tbSession = null, tbMerged = [] } = {}) {
+export function snapshotInputSig(S, now = new Date(), { tbSession = null, tbMerged = [], glMerged = [] } = {}) {
   const dates = DAY_OFFSETS.map(off => addDays(now, off));
   const week = S.goals ? weekDates(now).map(d => S.days?.[dkey(d)] ?? null) : null;
   return JSON.stringify([
-    tbSession, tbMerged, // the tasbīḥ part also reads the tasbīḥ day (covered by the dates and the settings: Fajr)
+    tbSession, tbMerged, glMerged, // the tasbīḥ part also reads the tasbīḥ day (covered by the dates and the settings: Fajr)
     SNAPSHOT_VERSION, dkey(now), zoneId(), store.genderOf(S), S.settings ?? null, S.amalList ?? null, S.qada ?? null, S.excusedMode ?? null,
     dates.map(d => S.days?.[dkey(d)] ?? null), dates.map(d => hijriLabel(d)),
     S.goals ?? null, week, S.goals ? [S.tools?.quran?.read ?? null, S.tools?.durud ?? null] : null,

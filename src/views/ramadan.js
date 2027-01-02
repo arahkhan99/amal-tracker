@@ -21,7 +21,7 @@ import * as store from "../store.js";
 import { timesFor } from "../times.js";
 import { dkey, addDays, parseKey, fmt12, esc, DOW, MON } from "../util.js";
 import { RAMADAN as R, COMMON, TODAY, APP, WEEK_UI } from "../strings.js";
-import { ramadanNow, ramadanInfo, ramadanOn, ramadanSettings, inSeason, isEid, shawwalDay, dailyCard, fitrDue, ramadanKeys, fastsSummary, previewShiftFor, setPreviewShift, previewOn, ramadanHijri, FAST_REASONS } from "../ramadan.js";
+import { ramadanNow, ramadanInfo, ramadanOn, ramadanSettings, suhoorEnd, SUHOOR_MARGINS, SUHOOR_MARGIN_ON, inSeason, isEid, shawwalDay, dailyCard, fitrDue, ramadanKeys, fastsSummary, previewShiftFor, setPreviewShift, previewOn, ramadanHijri, FAST_REASONS } from "../ramadan.js";
 import { contentOn, loadRamadanContent, ramadanContent, dayCard, dua, eidCard, line } from "../ramadan-content.js";
 import { committeeById } from "../hijri-committees.js";
 import { currentHijri } from "../hijri.js";
@@ -45,8 +45,10 @@ const dayName = key => { const d = parseKey(key); return `${DOW[d.getDay()]} ${d
 export function rNow(now = NOW()) {
   if (!ramadanOn(S)) return null;
   const t = timesFor(now, S.settings), tt = timesFor(addDays(now, 1), S.settings);
-  return ramadanNow(now, { fajr: t.Fajr, maghrib: t.Maghrib, nextFajr: tt.Fajr });
+  return ramadanNow(now, { fajr: t.Fajr, maghrib: t.Maghrib, nextFajr: tt.Fajr, margin: ramadanSettings(S).suhoorMargin });
 }
+/** What the card counts down to now ("suhoor" / "iftar"): Today redraws when it changes (views/home.js model). */
+export const ramadanSig = (now = NOW()) => { const rn = rNow(now); return rn ? `${rn.phase}${rn.next || ""}` : ""; };
 /** Eid day with Ramadan mode on. */
 export const eidToday = (now = NOW()) => ramadanOn(S) && isEid(now);
 /** "Eid Mubārak," for Today's greeting on Eid day, else "". */
@@ -88,7 +90,7 @@ function tiles(rn, now, cd) {
   const t = timesFor(d, S.settings);
   // the one due next: outlined in gold, with its countdown under the time ("in 2 h 14 min")
   const tile = (k, label, at) => { const due = rn.next === k; return `<div class="zt-ram-t${due ? " due" : ""}"><small>${esc(label)}</small><b>${tmHTML(at)}</b>${due && cd ? `<em class="zt-ram-cd">${esc(cd)}</em>` : ""}</div>`; };
-  return `<div class="zt-ram-tiles">${tile("suhoor", R.suhoorEnds, t.Fajr)}${tile("iftar", R.iftar, t.Maghrib)}</div>`;
+  return `<div class="zt-ram-tiles">${tile("suhoor", R.suhoorEnds, suhoorEnd(t.Fajr, S))}${tile("iftar", R.iftar, t.Maghrib)}</div>`;
 }
 function eidCardHTML(now) {
   const y = ramadanHijri(now)?.y, s = y ? fastsSummary(S, ramadanKeys(y, now)) : null;
@@ -295,13 +297,23 @@ A.rmSet = (k, v) => {
   else r[k] = typeof v === "boolean" ? v : !ramadanSettings(S)[k];
   commit();
 };
+/** The suḥūr margin: no argument switches it on (SUHOOR_MARGIN_ON) or off; 5 / 10 / 15 picks the minutes. */
+A.rmMargin = n => {
+  const r = (S.settings.ramadan ||= {});
+  r.suhoorMargin = SUHOOR_MARGINS.includes(n) ? n : ramadanSettings(S).suhoorMargin ? 0 : SUHOOR_MARGIN_ON;
+  commit();
+};
 /** The page's body. h: the Settings helpers ({ head, group, switchRow }). */
 export function ramadanSettingsPage({ head, group, switchRow }) {
-  const r = ramadanSettings(S), on = r.mode !== "off";
+  const r = ramadanSettings(S), on = r.mode !== "off", m = r.suhoorMargin;
+  // the margin's minutes under its switch while it is on (as Reminders' "before it ends" row)
+  const mins = SUHOOR_MARGINS.map(x => `<button class="${m === x ? "on" : ""}" aria-pressed="${m === x}" onclick="A.rmMargin(${x})">${esc(COMMON.minutes(x))}</button>`).join("");
   return `${head(R.settingsRow)}${group("", [
     switchRow({ icon: "moon", tone: "green", title: R.mode, sub: R.modeSub, key: "rm-mode", on, fn: "A.rmSet('mode')" }),
+    ...(on ? [switchRow({ icon: "history", title: R.suhoorMargin, sub: m ? R.suhoorMarginOn(m) : R.suhoorMarginOff, key: "rm-margin", on: !!m, fn: "A.rmMargin()",
+      extra: m ? `<div class="leadseg"><div class="seg" role="group" aria-label="${esc(R.suhoorMargin)}">${mins}</div></div>` : "" })] : []),
   ], R.settingsLead)}${on ? group(R.remindersHead, [
-    switchRow({ icon: "sunrise", title: R.suhoorAlert, sub: R.suhoorAlertSub, key: "rm-suhoor", on: r.suhoorAlert, fn: "A.rmSet('suhoorAlert')" }),
+    switchRow({ icon: "sunrise", title: R.suhoorAlert, sub: m ? R.suhoorAlertSubMargin : R.suhoorAlertSub, key: "rm-suhoor", on: r.suhoorAlert, fn: "A.rmSet('suhoorAlert')" }),
     switchRow({ icon: "sun", title: R.iftarAlert, sub: R.iftarAlertSub, key: "rm-iftar", on: r.iftarAlert, fn: "A.rmSet('iftarAlert')" }),
     switchRow({ icon: "moon", title: R.oddNightsAlert, sub: R.oddNightsAlertSub, key: "rm-odd", on: r.oddNights, fn: "A.rmSet('oddNights')" }),
   ]) : ""}<div class="space"></div>`;

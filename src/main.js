@@ -188,7 +188,7 @@ function startView() {
 }
 addEventListener("hashchange", () => { const v = resolveView(location.hash); if (S.profile.onboarded && v && v !== "onboard" && v !== UI.view) go(v); });
 lockIfNeeded();
-// The store's age range (US app-store age laws; phone apps only): at first run, then once a day (age.js, views/age-gate.js)
+// The store's age range (US app-store age laws; phone apps only): each time Zad opens (age.js, views/age-gate.js)
 initAgeGate();
 pvOnOpen(); // the calm level-up sheet, once, if a new level was reached last time
 reschedule(S);

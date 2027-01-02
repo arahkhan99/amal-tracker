@@ -17,7 +17,7 @@ struct ZadWidgetBundle: WidgetBundle {
         ZadHomeWidget()
         ZadLockWidget()
         ZadTasbihWidget() // TasbihWidget.swift: the tasbīḥ +1 (small, medium)
-        ZadGoalsWidget() // GoalsWidget.swift: today's goals, read-only (small, medium)
+        ZadGoalsWidget() // GoalsWidget.swift: today's goals, +1 / ✓ on goals entered by hand (small, medium)
         if #available(iOS 18.0, *) {
             ZadLogControl()
         }

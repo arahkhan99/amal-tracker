@@ -11,6 +11,8 @@ import { sunnahFor, measureTarget, chipLabel, itemById } from "../src/rules/madh
 import { dayProvisions, WEIGHTS, FAST_PROPOSAL } from "../src/points.js";
 import { planNotifications, RAMADAN_IDS } from "../src/notify.js";
 import { timesFor } from "../src/times.js";
+import { RAMADAN } from "../src/strings.js";
+import { fmt12 } from "../src/util.js";
 import * as G from "../src/quran-goal.js";
 import { contentOn, ramadanContent, dayCard, dua, line, loadRamadanContent, RAMADAN_CONTENT_APPROVED } from "../src/ramadan-content.js";
 import { RAMADAN_DUA, RAMADAN_CARDS, EID_CARDS } from "../src/content/ramadan.js";
@@ -145,6 +147,21 @@ describe("ramadanNow: the phase of the day", () => {
   it("Eid eve: no suḥūr to count down to", () => {
     const d = h => new Date(2027, 2, 8, h), x = { fajr: d(5), maghrib: d(17), nextFajr: new Date(2027, 2, 9, 5) };
     expect(RM.ramadanNow(d(20), x)).toMatchObject({ phase: "evening", night: null, next: null, at: null });
+  });
+  it("a suḥūr margin ends suḥūr that many minutes before Fajr (the countdown, then the fast)", () => {
+    const m = { ...times, margin: 10 };
+    expect(RM.ramadanNow(t(5, 15), m)).toMatchObject({ phase: "suhoor", next: "suhoor", at: t(5, 20) });
+    expect(RM.ramadanNow(t(5, 25), m)).toMatchObject({ phase: "fast", next: "iftar", at: times.maghrib });
+    expect(+RM.ramadanNow(t(19), m).at).toBe(+times.nextFajr - 10 * 60000);
+    expect(RM.ramadanNow(t(5, 25), times)).toMatchObject({ phase: "suhoor", at: times.fajr }); // no margin
+  });
+  it("ramadanSettings: no margin by default; only 5, 10 or 15; suhoorEnd", () => {
+    expect(RM.ramadanSettings({ settings: {} }).suhoorMargin).toBe(0);
+    expect(RM.ramadanSettings({ settings: { ramadan: { suhoorMargin: 7 } } }).suhoorMargin).toBe(0);
+    expect(RM.ramadanSettings({ settings: { ramadan: { suhoorMargin: 15 } } }).suhoorMargin).toBe(15);
+    expect(RM.SUHOOR_MARGINS).toEqual([5, 10, 15]);
+    expect(+RM.suhoorEnd(t(5, 30), { settings: { ramadan: { suhoorMargin: 5 } } })).toBe(+t(5, 25));
+    expect(+RM.suhoorEnd(t(5, 30), { settings: {} })).toBe(+t(5, 30));
   });
   it("the last day of Shaʿbān before Maghrib: the eve", () => {
     const d = h => new Date(2027, 1, 7, h), x = { fajr: d(5), maghrib: d(17), nextFajr: new Date(2027, 1, 8, 5) };
@@ -392,6 +409,21 @@ describe("reminders (src/notify.js)", () => {
     expect(ids(list, RAMADAN_IDS.suhoor)).toEqual([]);
     expect(ids(list, RAMADAN_IDS.odd).length).toBe(4);
     expect(JSON.stringify(list)).not.toMatch(/hayd|nifās|excused/i);
+  });
+  it("the suḥūr margin: the suḥūr reminder 30 min before Fajr less the margin; Fajr's own reminders never move", () => {
+    const S = S0(), now = new Date(2027, 1, 19, 12);
+    S.settings.prayerAlerts = true; S.settings.preQada = true; S.settings.leadMin = 15;
+    const before = planNotifications(S, now).filter(n => n.id < 8000);
+    S.settings.ramadan = { suhoorAlert: true, suhoorMargin: 10 };
+    const list = planNotifications(S, now), s = ids(list, RAMADAN_IDS.suhoor);
+    const fajr = timesFor(new Date(2027, 1, 20), S.settings).Fajr, end = new Date(+fajr - 10 * 60000);
+    expect(+s[0].at).toBe(+end - 30 * 60000);
+    expect(s[0].title).toBe(RAMADAN.nSuhoorTitle(fmt12(end)));
+    expect(s[0].body).toBe(line("suhoorBody") || "Suḥūr ends in 30 minutes.");
+    // prayer times, the prayer reminders and their ids are exactly as without the margin
+    expect(list.filter(n => n.id < 8000)).toEqual(before);
+    expect(+timesFor(new Date(2027, 1, 20), S.settings).Fajr).toBe(+fajr);
+    expect(+list.find(n => n.log?.date === "2027-02-20" && n.log.p === "Fajr").at).toBe(+fajr);
   });
   it("Ramadan mode Off, or outside Ramadan: none", () => {
     const S = S0();

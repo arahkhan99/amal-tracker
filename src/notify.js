@@ -8,7 +8,7 @@ import { NOTIFY, PRAYER_NAME, prayerName } from "./strings.js";
 import { isOn, toolVisible } from "./features.js";
 import { goalReminders } from "./goals.js";
 import { settingsOf as tbSettings, setsDone, dayKey as tbDayKey } from "./tasbih.js";
-import { ramadanInfo, ramadanOn, ramadanSettings } from "./ramadan.js";
+import { ramadanInfo, ramadanOn, ramadanSettings, suhoorEnd } from "./ramadan.js";
 import { line } from "./ramadan-content.js";
 import { RAMADAN } from "./strings.js";
 
@@ -214,7 +214,8 @@ export function planNotifications(S, now = new Date()) {
 
 /*
  * Ramadan (src/ramadan.js; Settings → Ramadan, settings.ramadan): ids 8000+ (6000-6999 are the snoozed reminders).
- *   8000 + i  suḥūr ends: 30 min before Fajr on a fast day         suhoorAlert (off by default)
+ *   8000 + i  suḥūr ends: 30 min before it ends on a fast day       suhoorAlert (off by default); it ends at Fajr, or at
+ *             Fajr less the suḥūr margin (settings.ramadan.suhoorMargin, ramadan.js suhoorEnd)
  *   8100 + i  ifṭār: at Maghrib on a fast day                        iftarAlert (on)
  *   8200 + i  an odd night of the last ten: 30 min after ʿIshāʾ       oddNights (on)
  *   8300      Ṣadaqat al-Fiṭr: day 27 at 10:00, once                  only with its reviewed text (src/ramadan-content.js)
@@ -226,8 +227,9 @@ export const RAMADAN_IDS = { suhoor: 8000, iftar: 8100, odd: 8200, fitr: 8300 };
 function ramadanReminders(S, date, i, t, rm, now, excused) {
   const r = ramadanSettings(S), out = [];
   if (rm.day && !excused) {
-    const sAt = new Date(t.Fajr.getTime() - 30 * 60000);
-    if (r.suhoorAlert && sAt > now) out.push({ id: RAMADAN_IDS.suhoor + i, at: sAt, title: RAMADAN.nSuhoorTitle(fmt12(t.Fajr)), body: line("suhoorBody") || RAMADAN.nSuhoorBody });
+    // suḥūr ends at Fajr, or earlier by the suḥūr margin (Fajr and its own reminders never move)
+    const end = suhoorEnd(t.Fajr, S), sAt = new Date(end.getTime() - 30 * 60000);
+    if (r.suhoorAlert && sAt > now) out.push({ id: RAMADAN_IDS.suhoor + i, at: sAt, title: RAMADAN.nSuhoorTitle(fmt12(end)), body: line("suhoorBody") || (r.suhoorMargin ? RAMADAN.nSuhoorBodyMargin : RAMADAN.nSuhoorBody) });
     if (r.iftarAlert && t.Maghrib > now) out.push({ id: RAMADAN_IDS.iftar + i, at: t.Maghrib, title: RAMADAN.nIftarTitle, body: line("iftarBody") || RAMADAN.nIftarBody });
   }
   if (r.oddNights && rm.oddNight) {

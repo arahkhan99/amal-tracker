@@ -162,9 +162,10 @@ describe("C5: Reset all data clears what Zad keeps beside the state", () => {
   it("both native plugins have clear(): snapshot, queue, reminder map and shortcuts, then a redraw", () => {
     const j = read("android/app/src/main/java/com/zad/app/ZadWidgetsPlugin.java"), ws = read("android/app/src/main/java/com/zad/app/widget/WidgetStore.java");
     expect(j).toMatch(/public void clear\(PluginCall call\) \{\s+WidgetStore\.clearAll\(getContext\(\)\);\s+ZadShortcuts\.set\(getContext\(\), "\[\]"\);\s+WidgetUpdater\.updateAll\(getContext\(\)\);/);
-    // (and the tasbīḥ queue and its "stopped" stamp, src/tasbih-widget.js)
-    expect(ws).toMatch(/remove\(KEY\)\.remove\(KEY_PENDING\)\.remove\(KEY_TB\)\.remove\(KEY_TB_STOPPED\)\.remove\(ReminderCanceller\.KEY\)\.commit\(\)/);
-    expect(read("ios/App/App/ZadWidgetsPlugin.swift")).toMatch(/@objc func clear\(_ call: CAPPluginCall\) \{[\s\S]*?writeTasbih\(\[\]/);
+    // (and the tasbīḥ queue and its "stopped" stamp, src/tasbih-widget.js, and the Goals widget's +1 / ✓ queue,
+    // src/goals-widget.js)
+    expect(ws).toMatch(/remove\(KEY\)\.remove\(KEY_PENDING\)\.remove\(KEY_TB\)\.remove\(KEY_GL\)\.remove\(KEY_TB_STOPPED\)\.remove\(ReminderCanceller\.KEY\)\.commit\(\)/);
+    expect(read("ios/App/App/ZadWidgetsPlugin.swift")).toMatch(/@objc func clear\(_ call: CAPPluginCall\) \{[\s\S]*?writeTasbih\(\[\], store\)\s+PendingQueue\.writeGoals\(\[\], store\)/);
     const sw = read("ios/App/App/ZadWidgetsPlugin.swift");
     expect(sw).toContain('CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise)');
     expect(sw).toMatch(/@objc func clear\(_ call: CAPPluginCall\) \{[\s\S]*?PendingQueue\.write\(\[\], store\)[\s\S]*?removeObject\(forKey: ZadWidgetsPlugin\.key\)[\s\S]*?removeObject\(forKey: "reminders"\)[\s\S]*?ZadQuickActions\.set\(\[\]\)[\s\S]*?reloadWidgets\(\)/);

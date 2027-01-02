@@ -32,8 +32,12 @@ export const FALLBACK_LOCATION = { lat: 41.8781, lng: -87.6298, label: "Chicago,
  * August). Until now adhan's default filled them in with the middle of the night, so ʿIshāʾ and Fajr met (London
  * 21 June: both 01:02). settings.highLat chooses the rule (Settings → Prayer times → High latitudes, shown above
  * HIGH_LAT_FROM):
- *   "nearest"  Nearest day (aqrab al-ayyām): the Fajr / ʿIshāʾ clock time of the nearest day on which the method's
- *              angle is reached (nearestDayTimes). The owner's choice of default (1 Jan 2027).
+ *   "nearestNormal"  Nearest normal night, the default (the owner, 2 Jan 2027): where the angle isn't reached, or
+ *              ʿIshāʾ would begin after the middle of the night, ʿIshāʾ and Fajr take the clock times of the nearest
+ *              night on which ʿIshāʾ begins before its middle (nearestNormalTimes). London 21 June (Karachi 18°):
+ *              ʿIshāʾ 23:39, Fajr 02:35 BST (1 August's night), where the literal nearest day left 12 minutes.
+ *   "nearest"  Nearest day, literal (aqrab al-ayyām): the Fajr / ʿIshāʾ clock time of the nearest day on which the
+ *              method's angle is reached at all (nearestDayTimes). The default from 1 to 2 Jan 2027.
  *   "auto"     adhan's HighLatitudeRule.recommended: one-seventh of the night above 48°, else the middle of the night.
  *   "middle"   the middle of the night (adhan's default, what Zad did before).
  *   "seventh"  one-seventh of the night.
@@ -42,9 +46,9 @@ export const FALLBACK_LOCATION = { lat: 41.8781, lng: -87.6298, label: "Chicago,
  * that has them (PolarCircleResolution.AqrabYaum), so no time is ever missing (review A5).
  * The Moonsighting Committee method has its own seasonal rule for high latitudes; the setting doesn't change it.
  */
-export const HIGH_LAT_RULES = ["nearest", "auto", "middle", "seventh", "angle"];
-/** The default high-latitude rule: one constant (the owner confirms it). */
-export const HIGH_LAT_DEFAULT = "nearest";
+export const HIGH_LAT_RULES = ["nearestNormal", "nearest", "auto", "middle", "seventh", "angle"];
+/** The default high-latitude rule: one constant (the owner's choice, 2 Jan 2027). */
+export const HIGH_LAT_DEFAULT = "nearestNormal";
 /** Settings shows the High latitudes choice only for a location further from the equator than this (degrees). */
 export const HIGH_LAT_FROM = 45;
 /** The rule in use: settings.highLat when it's one of HIGH_LAT_RULES, else the default. */
@@ -57,7 +61,8 @@ function params(settings, coords) {
   const asr = settings.asr || asrMethod(settings.madhhab);
   p.madhab = asr === "hanafi" ? Madhab.Hanafi : Madhab.Shafi;
   const rule = highLatOf(settings);
-  // "nearest" starts from the middle of the night too; nearestDayTimes then replaces what the angle can't give
+  // "nearestNormal" and "nearest" start from the middle of the night too; nearestNormalTimes / nearestDayTimes then
+  // replace what the angle can't give
   p.highLatitudeRule = rule === "seventh" ? HighLatitudeRule.SeventhOfTheNight : rule === "angle" ? HighLatitudeRule.TwilightAngle
     : rule === "auto" ? HighLatitudeRule.recommended(coords) : HighLatitudeRule.MiddleOfTheNight;
   p.polarCircleResolution = PolarCircleResolution.AqrabYaum;
@@ -112,6 +117,59 @@ function nearestDayTimes(t, date, coords, p) {
   return t;
 }
 
+/* ---------- Nearest normal night (the default) ----------
+ * A night (the one after calendar day N) is normal when the method's angles are reached in it (Fajr's, and ʿIshāʾ's
+ * unless ʿIshāʾ is a fixed interval after Maghrib) and ʿIshāʾ begins before its middle (Maghrib to the next Fajr,
+ * rules/madhhab.js middleOfNight). adhan's MiddleOfTheNight rule caps ʿIshāʾ at the middle of sunset to sunrise,
+ * which is later than that middle, so a capped ʿIshāʾ is never counted normal.
+ * Which nights are normal depends only on the place and the method, so it is kept per place, method and year
+ * (NIGHTS: one byte a night, 0 not worked out yet, 1 normal, 2 not), each night worked out the first time it's asked.
+ */
+const NIGHTS = new Map(), NIGHTS_MAX = 8;
+const yearDay = d => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 1)) / 864e5);
+function normalNight(N, coords, p, tag) {
+  const id = `${tag}|${N.getFullYear()}`;
+  let a = NIGHTS.get(id);
+  if (!a) {
+    if (NIGHTS.size >= NIGHTS_MAX) NIGHTS.delete(NIGHTS.keys().next().value);
+    NIGHTS.set(id, (a = new Uint8Array(366)));
+  }
+  const i = yearDay(N);
+  if (!a[i]) a[i] = nightIsNormal(N, coords, p) ? 1 : 2;
+  return a[i] === 1;
+}
+function nightIsNormal(N, coords, p) {
+  const { latitude: lat, longitude: lng } = coords;
+  if (!angleReached(N, p.fajrAngle, lat, lng)) return false;
+  if (!(p.ishaInterval > 0) && !angleReached(N, p.ishaAngle, lat, lng)) return false;
+  const a = new PrayerTimes(coords, N, p), b = new PrayerTimes(coords, addDays(N, 1), p);
+  return valid(a.maghrib) && valid(a.isha) && valid(b.fajr) && a.isha < middleOfNight(a.maghrib, b.fajr);
+}
+/**
+ * "nearestNormal": ʿIshāʾ of `date` (the night after it) and Fajr of `date` (the night before it) each come, as a
+ * pair with its night's other time, from the nearest normal night (the earlier at the same distance), at the same
+ * solar clock time (as nearestDayTimes). No normal night within half a year (only near the poles), or a time that
+ * wouldn't fit the day's order: adhan's middle-of-the-night value stays.
+ */
+function nearestNormalTimes(t, date, coords, p, tag) {
+  if (p.method === "MoonsightingCommittee") return t;
+  const ok = x => normalNight(x, coords, p, tag);
+  const shifted = (d, pick) => { const x = new PrayerTimes(coords, addDays(date, d), p)[pick]; return new Date(x.getTime() - d * 864e5); };
+  if (!(p.ishaInterval > 0) && !ok(date)) {
+    const d = nearestNight(date, ok);
+    const isha = d == null ? null : shifted(d, "isha");
+    if (isha && valid(isha) && isha > t.Maghrib) t.Isha = isha;
+  }
+  const prev = addDays(date, -1);
+  if (!ok(prev)) {
+    // the night before `date` isn't normal: the nearest normal night's Fajr (the morning after it), moved to `date`
+    const d = nearestNight(prev, ok);
+    const fajr = d == null ? null : shifted(d, "fajr");
+    if (fajr && valid(fajr) && fajr < t.Sunrise) t.Fajr = fajr;
+  }
+  return t;
+}
+
 const valid = d => d instanceof Date && !isNaN(d.getTime());
 const allValid = t => ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"].every(k => valid(t[k]));
 function compute(date, settings, loc) {
@@ -124,7 +182,9 @@ function compute(date, settings, loc) {
   // Review A5: AqrabYaum finds no day with a sunrise within half a year only very near the poles; then take the
   // nearest latitude that has one (AqrabBalad), so a time is never Invalid Date ("NaN:NaN", widgets with no times)
   if (!allValid(t)) { p.polarCircleResolution = PolarCircleResolution.AqrabBalad; t = run(); }
-  if (highLatOf(settings) === "nearest" && allValid(t)) t = nearestDayTimes(t, date, coords, p);
+  const rule = highLatOf(settings);
+  if (rule === "nearest" && allValid(t)) t = nearestDayTimes(t, date, coords, p);
+  if (rule === "nearestNormal" && allValid(t)) t = nearestNormalTimes(t, date, coords, p, `${loc.lat}|${loc.lng}|${settings.method}|${p.polarCircleResolution}`);
   // Umm al-Qura: ʿIshāʾ is 120 minutes after Maghrib on the nights of Ramadan (90 otherwise), by the Umm al-Qura
   // calendar itself. The night after `date` is the next Hijri day's (the first night is the eve of 1 Ramadan).
   if (settings.method === "UmmAlQura" && valid(t.Maghrib) && calcParts(dayNum(dkey(date)) + 1)?.m === 9) t.Isha = new Date(t.Maghrib.getTime() + 120 * 60000);

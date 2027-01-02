@@ -22,6 +22,10 @@ import org.json.JSONObject;
  *   of its own (a long count can't push prayer logs out); getPending returns it as `tasbih`, clearPending clears ids
  *   from both. Storing a snapshot drops the ids its tasbih.merged lists (the app has counted them), in the same step,
  *   under the lock a tap reads the snapshot and the queue in (appendTb). At most MAX_TB entries: then a tap is refused.
+ * - "goalsQueue": the Goals widget's +1 / ✓ on goals entered by hand (src/goals-widget.js; GoalsActionReceiver):
+ *   { id, kind: "goal", goal, op: "plus"|"tick", delta, day, at, src }. A queue of its own, the same way: getPending
+ *   returns it as `goals`, clearPending clears ids from it too, storing a snapshot drops the ids its goals.merged lists
+ *   (appendGl reads the snapshot and the queue under the same lock). At most MAX_GL entries: then the buttons go.
  * - "tasbihStopped": when the counting notification was last stopped (Stop, swiped away, or a set finished outside
  *   the app); it shows again once the app counts after that (TasbihModel notify).
  * (Up to Dec 2026 a "lastTap" entry drove a "ʿAsr logged ✓ · Undo" step; nothing reads it any more.)
@@ -39,6 +43,9 @@ public final class WidgetStore {
      * counted tap is never dropped.
      */
     static final int MAX_TB = 2000;
+    public static final String KEY_GL = "goalsQueue";
+    /** The most entries the goals queue holds (src/goals-widget.js GL_QUEUE_MAX, iOS GoalsQueue.maxEntries: the same). */
+    static final int MAX_GL = 500;
     /** A runaway queue (the app never opened for months) keeps its newest entries. */
     static final int MAX_PENDING = 500;
     private static final Object LOCK = new Object();
@@ -50,12 +57,15 @@ public final class WidgetStore {
     }
 
     public static void write(Context c, String json) {
-        java.util.Set<String> merged = TasbihModel.mergedIds(json);
-        if (merged.isEmpty()) { prefs(c).edit().putString(KEY, json).apply(); return; }
-        // The tasbīḥ entries this snapshot already counts leave the queue in the same write, so the widget never
-        // lays them over a snapshot that has them (counted twice) nor shows a snapshot without them (counted none)
+        java.util.Set<String> merged = TasbihModel.mergedIds(json), glMerged = GoalsModel.mergedIds(json);
+        if (merged.isEmpty() && glMerged.isEmpty()) { prefs(c).edit().putString(KEY, json).apply(); return; }
+        // The tasbīḥ (and goals) entries this snapshot already counts leave their queue in the same write, so the widget
+        // never lays them over a snapshot that has them (counted twice) nor shows a snapshot without them (counted none)
         synchronized (LOCK) {
-            prefs(c).edit().putString(KEY, json).putString(KEY_TB, without(tasbihQueue(c), merged).toString()).commit();
+            SharedPreferences.Editor ed = prefs(c).edit().putString(KEY, json);
+            if (!merged.isEmpty()) ed.putString(KEY_TB, without(tasbihQueue(c), merged).toString());
+            if (!glMerged.isEmpty()) ed.putString(KEY_GL, without(goalsQueue(c), glMerged).toString());
+            ed.commit();
         }
     }
 
@@ -69,7 +79,7 @@ public final class WidgetStore {
      */
     public static void clearAll(Context c) {
         synchronized (LOCK) {
-            prefs(c).edit().remove(KEY).remove(KEY_PENDING).remove(KEY_TB).remove(KEY_TB_STOPPED).remove(ReminderCanceller.KEY).commit();
+            prefs(c).edit().remove(KEY).remove(KEY_PENDING).remove(KEY_TB).remove(KEY_GL).remove(KEY_TB_STOPPED).remove(ReminderCanceller.KEY).commit();
         }
     }
 
@@ -144,11 +154,12 @@ public final class WidgetStore {
         }
     }
 
-    /** Remove the entries with these ids, and anything malformed (no id), from both queues. */
+    /** Remove the entries with these ids, and anything malformed (no id), from the three queues. */
     public static void clearPending(Context c, Set<String> ids) {
         synchronized (LOCK) {
             prefs(c).edit().putString(KEY_PENDING, without(pending(c), ids).toString())
-                .putString(KEY_TB, without(tasbihQueue(c), ids).toString()).commit();
+                .putString(KEY_TB, without(tasbihQueue(c), ids).toString())
+                .putString(KEY_GL, without(goalsQueue(c), ids).toString()).commit();
         }
     }
 
@@ -197,6 +208,35 @@ public final class WidgetStore {
             if (e == null) return null;
             all.put(e);
             prefs(c).edit().putString(KEY_TB, all.toString()).commit();
+            return e;
+        }
+    }
+
+    /* ---------- the goals queue (the Goals widget's +1 / ✓) ---------- */
+
+    public static JSONArray goalsQueue(Context c) {
+        try {
+            return new JSONArray(prefs(c).getString(KEY_GL, "[]"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    /** Whether the goals queue is full (MAX_GL): the buttons then go (glQueueFull in src/goals-widget.js). */
+    static boolean glFull(JSONArray queue) { return queue != null && queue.length() >= MAX_GL; }
+
+    /**
+     * Locked read-modify-write of the goals queue, as appendTb: `decide` gets the snapshot and the queue, both read
+     * inside the lock (write() drops a snapshot's merged ids under it), and returns the entry to append or null.
+     */
+    static JSONObject appendGl(Context c, TbDecide d) {
+        synchronized (LOCK) {
+            JSONArray all = goalsQueue(c);
+            if (glFull(all)) return null;
+            JSONObject e = d.decide(read(c), all);
+            if (e == null) return null;
+            all.put(e);
+            prefs(c).edit().putString(KEY_GL, all.toString()).commit();
             return e;
         }
     }

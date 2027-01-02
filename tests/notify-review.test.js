@@ -85,6 +85,7 @@ describe("A10: ʿIshāʾ's reminder says 'best before' only when there is such a
     const S = fresh();
     S.settings.location = { lat: 55, lng: -90, label: "Hudson Bay", source: "city" };
     S.settings.method = "MuslimWorldLeague";
+    S.settings.highLat = "nearest"; // the literal nearest day (the default, the nearest normal night, keeps ʿIshāʾ before the middle)
     const isha = planNotifications(S, new Date(2027, 5, 21, 12)).find(n => n.log?.date === "2027-06-21" && n.log.p === "Isha");
     expect(isha.title).toBe(NOTIFY.begunTitle("ʿIshāʾ"));
     expect(isha.body).toBe(NOTIFY.prayerBody("ʿIshāʾ"));

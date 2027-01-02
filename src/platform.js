@@ -160,6 +160,23 @@ export async function saveFile(name, text, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+/**
+ * Save a file quietly, with no share sheet (the copy kept before "Start fresh", views/sync-choice.js). On a phone in
+ * Documents (Android: the phone's Documents folder; iPhone: Zad's folder in Files), or, where that can't be written
+ * (Android 10 and older: no storage permission), Zad's own folder on the phone's storage, then Zad's private files.
+ * On the web, a download. Resolves with where it went: "documents" | "external" | "data" | "download". Throws when
+ * it couldn't be saved anywhere.
+ */
+export async function keepFile(name, text, mime) {
+  if (!isNative()) { await saveFile(name, text, mime); return "download"; }
+  const { Filesystem, Directory, Encoding } = await import("@capacitor/filesystem");
+  let err;
+  for (const [directory, where] of [[Directory.Documents, "documents"], [Directory.External, "external"], [Directory.Data, "data"]]) {
+    try { await Filesystem.writeFile({ path: name, data: text, directory, encoding: Encoding.UTF8 }); return where; } catch (e) { err = e; }
+  }
+  throw err;
+}
+
 export function pickFile(accept) {
   return new Promise(res => {
     const i = Object.assign(document.createElement("input"), { type: "file", accept });

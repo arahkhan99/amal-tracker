@@ -46,6 +46,7 @@ import { ramadanSettingsShown, ramadanSettingsPage, ramadanSettingsValue, previe
 import { RAMADAN } from "../strings.js";
 import { navRegister, locOf } from "../nav.js";
 import { markBackedUp, nudgeOn, setNudgeOn } from "../backup-nudge.js";
+import { backupName, backupText } from "../backup-file.js";
 import { BACKUP_NUDGE } from "../strings.js";
 import { csvRows, csvText } from "../export-csv.js";
 import "./sync-choice.js"; // A.syncChoice: the first-sync question (cloud.js), A.syncNotice
@@ -445,7 +446,7 @@ A.exportCsv = async () => {
 };
 /** Back up to a file (also the Today backup card's Back up). True once the file was saved or shared. */
 A.backup = async () => {
-  try { await saveFile(`${X.csvFile}-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S, null, 1), "application/json"); }
+  try { await saveFile(backupName(), backupText(S), "application/json"); }
   catch (e) { toast(T.backupCancelled); return false; }
   markBackedUp(); // this phone's own: keeps the backup reminder away for a month (backup-nudge.js)
   return true;
@@ -705,7 +706,7 @@ function timesPage() {
     ...(loc?.source === "gps" ? [switchRow({ icon: "refresh", tone: "green", title: TRAVEL.row, sub: TRAVEL.rowSub, key: "autoLocation", on: st.autoLocation !== false })]
       : loc?.source === "unknown" ? [navRow({ icon: "refresh", tone: "green", title: TRAVEL.row, sub: TRAVEL.unknownHint, onclick: "A.locationSheet()" })] : []),
     navRow({ icon: "compass", tone: "green", title: T.method, value: METHOD_SHORT[st.method] || st.method, onclick: "A.methodSheet()" }),
-    ...(highLatShown() ? [navRow({ icon: "moon", tone: "green", title: T.highLat, value: T.highLatOpts[highLatOf(st)], onclick: "A.highLatSheet()", id: "highLatRow" })] : []),
+    ...(highLatShown() ? [navRow({ icon: "moon", tone: "green", title: T.highLat, value: T.highLatShort[highLatOf(st)] || T.highLatOpts[highLatOf(st)], onclick: "A.highLatSheet()", id: "highLatRow" })] : []),
     // the madhhab sets ʿAsr (store.setMadhhab); the sheet also has ʿAsr on its own, for a different time
     navRow({ icon: "book", tone: "green", title: X.madhhabAsr, sub: `${ASR_UI.title} · ${asrName(st)}`, value: info.name, onclick: "A.madhhabSheet()", id: "madhhabRow" }),
     navRow({ icon: "calendar", tone: "green", title: H.title, value: hijriSummary(), onclick: "A.hijriSheet()" }),

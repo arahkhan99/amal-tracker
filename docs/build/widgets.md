@@ -155,14 +155,16 @@ The owner's choices (design-review/mockups2/redesign/tasbih-beads): **W2** Andro
 - **Android notification** (`TasbihUpdater.notification`, channel `zad_tasbih`, low importance, silent, ongoing, public on the lock screen, buttons need no unlock): off by default; the switch "Count from the notification" in the counter's settings (Android only; asks for notification permission). It shows while counting: switched on, the app counted today (`session`, stamped by each tap in the counter, `markCounting`), and not stopped since. It goes on Stop, when swiped away, and when a set is finished (in the app, or by its own +1: the native "stopped" stamp).
 - **iPhone** (`TasbihWidget.swift`, kind `ZadTasbih`, small and medium, iOS 17 App Intents `TasbihPlusIntent` / `TasbihUndoIntent` / `TasbihSwitchIntent`, `openAppWhenRun` false; iOS 16: links to the counter). No vibration from a widget. `scripts/ios/add-widget-target.rb` compiles both new files into the widget target. Not compiled on Windows: CI is the first check.
 
-## Goals widget (1 Jan 2027, read-only)
+## Goals widget (1 Jan 2027; +1 / ✓ on goals entered by hand, 2 Jan 2027)
 
-Today's goals, each with its ring (how far) or the app's met / exceeded mark: Android medium (4x2, up to six in two columns, "2 of 5 done") and small (2x2, the day's ring "2/5"); iPhone small and medium (home screen only: no lock-screen kind, so no goal shows on the lock screen). A tap opens Progress → Goals (`zad://goals`); a goal's row opens that goal (`zad://goals?id=…`). No buttons: goals are worked out from the whole log, which only the app can do.
+Today's goals, each with its ring (how far) or the app's met / exceeded mark: Android medium (4x2, up to six in two columns, "2 of 5 done") and small (2x2, the day's ring "2/5"); iPhone small and medium (home screen only: no lock-screen kind, so no goal shows on the lock screen). A tap opens Progress → Goals (`zad://goals`); a goal's row opens that goal (`zad://goals?id=…`). A goal entered by hand ("You add it": the numbers in `day.g`) has a button on its row in the medium widgets: "+1" (the Good deeds sheet's quick step: +1 / +10 / +100 by the target, +15 for minutes) or "✓" for a done-or-not goal (ticks only; shown until the day is done). Goals worked out from other logs (prayers, tasbīḥ, Qurʾān, readings) have none.
 
-- **Reference:** `src/goals-widget.js` (header = the format, `goalsWidgetModel`); ports `android/.../widget/GoalsModel.java` and `ios/App/ZadWidget/GoalsWidget.swift`. `tests/goals-widget.test.js`.
+- **Reference:** `src/goals-widget.js` (header = the format, `goalsWidgetModel`, `glTapEntry`, `applyGoalsQueue`); ports `android/.../widget/GoalsModel.java` and `ios/App/ZadWidget/GoalsWidget.swift`. `tests/goals-widget.test.js`, `tests/goals-widget-plus.test.js`.
 - **Snapshot:** `snapshot.goals` (still version 1; null while goals are off): today and the next two days as Progress → Goals would show them, so the widget turns at midnight without the app. "Show times only" stores no goal at all (`hidden`: the widget says "Open Zad to see your goals"); a Tasbīḥ goal is named only "Tasbīḥ" with the counter's "Hide the dhikr name".
 - **Android:** `ZadGoalsWidgetProvider` / `ZadGoalsSmallWidgetProvider`, drawn by `GoalsUpdater` from `WidgetUpdater.updateAll` (midnight is one of its boundaries while a Goals widget is placed). Rings are ProgressBars (`zw_gl_ring`), marks vectors (`zw_gl_met`, `zw_gl_ex`), colours `zw_gl_*` (light and dark).
-- It shows what the app last worked out: a prayer logged from a widget or a tasbīḥ +1 reaches it the next time Zad is open.
+- **Queue:** `goalsQueue` (a third queue, same prefs / App Group defaults and lock): `{ id, kind: "goal", goal, op: "plus"|"tick", delta, day, at, src }`, the day being the calendar day of the tap (goals don't use the before-Fajr day). At most 500 entries (`GL_QUEUE_MAX` = `WidgetStore.MAX_GL` = `GoalsQueue.maxEntries`): then the buttons go and the head says "Open Zad to add more". Each item of a hand-entered goal carries `hand` (the step, the amount, the target, templates for the amount and the line), so the widget redraws the row at once with the queue laid over. Android: `GoalsActionReceiver` (a broadcast, never opens the app); iPhone (iOS 17): `GoalPlusIntent`.
+- **Merge:** `getPending()` also returns `goals`; `src/pending.js` merges them with `applyGoalsQueue` (`GD.setManual`: a +1 adds its step, a ✓ sets 1; `day.gu` / `day.u` only move forward; once per id, ids remembered 4 days in `zad-gl-seen`; goals not entered by hand, gone, or not running that day are refused), commits, pushes a snapshot whose `goals.merged` lists the ids (dropped from the queue in the same native write), then `clearPending` (all three queues).
+- Other goals show what the app last worked out: a prayer logged from a widget or a tasbīḥ +1 reaches them the next time Zad is open.
 
 ## Tests
 
@@ -171,6 +173,8 @@ Today's goals, each with its ring (how far) or the app's met / exceeded mark: An
 - the snapshot builder: days, times, Jumuʿah, statuses, sunnah, Good Deeds, modules off, the signature and the size
 - the widget logic: next mode vs now mode, later moments from one snapshot, the ʿIshāʾ middle of the night, the midnight rollover with last night's ʿIshāʾ, excused days, a stale snapshot, and the next redraw time
 - countdown formatting and deep-link parsing
+
+`tests/goals-widget-plus.test.js` covers the Goals widget's +1 / ✓ (which goals get a button, the queue laid over, the tap's entry, the merge and the pending.js pass).
 
 `tests/tasbih-widget.test.js` covers the tasbīḥ snapshot, the widget logic (+1 / Undo / ⇄, steps, rounds, the day at Fajr, merged ids, the notification rule, hideName), the merge (once per id, refusals) and the pending.js pass.
 
