@@ -88,7 +88,7 @@ function renderCalendar() {
   const L = CALENDAR.legendBars;
   // the first open: a gold tip under the legend (once; Replay brings it back). It says what the footer's tap line says.
   const tip = firstTip("cal", TOUR.tipCal, "cal-tip");
-  const foot = tip ? (g.due ? CALENDAR.monthPrayed(g.prayed, g.due) : "") : `${g.due ? `${CALENDAR.monthPrayed(g.prayed, g.due)} · ` : ""}${esc(CALENDAR.tapDayAll)}`;
+  const foot = tip ? (g.due ? CALENDAR.monthPrayed(g.prayed, g.due) : "") : [g.due ? CALENDAR.monthPrayed(g.prayed, g.due) : "", esc(CALENDAR.tapDayAll)].filter(Boolean).join(" · ");
   // the header sits in the time-of-day band (css/band.css): "‹ Today", then the month with its arrows
   el.innerHTML = `<i class="zb-sb" aria-hidden="true"></i><header class="zb zb-pg has-back zc-band"><button type="button" class="zb-back" onclick="A.go('home')">${ic("chevL", "i")}<span>${esc(CALENDAR.back)}</span></button>
     <div class="zc-bar"><button type="button" class="zt-ib" aria-label="${esc(CALENDAR.prevMonth)}" ${canPrev ? "" : "disabled"} onclick="A.calStep(-1)">${ic("chevL", "i")}</button>
@@ -250,7 +250,7 @@ A.excusedCal = (fromKey = todayKey()) => {
   reopen = () => openSheet(zz((() => {
     const a = parseKey(cal.from), b = parseKey(cal.to), n = daysBetween(a, b) + 1;
     return `<div class="sh"><div class="lhd"><h3>${EXCUSED.sheetTitle}</h3><button class="cls" onclick="A.closeSheet()" aria-label="${COMMON.close}">${ic("close")}</button></div>
-      <p class="sub">${EXCUSED.sheetLead}</p>
+      ${EXCUSED.sheetLead ? `<p class="sub">${EXCUSED.sheetLead}</p>` : ""}
       <div class="range"><button class="${cal.field === "from" ? "on" : ""}" onclick="A.calField('from')"><small>${EXCUSED.from}</small><b>${shortDate(a)}</b></button><button class="${cal.field === "to" ? "on" : ""}" onclick="A.calField('to')"><small>${EXCUSED.to}</small><b>${shortDate(b)}</b></button></div>
       ${rangeHTML()}
       <div class="reassure">${EXCUSED.reassure.map(t => `<div>${ic("check")}${t}</div>`).join("")}</div>

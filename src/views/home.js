@@ -282,16 +282,16 @@ A.logSheet = (p, key = todayKey(), all = false) => showSheet(() => {
   const zuhr = isJumuahRow(S, key, p) ? TODAY.jumuahZuhr : null;
   const label = k => k === "ontime" && zuhr ? esc(zuhr.label) : k === "congregation" && !all && store.genderOf(S) === "f"
     ? `${esc(TODAY.otherLabel.congregation)} <span class="art">(${esc(gloss("jamaah")?.term.toLowerCase() || "jamāʿah")})</span>` : esc(all ? TODAY.prayedAs[k] : TODAY.otherLabel[k]);
-  const sub = k => k === "ontime" && zuhr ? esc(zuhr.sub) : k === "missed" ? (isOn(S, "makeups") ? `${esc(TODAY.otherSub.missed)} <span class="art">(qaḍāʾ)</span>` : esc(TODAY.otherSub.missedNoMakeups)) : esc(TODAY.otherSub[k]);
+  const sub = k => k === "ontime" && zuhr ? esc(zuhr.sub) : k === "missed" ? (isOn(S, "makeups") ? esc(TODAY.otherSub.missed) : esc(TODAY.otherSub.missedNoMakeups)) : esc(TODAY.otherSub[k]);
   const info = k => k === "congregation" && !all && store.genderOf(S) === "f" ? xi("jamaah") : k === "missed" && isOn(S, "makeups") ? xi("qada") : "";
   const opt = k => {
     const on = stored === k;
-    return `<div class="opt${on ? " sel" : ""}"><button class="optb" data-f="opt-${k}" aria-pressed="${on}" onclick="A.logTap('${p}','${k}','${key}')">${marker(k)}<span class="t"><b>${label(k)}</b><small>${sub(k)}</small></span></button>${info(k)}${on ? ic("check", "i cv on") : ic("chev", "i cv")}</div>`;
+    return `<div class="opt${on ? " sel" : ""}"><button class="optb" data-f="opt-${k}" aria-pressed="${on}" onclick="A.logTap('${p}','${k}','${key}')">${marker(k)}<span class="t"><b>${label(k)}</b>${sub(k) ? `<small>${sub(k)}</small>` : ""}</span></button>${info(k)}${on ? ic("check", "i cv on") : ic("chev", "i cv")}</div>`;
   };
   const later = all && makeUpNowOn(S, key, p, now, { dismissed: mkNowDismissed(key) })
     ? `<p class="fine"><button class="link" data-f="mknow-later" onclick="A.mkNowLater('${p}')">${esc(TODAY.mkNowHide(pName(p, key)))}</button></p>` : "";
   return `<div class="sh">${head}<div class="opts">${opts.map(opt).join("")}</div>${clear}${later}
-    <p class="note2">${esc(TODAY.otherNote)}</p>
+    ${TODAY.otherNote ? `<p class="note2">${esc(TODAY.otherNote)}</p>` : ""}
     <div class="shfoot"><button class="tbtn" onclick="A.closeSheet()">${COMMON.cancel}</button></div></div>`;
 });
 
@@ -432,7 +432,7 @@ A.saveDetail = (id, key) => {
  *  from Choose daily deeds' "+ Add your own"), Add and Cancel return there. */
 let addFrom = null;
 A.addAmal = (key = "", back = "", to = "") => { addFrom = key ? () => (to === "choose" ? A.dailyChoose(key, back) : A.deedsSheet(key, back)) : null; addSheet(); };
-const addSheet = () => openSheet(zz(`<div class="sh"><h3>${DEEDS.addTitle}</h3><p class="sub">${DEEDS.addLead}</p>
+const addSheet = () => openSheet(zz(`<div class="sh"><h3>${DEEDS.addTitle}</h3>${DEEDS.addLead ? `<p class="sub">${DEEDS.addLead}</p>` : ""}
   <div class="field"><label for="nIn">${DEEDS.name}</label><input id="nIn" placeholder="${esc(DEEDS.namePlaceholder)}"></div>
   <div class="field"><label for="nType">${DEEDS.whenCheck}</label><select id="nType"><option value="none">${DEEDS.typeNone}</option><option value="note">${DEEDS.typeNote}</option><option value="count">${DEEDS.typeCount}</option></select></div>
   <div class="shfoot"><button class="gbtn" onclick="A.addCancel()">${COMMON.cancel}</button><button class="pbtn" onclick="A.saveAmal()">${DEEDS.addToList}</button></div></div>`));

@@ -139,7 +139,7 @@ function forToday(now) {
     const rest = g.later.length || g.done.length ? `<div class="zt-card list rd-list rd-more">${groupLine("later", READ.laterHead(g.later.length), g.later, now, gs)}${groupLine("done", READ.doneHead(n), g.done, now, gs)}</div>` : "";
     const excused = S.days[dkey(now)]?.excused ? `<p class="zt-note rd-xn">${esc(READ.excusedNote)}</p>` : "";
     // "Your wird is voluntary…" (parity M11): a quiet note at the end of the list
-    body = `${nowRows}${rest}${excused}<p class="zt-note rd-vol">${esc(TT.voluntary)}</p>`;
+    body = `${nowRows}${rest}${excused}${TT.voluntary ? `<p class="zt-note rd-vol">${esc(TT.voluntary)}</p>` : ""}`;
   } else if (isOn(S, "tools") && visibleTools(S).length) {
     body = `<div class="zt-card pad rd-empty"><p>${esc(READ.dailyEmpty)}</p><button type="button" class="zt-btn pri" data-f="choose-daily" onclick="A.dailyChoose()">${esc(READ.chooseDaily)}</button></div>`;
   }
@@ -340,7 +340,7 @@ function adhkarCh(now) {
   if (toolVisible(S, "durud")) { const dd = isReadDone(S, "durud", now); rows.push(linkRow("durud", READ.durudRow, READ.durudRowSub, "A.toolsOpen('durud')", { done: dd, sub2: extraLine("durud", now, dd) })); }
   // the tasbīḥ counter's carry-on card first (E2; views/tools/tasbih.js; "" with the Adhkār tool hidden)
   return `${tasbihCard()}${rows.length ? `<div class="zt-card list rd-list">${rows.join("")}</div>` : ""}
-    <div class="zt-card list rd-list"><button type="button" class="rd-row link" onclick="A.readTips()">${tile("info")}<span class="t"><b>${esc(READ.tips)}</b><small>${esc(READ.tipsSub)}</small></span>${chev}</button></div>`;
+    <div class="zt-card list rd-list"><button type="button" class="rd-row link" onclick="A.readTips()">${tile("info")}<span class="t"><b>${esc(READ.tips)}</b>${READ.tipsSub ? `<small>${esc(READ.tipsSub)}</small>` : ""}</span>${chev}</button></div>`;
 }
 A.readTips = () => openSheet(`<h3>${esc(READ.tips)}</h3><div class="rd-tips">${[GUIDE.tipAdhkar, GUIDE.tipQuran, GUIDE.tipHizb].map(h => `<p>${h}</p>`).join("")}<p>${esc(READ.tipTicks)}</p></div><div class="cta"><button class="btn primary" onclick="A.closeSheet()">${esc(COMMON.gotIt)}</button></div>`);
 

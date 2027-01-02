@@ -14,7 +14,7 @@ const ICON = {
 /** The page. `head` is Settings' page header (title with the "‹ Settings" link). */
 export function plusPage({ head }) {
   const items = P.items.map(([ic, t, s]) => `<div class="pl-row"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[ic]}</svg></span><span class="t"><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`).join("");
-  return `${head(P.title)}<p class="spage-lead pl-lead">${esc(P.lead)}</p>
+  return `${head(P.title)}${P.lead ? `<p class="spage-lead pl-lead">${esc(P.lead)}</p>` : ""}
   <section class="sgroup pl"><div class="card scard pl-card">${items}</div>
   <div class="pl-price"><span>${esc(P.price)}</span><em>${esc(P.priceTbd)}</em></div>
   <button type="button" class="pl-choose" disabled aria-disabled="true">${esc(P.choose)}<span class="pl-soon">${esc(P.soon)}</span></button>

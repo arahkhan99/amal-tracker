@@ -69,7 +69,7 @@ A.pvInfo = () => {
   <p class="lead">${esc(P.lead)}</p>
   <div class="pv-grp"><h4>${esc(P.fardHead)}</h4><div class="pv-tbl">
     ${tr(P.inJamaah, String(W.fard.congregation))}
-    ${tr(P.onTime, String(W.fard.ontime), P.sisters)}
+    ${tr(P.onTime, String(W.fard.ontime), store.genderOf(S) === "f" ? P.sisters : "")}
     ${tr(P.madeUpSameDay, String(W.fard.madeup))}
     ${tr(P.missed, String(W.fard.missed), P.neverTaken, true)}</div></div>
   <div class="pv-grp"><h4>${esc(P.moreHead)}</h4><div class="pv-tbl">

@@ -78,7 +78,7 @@ function stepTop(id) {
 }
 const head = (title, sub = "", kick = "") => `<header class="ob-head">${kick ? `<p class="ob-kick">${esc(kick)}</p>` : ""}<h1>${esc(title)}</h1>${sub ? `<p class="ob-sub">${esc(sub)}</p>` : ""}</header>`;
 const btn = (label, fn, cls = "pri", extra = "") => `<button class="ob-btn ${cls}" ${extra} onclick="${fn}">${label}</button>`;
-const note = t => `<p class="ob-note">${esc(t)}</p>`;
+const note = t => (t ? `<p class="ob-note">${esc(t)}</p>` : "");
 const radio = (on, t, s, fn, right = "") => `<button class="ob-opt" role="radio" aria-checked="${on}" onclick="${fn}"><span class="ob-rd${on ? " on" : ""}"></span><span class="t"><b>${t}</b>${s ? `<small>${esc(s)}</small>` : ""}</span>${right}</button>`;
 const seg = (items, label) => `<div class="ob-seg" role="radiogroup" aria-label="${esc(label)}">${items.map(([on, html, fn]) => `<button class="${on ? "on" : ""}" role="radio" aria-checked="${on}" onclick="${fn}">${html}</button>`).join("")}</div>`;
 const checkRow = (t, s = "", icon = "check") => `<div class="ob-row"><span class="ob-mk${icon === "check" ? "" : " soft"}">${svg(icon)}</span><span class="t"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ""}</span></div>`;

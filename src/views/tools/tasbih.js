@@ -174,7 +174,7 @@ export function tasbihCard({ inList = false } = {}) {
       <span class="tb-mini">${ringSvg({ size: 64, n: m.n, on: m.on, cur: false, seps: m.seps })}<b>${fmt(num)}</b></span>
       <span class="t"><small>${esc(W.kicker)}</small><b>${esc(def.name)}</b><span>${esc(sub)}</span></span></button>
     <button type="button" class="tb-chg" onclick="A.tbChange()">${esc(W.change)}</button></div>
-    <p class="tb-cfoot">${esc(l.none || !pos.n ? W.start : W.carry)}</p>`;
+    ${(l.none || !pos.n ? W.start : W.carry) ? `<p class="tb-cfoot">${esc(l.none || !pos.n ? W.start : W.carry)}</p>` : ""}`;
 }
 
 /* ---------- L1 / L4: the counter ---------- */
@@ -453,7 +453,7 @@ function ownHtml() {
       ${def.steps.length > 1 ? `<button type="button" class="tb-opt tb-mark" onclick="A.tbOwnAll()"><span class="tb-oi">${I.check}</span><span class="t"><b>${esc(W.markAll)}</b><small>${esc(W.markAllSub(shape(def)))}</small></span></button>` : ""}</div>`;
   }
   return `<div class="z-sh tb-sh tb-ownsh"><div class="z-lhd"><h3>${esc(W.own)}</h3>${closeBtn()}</div>
-    <p class="tb-olead">${esc(def.name)} · ${esc(W.ownLead)}</p>
+    <p class="tb-olead">${esc(W.ownLead ? `${def.name} · ${W.ownLead}` : def.name)}</p>
     ${chips}${marks}
     <label class="tb-lsec" for="tb-own-n">${esc(W.addNum)}</label>
     <div class="tb-oadd"><input id="tb-own-n" class="tb-field" type="number" inputmode="numeric" min="1" max="100000" step="1" autocomplete="off" placeholder="${esc(W.addPh)}" oninput="this.removeAttribute('aria-invalid')" onkeydown="if(event.key==='Enter'){event.preventDefault();A.tbOwnAdd()}">
@@ -578,7 +578,7 @@ function settingsHtml() {
     <div class="tb-grp">${sw("sound", W.sound)}${sw("keepAwake", W.keepAwake)}${sw("volume", W.volume, W.volumeSub, true)}</div>
     <div class="tb-grp">${sw("hideName", W.hideName, W.hideNameSub)}${Capacitor.getPlatform() === "android" ? sw("notify", W.notify, W.notifySub) : ""}</div>
     ${def?.custom ? `<div class="tb-grp"><button type="button" class="tb-opt" onclick="A.tbCustom('${def.id}')"><span class="t"><b>${esc(W.editThis(def.name))}</b></span><span class="rd-cv">${I.chev}</span></button></div>` : ""}
-    <p class="tb-foot">${esc(W.motionNote)}</p></div>`;
+    ${W.motionNote ? `<p class="tb-foot">${esc(W.motionNote)}</p>` : ""}</div>`;
 }
 A.tbSettings = () => openSheet(settingsHtml());
 
@@ -672,7 +672,7 @@ function customHtml() {
     ${rounds}
     <div class="tb-grp"><div class="tb-opt"><span class="t"><b>${esc(W.makeGoal)}</b></span><button type="button" class="switch${d.goal ? " on" : ""}" role="switch" aria-checked="${d.goal}" aria-label="${esc(W.makeGoal)}" onclick="A.tbDraft('goal')"></button></div>
       <div class="tb-opt dis"><span class="t"><b>${esc(W.reminder)}</b></span><span class="tb-val">${esc(W.later)}</span></div></div>
-    <p class="tb-foot" id="tb-cfoot">${esc(d.target ? W.customFoot : W.freeFoot)}</p>
+    <p class="tb-foot" id="tb-cfoot"${(d.target ? W.customFoot : W.freeFoot) ? "" : " hidden"}>${esc(d.target ? W.customFoot : W.freeFoot)}</p>
     <button type="button" class="tb-btn pri tb-save" onclick="A.tbSaveCustom()">${esc(W.save)}</button>
     ${d.id ? `<button type="button" class="tb-del" onclick="A.tbDelCustom()">${esc(W.del)}</button>` : ""}</div>`;
 }
@@ -703,7 +703,7 @@ A.tbDraftNum = v => {
   q("tb-tgt")?.classList.toggle("on", !!n && !TARGETS.includes(n));
   const rg = q("tb-rg"); if (rg) rg.hidden = !d.target;
   const rs = q("tb-rsub"); if (rs && d.target) rs.textContent = W.roundsSub(fmt(d.target), d.rounds, fmt(d.target * d.rounds));
-  const f = q("tb-cfoot"); if (f) f.textContent = d.target ? W.customFoot : W.freeFoot;
+  const f = q("tb-cfoot"); if (f) { f.textContent = d.target ? W.customFoot : W.freeFoot; f.hidden = !f.textContent; }
 };
 // TODO(reminders): the Reminder row is shown as "Coming later". A daily reminder needs a scheduled local notification
 // (src/notify.js); store its time on the custom tasbīḥ (e.g. custom[].at = "21:30") and schedule it there.
