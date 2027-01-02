@@ -191,23 +191,71 @@ function compute(date, settings, loc) {
   return t;
 }
 
+/* ---------- Adjust times (settings.timeAdjust) ----------
+ * Minutes added to each calculated time to match a local masjid's timetable (Settings → Prayer times → Adjust
+ * times), e.g. { Fajr: 2, Maghrib: 3 }. Whole minutes from -ADJUST_MAX to +ADJUST_MAX; 0 and anything else is left
+ * out (adjustOf). Applied in timesFor after everything else (high latitudes, Umm al-Qura's Ramadan ʿIshāʾ), so every
+ * reader of times (Today, calendar, reminders, windows, suḥūr and ifṭār, the widgets' snapshot) follows it.
+ * The order never changes: each time stays at least a minute after the one before it (a later time is moved on, Fajr
+ * never moves), and ʿIshāʾ never goes past the next Fajr.
+ */
+export const ADJUST_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+export const ADJUST_MAX = 30;
+/** The valid adjustments in settings: { Fajr: 2, ... } with only non-zero whole minutes in range. */
+export function adjustOf(settings) {
+  const a = settings?.timeAdjust, out = {};
+  if (!a || typeof a !== "object") return out;
+  for (const k of ADJUST_KEYS) {
+    const v = typeof a[k] === "number" ? Math.round(a[k]) : NaN;
+    if (Number.isFinite(v) && v !== 0) out[k] = Math.max(-ADJUST_MAX, Math.min(ADJUST_MAX, v));
+  }
+  return out;
+}
+/** Whether any time is adjusted (the "adjusted" marker beside the method). */
+export const isAdjusted = settings => Object.keys(adjustOf(settings)).length > 0;
+const MIN = 60000;
+/** `t` (a day's calculated times) with the adjustments, in order; `nextFajr`: the next day's calculated Fajr. */
+function applyAdjust(t, adj, nextFajr) {
+  const out = { ...t };
+  let prev = null;
+  for (const k of ADJUST_KEYS) {
+    if (!valid(t[k])) { prev = null; continue; }
+    let x = t[k].getTime() + (adj[k] || 0) * MIN;
+    if (prev != null && x < prev + MIN) x = prev + MIN;
+    out[k] = new Date(x);
+    prev = x;
+  }
+  const nf = valid(nextFajr) ? nextFajr.getTime() + (adj.Fajr || 0) * MIN : NaN;
+  if (valid(out.Isha) && out.Isha.getTime() > nf) out.Isha = new Date(Math.max(nf, valid(out.Maghrib) ? out.Maghrib.getTime() + MIN : nf));
+  return out;
+}
+
 /*
  * timesFor is called many times per redraw (each row, each rule), and every call runs the whole astronomy
- * (adhan). The answer only depends on the calendar date, the place, the method and the ʿAsr rule, so the last
- * few answers are kept. Each call returns a new object (the Dates inside are shared; nothing changes them).
+ * (adhan). The answer only depends on the calendar date, the place, the method, the ʿAsr rule, the high-latitude
+ * rule and the adjustments, so the last few answers are kept (the calculated times and the adjusted ones, each
+ * under its own key). Each call returns a new object (the Dates inside are shared; nothing changes them).
  */
 const memo = new Map();
 const MEMO_MAX = 48;
-/** Prayer start times (plus sunrise) for a local calendar date. */
-export function timesFor(date, settings) {
-  const loc = settings.location || FALLBACK_LOCATION;
-  const id = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}|${loc.lat}|${loc.lng}|${settings.method}|${settings.asr}|${settings.madhhab}|${highLatOf(settings)}`;
+function remember(id, make) {
   let t = memo.get(id);
   if (!t) {
-    t = compute(date, settings, loc);
+    t = make();
     if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
     memo.set(id, t);
   }
+  return t;
+}
+/** Prayer start times (plus sunrise) for a local calendar date, with the adjustments (settings.timeAdjust). */
+export function timesFor(date, settings) {
+  const loc = settings.location || FALLBACK_LOCATION;
+  const place = `${loc.lat}|${loc.lng}|${settings.method}|${settings.asr}|${settings.madhhab}|${highLatOf(settings)}`;
+  const base = d => remember(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}|${place}`, () => compute(d, settings, loc));
+  const adj = adjustOf(settings), sig = ADJUST_KEYS.filter(k => adj[k]).map(k => `${k}${adj[k]}`).join(",");
+  if (!sig) return { ...base(date) };
+  const t = remember(`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}|${place}|${sig}`,
+    () => applyAdjust(base(date), adj, base(addDays(date, 1)).Fajr));
   return { ...t };
 }
 

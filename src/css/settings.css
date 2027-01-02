@@ -247,3 +247,16 @@
 .ap-match b{display:block;font-size:var(--t-body);font-weight:600}
 .ap-match small{display:block;font-size:var(--t-foot);color:var(--mute);margin-top:2px;line-height:1.35}
 .ap-a.match,.ap-a.match + .ap-range{opacity:.55}
+/* Adjust times (A.adjustSheet): the time and its adjusted clock time, − minutes + */
+.adj-list{margin-top:10px}
+.adj-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.adj-row:first-child{border-top:0}
+.adj-t{flex:1;min-width:0}
+.adj-t b{display:block;font-size:var(--t-body);font-weight:600}
+.adj-t small{display:block;font-size:var(--t-foot);color:var(--ink2);margin-top:2px;font-variant-numeric:tabular-nums}
+.adj-step{display:flex;align-items:center;gap:8px}
+.adj-step button{width:40px;height:40px;border-radius:var(--r-s);border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);font-size:var(--t-title2);line-height:1}
+.adj-step button:disabled{opacity:.35}
+.adj-step b{min-width:62px;text-align:center;font-size:var(--t-sub);font-weight:600;font-variant-numeric:tabular-nums}
+.adj-step b.z{color:var(--mute);font-weight:500}
+.adj-list ~ .cta .btn:disabled{opacity:.5}

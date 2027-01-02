@@ -5,6 +5,7 @@ import { defaultFeatures, normalizeFeatures } from "./features.js";
 import { mergeTb } from "./tasbih.js";
 import { normalizeGoals, mergeGoals, mergeDayG } from "./goals-data.js";
 import { ramadanInfo, ramadanOn, previewOn, FAST_STATUSES, FAST_REASONS } from "./ramadan.js";
+import { adjustOf } from "./times.js";
 
 const KEY = "amal-tracker-v1";
 /** Data version. 2 = madhhab, new statuses, sunnah logging, Witr, excused days, feature modules (Nov 2026). */
@@ -132,6 +133,9 @@ export function normalize(s, now = new Date()) {
   out.settings.hiddenTools = Array.isArray(out.settings.hiddenTools) ? out.settings.hiddenTools : [];
   if (!Array.isArray(out.settings.naflShow)) out.settings.naflShow = d.settings.naflShow.slice();
   out.settings.provisions = normalizeProvisions(out.settings.provisions);
+  // Adjust times (times.js adjustOf): whole minutes in range, no zeros; nothing adjusted, no key
+  const adj = adjustOf(out.settings);
+  if (Object.keys(adj).length) out.settings.timeAdjust = adj; else delete out.settings.timeAdjust;
   // Only approximate location is kept (about 1 km); round anything saved before that rule
   const loc = out.settings.location;
   // source: older saves didn't record how the location was chosen and it can't be told apart afterwards, so a
@@ -982,7 +986,7 @@ export function lastDetail(S, id, beforeKey, strict = true) {
  * EVERYTHING ELSE (profile, settings, the deeds list, make-ups, excused mode, ...) is merged three ways against `base`,
  *   what the cloud held at this phone's last sync (syncBase, kept by cloud.js with what it last saw): a field changed on
  *   one side only is taken from that side; changed on both, from the side saved last (S.updatedAt). settings.features,
- *   settings.tasbih, settings.provisions and settings.ramadan go key by key, the deeds list (S.amalList) and the custom tasbīhāt
+ *   settings.tasbih, settings.provisions, settings.ramadan and settings.timeAdjust go key by key, the deeds list (S.amalList) and the custom tasbīhāt
  *   (settings.tasbih.custom) item by item by id, so adding, renaming or removing one on each phone all stay.
  *   Make-up balances: base + both phones' changes. A prayer marked missed adds to its balance on the phone that marked
  *   it, so the balance is corrected by the merged days' missed prayers (missCounts): a Fajr marked missed on both
@@ -1418,7 +1422,7 @@ function mergeCore(local, remote, { base = null, prefer = null, remoteMiss = nul
     out.profile = merge3Obj(local.profile, R.profile, Z.profile, hasBase, aWins);
     const sub = (x, y, z) => merge3Obj(x, y, z, hasBase, aWins);
     out.settings = merge3Obj(local.settings, R.settings, Z.settings, hasBase, aWins, {
-      features: sub, provisions: sub, ramadan: sub,
+      features: sub, provisions: sub, ramadan: sub, timeAdjust: sub, // Adjust times prayer by prayer (times.js adjustOf)
       tasbih: (x, y, z) => merge3Obj(x, y, z, hasBase, aWins, { custom: (p, q, r) => mergeList3(p, q, r, hasBase, aWins) }),
     });
     out.amalList = mergeList3(local.amalList, R.amalList, Z.amalList, hasBase, aWins);
