@@ -7,6 +7,9 @@ import { seerahFor } from "./reflections.js";
 import { NOTIFY, PRAYER_NAME, prayerName } from "./strings.js";
 import { isOn } from "./features.js";
 import { goalReminders } from "./goals.js";
+import { ramadanInfo, ramadanOn, ramadanSettings } from "./ramadan.js";
+import { line } from "./ramadan-content.js";
+import { RAMADAN } from "./strings.js";
 
 const DAYS_AHEAD = 7;
 /** Whether prayer `p` on `date` shows as Jumuʿah (exactly prayerName's rule: Zuhr, a Friday, settings.jumuah on). */
@@ -127,10 +130,11 @@ export const canSnooze = (at, end, min = SNOOZE.min) => +at + min * 60000 <= +en
  * the app sees it, so a day ahead isn’t flagged yet; the widgets and Siri read the mode the same way). So an excused
  * day never shows a log button.
  * Ids: 1000+ prayer time, 2000+ before-window-ends, 3000+ evening check-in, 4000+ Friday seerah, 5000+ make-up nudge,
- * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId), 7000+ personal goals.
+ * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId), 7000+ personal goals,
+ * 8000-8399 Ramadan (ramadanReminders). On iOS the soonest 60 are kept, so the nearer days always win.
  */
 export function planNotifications(S, now = new Date()) {
-  const st = S.settings, out = [], jumuah = st.jumuah !== false, min = snoozeMinOf(st), since = S.excusedMode?.since;
+  const st = S.settings, out = [], jumuah = st.jumuah !== false, min = snoozeMinOf(st), since = S.excusedMode?.since, rOn = ramadanOn(S);
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const date = addDays(now, i);
     const t = timesFor(date, st);
@@ -168,12 +172,16 @@ export function planNotifications(S, now = new Date()) {
           out.push({ id: 5000 + i * 10 + pi, at, title: NOTIFY.nudgeTitle(name), body: NOTIFY.nudgeBody(name, fmt12(deadline)) });
       }
     });
+    const rm = rOn ? ramadanInfo(date) : null;
     if (st.evening) {
       const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 21, 30);
       const key = dkey(date);
-      const unlogged = PRAYERS.filter(p => !statusIn(p)).length + amalForDay(S, key).filter(a => !day.amal[a.id]?.done).length;
-      if (at > now && unlogged) out.push({ id: 3000 + i, at, title: NOTIFY.eveningTitle, body: NOTIFY.eveningBody });
+      // a Ramadan day whose fast isn't logged yet: the same check-in, "Log today's fast and prayers" (spec §7)
+      const fastOpen = !!rm?.day && !day.fast;
+      const unlogged = PRAYERS.filter(p => !statusIn(p)).length + amalForDay(S, key).filter(a => !day.amal[a.id]?.done).length + (fastOpen ? 1 : 0);
+      if (at > now && unlogged) out.push({ id: 3000 + i, at, title: NOTIFY.eveningTitle, body: fastOpen ? RAMADAN.eveningFastBody : NOTIFY.eveningBody });
     }
+    if (rm) out.push(...ramadanReminders(S, date, i, t, rm, now, !!day.excused || (!!since && dkey(date) >= since)));
     // Friday sīrah moment: Settings → Reminders → "Friday sīrah moment" (settings.seerahNotify, on unless switched off)
     if (st.seerahNotify !== false && date.getDay() === 5) {
       const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 9, 0);
@@ -183,6 +191,35 @@ export function planNotifications(S, now = new Date()) {
   // Personal goals with a reminder time (src/goals.js goalReminders): ids 7000+, at most 3 a day, none on a day the
   // goal is paused, excused or already met. They count toward the same budget (iOS keeps the soonest 60).
   try { out.push(...goalReminders(S, now, DAYS_AHEAD)); } catch (e) { console.warn("notify: goal reminders", e); }
+  return out;
+}
+
+/*
+ * Ramadan (src/ramadan.js; Settings → Ramadan, settings.ramadan): ids 8000+ (6000-6999 are the snoozed reminders).
+ *   8000 + i  suḥūr ends: 30 min before Fajr on a fast day         suhoorAlert (off by default)
+ *   8100 + i  ifṭār: at Maghrib on a fast day                        iftarAlert (on)
+ *   8200 + i  an odd night of the last ten: 30 min after ʿIshāʾ       oddNights (on)
+ *   8300      Ṣadaqat al-Fiṭr: day 27 at 10:00, once                  only with its reviewed text (src/ramadan-content.js)
+ * No suḥūr or ifṭār reminder on an excused day (hayḍ / nifās: no fast to keep); the odd nights stay (duʿāʾ and dhikr
+ * are open to her). The titles and bodies never say why. Plain words only; a reviewed line replaces the body once the
+ * scholar approves it. Ramadan mode Off: none. A committee's decision reschedules (cloud.refreshHijriCommittee).
+ */
+export const RAMADAN_IDS = { suhoor: 8000, iftar: 8100, odd: 8200, fitr: 8300 };
+function ramadanReminders(S, date, i, t, rm, now, excused) {
+  const r = ramadanSettings(S), out = [];
+  if (rm.day && !excused) {
+    const sAt = new Date(t.Fajr.getTime() - 30 * 60000);
+    if (r.suhoorAlert && sAt > now) out.push({ id: RAMADAN_IDS.suhoor + i, at: sAt, title: RAMADAN.nSuhoorTitle(fmt12(t.Fajr)), body: line("suhoorBody") || RAMADAN.nSuhoorBody });
+    if (r.iftarAlert && t.Maghrib > now) out.push({ id: RAMADAN_IDS.iftar + i, at: t.Maghrib, title: RAMADAN.nIftarTitle, body: line("iftarBody") || RAMADAN.nIftarBody });
+  }
+  if (r.oddNights && rm.oddNight) {
+    const oAt = new Date(t.Isha.getTime() + 30 * 60000);
+    if (oAt > now) out.push({ id: RAMADAN_IDS.odd + i, at: oAt, title: RAMADAN.nOddTitle(rm.night), body: line("oddNightBody") || RAMADAN.nOddBody });
+  }
+  if (rm.day === 27 && line("fitrBody")) {
+    const fAt = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 10, 0);
+    if (fAt > now) out.push({ id: RAMADAN_IDS.fitr, at: fAt, title: RAMADAN.nFitrTitle, body: line("fitrBody") });
+  }
   return out;
 }
 

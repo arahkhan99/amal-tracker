@@ -21,6 +21,7 @@ import { isOn, progressChapters, toolVisible } from "../features.js";
 import { READ_IDS, readsByDay } from "../points.js";
 import { madhhabOf } from "../rules/madhhab.js";
 import { reflectionFor } from "../reflections.js";
+import { rNow, ramadanSummaryCard } from "./ramadan.js";
 import { COMMON, PROGRESS, PROGRESS_L as L, PROG, STATUS, STATUS_SHORT, EXCUSED, DEEDS, TIER, WITR_UI, SUNNAH_NAME, READ, prayerName } from "../strings.js";
 import { statusMark } from "./home.js";
 import { provisionsChapter } from "./provisions.js";
@@ -98,7 +99,8 @@ function reflectChapter() {
   const item = (it, mk) => `<div class="pr-ins">${mk}<div class="t"><b>${esc(it.title)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</div></div>`;
   const okMark = `<span class="z-mk z-o pr-imk">${icon("check", "")}</span>`;
   const leaf = `<span class="pr-imk pr-leaf">${icon("leaf", "")}</span>`;
-  let h = `<div class="zt-card pad pr-ref"><h2 class="pr-k">${esc(PROGRESS.goingWell)}</h2>`;
+  // Ramadan (views/ramadan.js): the month so far, during it and in Shawwāl ("" otherwise)
+  let h = ramadanSummaryCard() + `<div class="zt-card pad pr-ref"><h2 class="pr-k">${esc(PROGRESS.goingWell)}</h2>`;
   h += good.length ? good.slice(0, 3).map(i => item(i, okMark)).join("") : `<p class="pr-empty">${esc(PROGRESS.doingWellEmpty)}</p>`;
   h += `<hr class="pr-hr"><h2 class="pr-k">${esc(PROG.workOn)}</h2>`;
   if (warn.length) {
@@ -108,7 +110,7 @@ function reflectChapter() {
     h += item(w, leaf) + (act ? `<div class="pr-actw">${act}</div>` : "");
   } else h += `<p class="pr-empty">${esc(PROGRESS.needsCareEmpty)}</p>`;
   if (S.settings.reflection !== false) {
-    const r = reflectionFor(NOW());
+    const r = reflectionFor(NOW(), !!rNow()); // in Ramadan, not the fasting hadith (a Ramadan card has it)
     h += `<figure class="pr-dua">${r.ar ? `<div class="ar" lang="ar" dir="rtl">${r.ar}</div>` : ""}<blockquote class="en">“${esc(r.en)}”</blockquote><figcaption>${esc(r.src)}</figcaption></figure>`;
   }
   return head(esc(PROG.chapters.reflect), esc(PROG.reflectSub)) + h + `</div><div class="zt-fill"></div>`;

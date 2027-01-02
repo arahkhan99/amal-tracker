@@ -40,6 +40,9 @@ import { goalOf } from "../quran-goal.js";
 import { goalSummary } from "./quran-goal.js";
 import { QGOAL } from "../strings.js";
 import { bandHead, bandCover } from "../band.js";
+// Ramadan (views/ramadan.js): its page from the middle of Shaʿbān until Eid, and the hidden preview in About
+import { ramadanSettingsShown, ramadanSettingsPage, ramadanSettingsValue, previewUnlocked, previewValue } from "./ramadan.js";
+import { RAMADAN } from "../strings.js";
 import { navRegister, locOf } from "../nav.js";
 
 /* Settings-only labels (strings.js SETTINGS_X). */
@@ -573,7 +576,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) refr
 const TIER_ORDER = ["muakkadah", "raghibah", "nafilahMuakkadah", "ghayr", "nafl"];
 const TIER_GLOSS = { muakkadah: "sunnahMuakkadah", ghayr: "ghayrMuakkadah", nafl: "nafl", raghibah: "raghibah", nafilahMuakkadah: "nafilahMuakkadah" };
 function tierBlock(tier, m, on, key) {
-  const items = [...catalogue(m).filter(x => x.tier === tier), ...(tier === "nafl" ? DAY_NAFL : [])];
+  // Tarāwīḥ (Ramadan nights only) isn't listed: it shows under ʿIshāʾ in Ramadan with the Sunnah option on
+  const items = [...catalogue(m).filter(x => x.tier === tier && !x.ramadan), ...(tier === "nafl" ? DAY_NAFL : [])];
   if (!items.length) return "";
   const tl = tierLabel(tier), rows = [], byP = new Map();
   for (const it of items) { const k = it.jumuah ? "jumuah" : it.prayer || "day"; if (!byP.has(k)) byP.set(k, []); byP.get(k).push(it); }
@@ -647,6 +651,7 @@ function mainPage() {
   const card = rows => `<section class="sgroup tight"><div class="card scard">${rows.join("")}</div></section>`;
   return `${mainHead()}${profile}<div class="smain">
   ${card([navRow({ icon: "leaf", title: X.plusRow, onclick: "A.settingsPage('plus')" })])}
+  ${ramadanSettingsShown() ? card([navRow({ icon: "moon", tone: "green", title: RAMADAN.settingsRow, value: ramadanSettingsValue(), onclick: "A.settingsPage('ramadan')", id: "ramadanRow" })]) : ""}
   ${card([
     navRow({ icon: "pin", tone: "green", title: X.pages.times, value: `${city(st.location)} · ${info.name}`, onclick: "A.settingsPage('times')", id: "timesRow" }),
     navRow({ icon: "mosque", tone: "green", title: X.pages.tracking, value: feat.isOn(S, "makeups") ? `${S.qada.goal} ${X.perMonth}` : "", onclick: "A.settingsPage('tracking')", id: "trackingRow" }),
@@ -770,12 +775,14 @@ function dataPage() {
 /* ---------- About: why Zad, the version, release notes ---------- */
 function aboutPage() {
   return `${head(X.pages.about)}<section class="sgroup"><div class="card scard"><div class="why"><small>${esc(T.whyZad.toUpperCase())}</small><p>${esc(APP.mission)}</p></div>
-    <div class="srow"><div class="srow-main static">${tile("info", "grey")}<span class="t"><b>${esc(APP.name)}</b></span><span class="val">${esc(APP.version(APP_VERSION))}</span></div></div>
-    ${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}</div>
+    <div class="srow"><div class="srow-main static" data-f="version" onclick="A.rmVersionTap()">${tile("info", "grey")}<span class="t"><b>${esc(APP.name)}</b></span><span class="val">${esc(APP.version(APP_VERSION))}</span></div></div>
+    ${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}
+    ${previewUnlocked() ? navRow({ icon: "moon", tone: "grey", title: RAMADAN.previewRow, sub: RAMADAN.previewSub, value: previewValue(), onclick: "A.rmPreviewSheet()", id: "rmPreviewRow" }) : ""}</div>
     <p class="sfoot center">${esc(APP.madeWithCare)}</p></section><div class="space"></div>`;
 }
 const HELP_PAGES = ["help", "hStatus", "hMakeups"];
-const PAGES = { you: youPage, times: timesPage, tracking: trackingPage, reminders: remindersPage, shows: showsPage, data: dataPage, about: aboutPage, features: featuresPage, sunnah: sunnahPage, appearance: appearancePage };
+const PAGES = { you: youPage, times: timesPage, tracking: trackingPage, reminders: remindersPage, shows: showsPage, data: dataPage, about: aboutPage, features: featuresPage, sunnah: sunnahPage, appearance: appearancePage,
+  ramadan: () => ramadanSettingsPage({ head, group, switchRow }) };
 
 /* ---------- render ---------- */
 function renderSettings() {

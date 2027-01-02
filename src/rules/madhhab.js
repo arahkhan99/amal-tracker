@@ -37,6 +37,14 @@ export const TIERS = {
  * `name` is an optional named prayer (e.g. Awwabin) – a key into strings.SUNNAH_NAME.
  */
 const it = (id, prayer, when, rakahs, tier, extra = {}) => ({ id, prayer, when, rakahs, tier, ...extra });
+/*
+ * Tarāwīḥ (Ramadan; docs/madhhab-rules.md "Tarāwīḥ", PROPOSED and awaiting the scholar, hence review: true for every
+ * madhhab): after ʿIshāʾ and before Witr, on Ramadan nights only (ramadan: true; sunnahFor keeps it only with
+ * opts.ramadanNight, set by store.sunnahOpts from src/ramadan.js). One chip, done or not done: it shows no rakʿah
+ * count (noCount), so the app takes no side on 8 or 20; the 20 is for the tier sheet only. It stays out of the daily
+ * sunnah measure (measureTarget and measuredItems never pass ramadanNight), so the measure is comparable all year.
+ */
+const TARAWIH = tier => it("tarawih", "Isha", "after", 20, tier, { name: "tarawih", ramadan: true, noCount: true, review: true });
 
 const HANAFI = [
   it("fajr-b2", "Fajr", "before", 2, "muakkadah"),
@@ -48,6 +56,7 @@ const HANAFI = [
   it("maghrib-awwabin", "Maghrib", "after", 4, "nafl", { name: "awwabin" }), // 4 more after the 2 (6 in all)
   it("isha-b4", "Isha", "before", 4, "ghayr"),
   it("isha-a2", "Isha", "after", 2, "muakkadah"),
+  TARAWIH("muakkadah"),
   it("witr-a2n", "Isha", "after", 2, "nafl", { afterWitr: true }), // 2 after Witr
   // Jumu'ah replaces Dhuhr's list on Friday (when the user prays Jumu'ah)
   it("jumuah-b4", "Dhuhr", "before", 4, "muakkadah", { jumuah: true }),
@@ -62,6 +71,7 @@ const TEN = [
   it("asr-b4", "Asr", "before", 4, "ghayr", { review: true }),
   it("maghrib-a2", "Maghrib", "after", 2, "muakkadah"),
   it("isha-a2", "Isha", "after", 2, "muakkadah"),
+  TARAWIH("muakkadah"),
   // Jumu'ah list is not in madhhab-rules.md for these schools → review
   it("jumuah-b2", "Dhuhr", "before", 2, "muakkadah", { jumuah: true, review: true }),
   it("jumuah-a2", "Dhuhr", "after", 2, "muakkadah", { jumuah: true, review: true }),
@@ -75,6 +85,7 @@ const MALIKI = [
   it("asr-b4", "Asr", "before", 4, "nafilahMuakkadah", { review: true }),
   it("maghrib-a2", "Maghrib", "after", 2, "nafilahMuakkadah", { review: true }),
   it("isha-a2", "Isha", "after", 2, "nafilahMuakkadah", { review: true }),
+  TARAWIH("nafilahMuakkadah"),
 ];
 
 /** Voluntary prayers not tied to a fard (nafl tier, shown only with nafl on). `prayer: null`. */
@@ -157,16 +168,18 @@ export const isFriday = date => !!date && date.getDay() === 5;
 /**
  * The sunnah chips for one fard, in order (before → after).
  * opts: { date?: Date, jumuah?: boolean (default true: on Friday Dhuhr uses the Jumu'ah list),
- *         ghayr?: boolean (default true), nafl?: boolean (default false) }
+ *         ghayr?: boolean (default true), nafl?: boolean (default false),
+ *         ramadanNight?: boolean (default false: Tarāwīḥ only on a Ramadan night) }
  * Hidden tiers are filtered out. Witr is NOT in this list (see witrRule).
  */
 export function sunnahFor(madhhab, prayer, opts = {}) {
-  const { date = null, jumuah = true, ghayr = true, nafl = false } = opts;
+  const { date = null, jumuah = true, ghayr = true, nafl = false, ramadanNight = false } = opts;
   const all = getMadhhab(madhhab).sunnah.filter(x => x.prayer === prayer);
   // On Friday (when the user prays Jumu'ah) Dhuhr's list is replaced by the Jumu'ah list, if the madhhab has one
   const jum = jumuah && isFriday(date) && all.some(x => x.jumuah);
   return all.filter(x => {
     if (!!x.jumuah !== jum) return false;
+    if (x.ramadan && !ramadanNight) return false;
     if (x.tier === "ghayr" && !ghayr) return false;
     if (x.tier === "nafl" && !nafl) return false;
     return true;
@@ -225,7 +238,7 @@ export function measuredItems(madhhab, { date = null, jumuah = true } = {}) {
 
 /** Chip text for an item: "2 before", "4 after", "2 after Witr", or a named prayer ("Awwābīn 4"). */
 export function chipLabel(item) {
-  if (item.name && SUNNAH_NAME[item.name]) return `${SUNNAH_NAME[item.name]} ${item.rakahs}`;
+  if (item.name && SUNNAH_NAME[item.name]) return item.noCount ? SUNNAH_NAME[item.name] : `${SUNNAH_NAME[item.name]} ${item.rakahs}`;
   if (item.afterWitr) return SUNNAH_UI.afterWitr(item.rakahs);
   return item.when === "before" ? SUNNAH_UI.before(item.rakahs) : SUNNAH_UI.after(item.rakahs);
 }

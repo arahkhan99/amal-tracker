@@ -52,3 +52,9 @@ Its own taxonomy; **don't use the rawatib structure or the term "sunnah mu'akkad
 - **Made-up Fajr:** it may keep its "2 before" chip (the Hanafi view that it is made up with the fard before zawal). This is optional and not required.
 - **Excused days (hayd/nifas):** the amal "Quran recitation" becomes "Listen to Qur'an", alongside dua and istighfar. Progress shows recitation as excused, not missed.
 - **Isha:** show "best before" the middle of the night, counted from Maghrib to Fajr.
+
+## Tarāwīḥ (PROPOSED, 1 Jan 2027: awaiting the scholar; the app marks it review: true until confirmed)
+- **Hanafi:** sunnah mu'akkadah, prayed on Ramadan nights after Isha and before Witr, in congregation (sunnah 'ala al-kifayah) or alone. 20 rak'ahs.
+- **Other madhhabs:** the same chip, in each madhhab's own tier (Shafi'i and Hanbali: mu'akkadah; Maliki: nafilah mu'akkadah).
+- **In the app:** one chip under Isha on Ramadan nights only (from the evening before the first fast to the evening before the last fast; never on the night before Eid). It is done or not done: **no rak'ah count is shown or counted**, so the app takes no side on 8 or 20. It isn't offered when Isha is Missed or excused.
+- **Measure:** left out of the daily sunnah measure (12 / 10 / Raghibah + Witr), so the measure stays comparable across the year. It counts as one sunnah in Provisions (inside the sunnah cap).

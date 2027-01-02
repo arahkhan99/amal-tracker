@@ -140,7 +140,7 @@ export const WITR_UI = {
   missedToast: "Witr missed · 1 added to Make-ups",
 };
 /** Named voluntary prayers (madhhab item.name). */
-export const SUNNAH_NAME = { awwabin: "Awwābīn", ishraq: "Ishrāq", duha: "Duhā", tahajjud: "Tahajjud" };
+export const SUNNAH_NAME = { awwabin: "Awwābīn", ishraq: "Ishrāq", duha: "Duhā", tahajjud: "Tahajjud", tarawih: "Tarāwīḥ" };
 export const SUNNAH_UI = {
   before: n => `${n} before`,
   after: n => `${n} after`,
@@ -1490,7 +1490,7 @@ export const QGOAL = {
   listenCounts: "Listening to the Qurʾān still counts for the day.",
   weekPausedNote: n => `${n} excused ${n === 1 ? "day" : "days"} this week: the goal is lower to match.`,
   // the goal itself: "5 pages a day", "2 juzʾ a week", "Finish by Tue 9 Mar"
-  goalName: g => (g.type === "khatm" ? "Finish the Qurʾān" : `${unitN(g.type, g.n)} a ${g.per === "week" ? "week" : "day"}`),
+  goalName: g => (g.type === "khatm" ? `Finish the Qurʾān${g.times === 2 ? " twice" : g.times === 3 ? " 3 times" : ""}` : `${unitN(g.type, g.n)} a ${g.per === "week" ? "week" : "day"}`),
   finishBy: d => `Finish by ${d}`,
   expected: d => `Expected finish ${d}`,
   newPace: d => `At a gentle pace you'll finish ${d}`,
@@ -1530,14 +1530,19 @@ export const QGOAL = {
   fromStart: "The beginning",
   planSum: (p, d) => `About ${p} ${p === 1 ? "page" : "pages"} a day · finish ${d}`,
   planNote: "Excused days pause the plan. If a day is light, the pages are spread gently over the days left.",
-  // "Start on 1 Ramaḍān, finish by Eid" (the planner's third choice; a scheduled plan until 1 Ramaḍān)
-  ramadan: "Ramaḍān",
-  ramadanTitle: "Start on 1 Ramaḍān, finish by Eid",
-  ramadanStart: d => `Starts 1 Ramaḍān · ${d}`,
+  // "Start on 1 Ramadan, finish by Eid" (the planner's third choice; a scheduled plan until 1 Ramadan). "Ramadan" as
+  // in the rest of the app's Ramadan screens (1 Jan 2027).
+  ramadan: "Ramadan",
+  ramadanTitle: "Start on 1 Ramadan, finish by Eid",
+  ramadanStart: d => `Starts 1 Ramadan · ${d}`,
   ramadanEnd: d => `Finish by Eid · ${d}`,
-  ramadanNone: "The Hijri calendar isn't available on this phone, so Ramaḍān can't be worked out. Choose a date instead.",
+  ramadanNone: "The Hijri calendar isn't available on this phone, so Ramadan can't be worked out. Choose a date instead.",
+  // the Ramadan preset: finish the Qurʾān once, twice or three times by Eid (quran-goal.KHATM_TIMES)
+  timesLabel: "How many times?",
+  timesN: n => (n === 1 ? "Once" : n === 2 ? "Twice" : `${n} times`),
+  perPrayer: n => `${n} ${n === 1 ? "page" : "pages"} after each prayer`,
   // a plan that hasn't started yet (Read → For today, the goal card)
-  starts: (ramadan, d) => (ramadan ? `Starts on 1 Ramaḍān · ${d}` : `Starts ${d}`),
+  starts: (ramadan, d) => (ramadan ? `Starts on 1 Ramadan · ${d}` : `Starts ${d}`),
   // Settings → Qurʾān goal: a plan's finish date ("Finish by 9 Mar"; before it starts, "Starts 17 Feb · finish by 18 Mar")
   finishShort: d => `Finish by ${d}`,
   startsFinish: (a, b) => `Starts ${a} · finish by ${b}`,
@@ -1864,4 +1869,107 @@ export const GOALS = {
   makeDaily: "Make this a daily goal",
   readerOffer: n => `You read ${n} ${n === 1 ? "page" : "pages"} today`,
   makeGoal: "Make it a goal",
+};
+
+/* ---------- Ramadan (src/ramadan.js, views/ramadan.js) ----------
+ * Only the app's own words. Hadith, duʿās and anything still under the scholar's review live in the content module
+ * (src/ramadan-content.js), which shows nothing until it is approved. */
+const ordinal = n => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+export const RAMADAN = {
+  name: "Ramadan",
+  ordinal,
+  // the card on Today: "Ramadan · Day 12" in the daytime, "Ramadan · Night 13" after Maghrib (the Hijri day has turned)
+  dayKick: n => `Ramadan · Day ${n}`,
+  nightKick: n => `Ramadan · Night ${n}`,
+  oddTag: "An odd night of the last ten",
+  lastTenTag: "Last ten nights",
+  beginsTomorrow: "Ramadan begins tomorrow",
+  mayBegin: name => `Ramadan may begin tomorrow. Zad will update when ${name} announces.`,
+  eidTomorrow: "Eid is tomorrow",
+  mayEid: "Eid may be tomorrow. Zad will update when it's announced.",
+  committee: "the committee",
+  suhoorEnds: "Suḥūr ends",
+  iftar: "Ifṭār",
+  followMasjid: "Follow your local masjid if its times differ.",
+  preview: "Preview",
+  // today's fast
+  fastHead: "Today's fast",
+  fasting: "Fasting today",
+  fastedToday: "Fasted today",
+  notFasting: "Not fasting",
+  didYou: "Did you complete today's fast?",
+  fastedBtn: "Yes, fasted",
+  why: { illness: "Illness", travel: "Travelling", hayd: "Hayd or nifās", other: "Another reason" },
+  notFastingWhy: w => `Not fasting · ${w}`,
+  change: "Change",
+  clear: "Clear",
+  whyTitle: "Not fasting",
+  whySub: "Each adds one make-up fast.",
+  addedToast: "Added to your make-up fasts",
+  fastedToast: "Fast logged. Alhamdulillah.",
+  loggedToast: "Logged",
+  clearedToast: "Fast cleared",
+  excusedLine: "Zad adds these days to your make-up fasts.",
+  fastAria: (d, s) => `${d}: ${s}`,
+  // the calendar's day sheet
+  fastRow: "Fast",
+  fastNone: "Not logged",
+  // Eid
+  eidMubarak: "Eid Mubārak",
+  eidKick: "1 Shawwāl",
+  // a Ramadan's summary (Eid card, Progress)
+  summaryTitle: y => `Ramadan ${y}`,
+  fastsKept: (n, of) => `${n} of ${of} fasts kept`,
+  fastsSoFar: n => `${n} ${n === 1 ? "fast" : "fasts"} kept`,
+  toMakeUp: n => `${n} to make up`,
+  tarawihNights: n => `Tarāwīḥ ${n} ${n === 1 ? "night" : "nights"}`,
+  khatm: (read, of) => `Qurʾān ${read} of ${of} pages`,
+  // Make-ups
+  mkFrom: (n, y) => `${n} from Ramadan ${y}`,
+  mkCard: n => `You have ${n} ${n === 1 ? "fast" : "fasts"} to make up from Ramadan.`,
+  hide: "Hide",
+  // Ṣadaqat al-Fiṭr (the reminder's text is in the content module)
+  fitrTitle: "Ṣadaqat al-Fiṭr",
+  fitrGiven: "I've given it",
+  fitrDone: "Ṣadaqat al-Fiṭr given",
+  // the daily card ("Ramadan · Day 12 · Blessing in suḥūr")
+  cardKick: n => `Ramadan · Day ${n}`,
+  oddKick: n => `Odd night · ${ordinal(n)} night`,
+  eidCardKick: "Eid",
+  planOffer: "Plan your Qurʾān for Ramadan",
+  duasBtn: "Ramadan duʿāʾs",
+  duasTitle: "Ramadan duʿāʾs",
+  // Settings → Ramadan (from the middle of Shaʿbān until Eid)
+  settingsRow: "Ramadan",
+  settingsLead: "Shown from the middle of Shaʿbān until Eid.",
+  mode: "Ramadan on Today",
+  modeSub: "Suḥūr and ifṭār times, and today's fast",
+  remindersHead: "Reminders",
+  suhoorAlert: "Suḥūr ends",
+  suhoorAlertSub: "30 min before Fajr",
+  iftarAlert: "Ifṭār",
+  iftarAlertSub: "At Maghrib",
+  oddNightsAlert: "Odd nights of the last ten",
+  oddNightsAlertSub: "After ʿIshāʾ",
+  // notifications (src/notify.js); plain words only, the content module may add a line when approved
+  nSuhoorTitle: t => `Suḥūr ends at ${t}`,
+  nSuhoorBody: "Fajr begins in 30 minutes.",
+  nIftarTitle: "Ifṭār time",
+  nIftarBody: "It's Maghrib. Time to break your fast.",
+  nOddTitle: n => `The ${ordinal(n)} night`,
+  nOddBody: "One of the odd nights of the last ten.",
+  nFitrTitle: "Ṣadaqat al-Fiṭr",
+  eveningFastBody: "Log today's fast and prayers.",
+  // the hidden preview (Settings → About: tap the version 5 times)
+  previewRow: "Ramadan preview",
+  previewSub: "This app run only",
+  previewTitle: "Ramadan preview",
+  previewLead: "Zad acts as if today were this day of Ramadan. Logs you make are real. It ends when Zad is closed.",
+  previewOff: "Off",
+  previewEve: "Day before",
+  previewEid: "Eid",
+  previewDay: n => `Day ${n}`,
+  previewValue: v => (v === "eid" ? "Eid" : v === 0 ? "Day before" : `Day ${v}`),
+  previewUnlocked: "Ramadan preview is in About",
+  previewNone: "The Hijri calendar isn't available on this phone.",
 };

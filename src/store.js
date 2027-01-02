@@ -4,6 +4,7 @@ import { DEFAULT_MADHHAB, MADHHABS, asrMethod, madhhabOf, witrInQada, sunnahFor,
 import { defaultFeatures, normalizeFeatures } from "./features.js";
 import { mergeTb, tbChanged } from "./tasbih.js";
 import { normalizeGoals, mergeGoals, mergeDayG, dayGChanged } from "./goals-data.js";
+import { ramadanInfo, ramadanOn, FAST_STATUSES, FAST_REASONS } from "./ramadan.js";
 
 const KEY = "amal-tracker-v1";
 /** Data version. 2 = madhhab, new statuses, sunnah logging, Witr, excused days, feature modules (Nov 2026). */
@@ -406,10 +407,47 @@ export function setWitr(S, key, status, now = new Date(), { auto = false } = {})
 
 /* ---------- sunnah ---------- */
 
-/** Visibility options from settings, for madhhab.sunnahFor. */
+/**
+ * Visibility options from settings, for madhhab.sunnahFor. ramadanNight: the evening of `key` is a Ramadan night
+ * (src/ramadan.js: from the evening before fast 1 to the evening before the last fast; never the night before Eid),
+ * so Tarāwīḥ shows on ʿIshāʾ that day. Ramadan mode Off (settings.ramadan.mode) hides it.
+ */
 export function sunnahOpts(S, key) {
   const st = S.settings;
-  return { date: key ? parseKey(key) : null, jumuah: st.jumuah !== false, ghayr: st.sunnahGhayr !== false, nafl: !!st.sunnahNafl };
+  const ramadanNight = !!key && ramadanOn(S) && !!ramadanInfo(key)?.night;
+  return { date: key ? parseKey(key) : null, jumuah: st.jumuah !== false, ghayr: st.sunnahGhayr !== false, nafl: !!st.sunnahNafl, ramadanNight };
+}
+
+/* ---------- the fasts log (Ramadan, src/ramadan.js) ---------- */
+export { FAST_REASONS };
+/** Add n to the make-up fasts owed. Unlike qadaAdd it leaves qada.addedLog alone (the "+n today" prayer counter). */
+function fastAdd(S, n) { S.qada.fasts = Math.max(0, (S.qada.fasts || 0) + n); }
+/**
+ * Log a Ramadan day's fast: "fasted" | "notFasting" (with a reason, FAST_REASONS) | null to clear.
+ * Not fasting adds one make-up fast (every reason: illness, travel, hayḍ / nifās, and "other"); changing away from it
+ * (to fasted, or clearing) removes it again, symmetrical like a Missed prayer. Only a Ramadan day accepts it
+ * (ramadanInfo(key).day): returns false otherwise, else true. opts.auto: written by the app (excused mode), so
+ * day.first isn't stamped and the day remembers it (day.fastAuto), to take it back when the excused day is undone.
+ */
+export function setFast(S, key, status, why = null, now = new Date(), { auto = false } = {}) {
+  if (status && !FAST_STATUSES.includes(status)) return false;
+  if (!ramadanInfo(key)?.day) return false;
+  const day = ensureDay(S, key);
+  const was = day.fast || null;
+  if (was === "notFasting" && status !== "notFasting") fastAdd(S, -1);
+  if (status === "notFasting" && was !== "notFasting") fastAdd(S, 1);
+  if (status) {
+    day.fast = status;
+    if (status === "notFasting") day.fastWhy = FAST_REASONS.includes(why) ? why : "other"; else delete day.fastWhy;
+    if (auto) day.fastAuto = true; else { delete day.fastAuto; markLogged(day, now); }
+  } else { delete day.fast; delete day.fastWhy; delete day.fastAuto; }
+  day.u = Date.now();
+  return true;
+}
+/** The fast logged for a day: { status: "fasted" | "notFasting" | null, why }. */
+export function fastOf(S, key) {
+  const d = S.days[key];
+  return { status: FAST_STATUSES.includes(d?.fast) ? d.fast : null, why: d?.fast === "notFasting" ? (FAST_REASONS.includes(d.fastWhy) ? d.fastWhy : "other") : null };
 }
 
 /**
@@ -471,14 +509,22 @@ export function witrChip(S, key) {
  * Flag one day as excused (or not). Turning it on clears Missed prayers and a missed Witr on that day
  * (their make-ups come off) so they read as excused; prayers already prayed stay as logged.
  * Turning it off only removes the flag: prayers explicitly marked "excused" stay excused.
+ * A Ramadan day (ramadan.js) with no fast logged is marked not fasting (hayḍ / nifās) on its own, adding a make-up
+ * fast: unlike prayers, fasts missed then are made up (spec §2.1). Unflagging takes that back (a day marked by
+ * mistake), except with opts.keepFast: endExcused, when she becomes pure during the day and the day still needs a
+ * make-up. A fast she logged herself is left as it is. Nothing of this shows outside the app.
  */
-export function setExcusedDay(S, key, on, now = new Date()) {
+export function setExcusedDay(S, key, on, now = new Date(), { keepFast = false } = {}) {
   const day = ensureDay(S, key);
   if (on) {
     day.excused = true;
     for (const p of PRAYERS) if (day.prayers[p] === "missed") setPrayer(S, key, p, null, now);
     if (day.witr === "missed") setWitr(S, key, null, now);
-  } else delete day.excused;
+    if (!day.fast && ramadanOn(S)) setFast(S, key, "notFasting", "hayd", now, { auto: true });
+  } else {
+    delete day.excused;
+    if (day.fastAuto && !keepFast) setFast(S, key, null, null, now, { auto: true });
+  }
   day.u = Date.now();
 }
 
@@ -519,7 +565,7 @@ export function endExcused(S, key, { excusedPrayers = [] } = {}, now = new Date(
   S.excusedMode = null;
   const day = ensureDay(S, key);
   for (const p of excusedPrayers) if (!day.prayers[p]) setPrayer(S, key, p, "excused", now, { auto: true }); // not the user's log: no day.first
-  setExcusedDay(S, key, false, now);
+  setExcusedDay(S, key, false, now, { keepFast: true }); // a Ramadan day's fast stays a make-up (ramadan.js)
 }
 
 export const isExcusedDay = (S, key) => !!S.days[key]?.excused;

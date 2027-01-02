@@ -80,7 +80,7 @@ describe("a scheduled plan before 1 Ramaḍān", () => {
     setHijriSource(() => null);
     const st = G.goalStatus(S, clock.now);
     expect(V.goalLine(st)).toBe(Q.starts(true, "Mon 8 Feb"));
-    expect(Q.starts(true, "Mon 8 Feb")).toBe("Starts on 1 Ramaḍān · Mon 8 Feb");
+    expect(Q.starts(true, "Mon 8 Feb")).toBe("Starts on 1 Ramadan · Mon 8 Feb") // "Ramadan" as on the Ramadan screens (1 Jan 2027);
     expect(V.goalBar(st)).toBe("");
     const card = V.goalCard(clock.now);
     expect(card).toContain(esc(Q.starts(true, "Mon 8 Feb")));
@@ -107,7 +107,7 @@ describe("the planner and Settings", () => {
     const h = sheets.at(-1);
     expect(h).toContain('data-f="qg-m-ram"');
     expect(h).toContain(esc(Q.ramadanTitle));
-    expect(Q.ramadanTitle).toBe("Start on 1 Ramaḍān, finish by Eid");
+    expect(Q.ramadanTitle).toBe("Start on 1 Ramadan, finish by Eid");
     expect(h).toContain(esc(Q.ramadanStart("Mon 8 Feb")));
     expect(h).toContain(esc(Q.ramadanEnd("Mon 8 Mar")));
     expect(h).toContain(esc(Q.planSum(Math.ceil(610 / 29), "Mon 8 Mar")));

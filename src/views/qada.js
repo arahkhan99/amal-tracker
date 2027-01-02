@@ -15,6 +15,7 @@ import { MAKEUPS as M, COMMON, NAV, PRAYER_NAME, PROG, prayerName } from "../str
 import { MAKEUPS_X } from "../strings.js";
 import { subOf, resetSubs, onSubTab, subTabsHTML, subPanel } from "./subtabs.js";
 import { setHTML } from "./chapters.js";
+import { fastsFromRamadan, makeupsRamadanCard } from "./ramadan.js";
 
 /* Make-ups-only labels (strings.js MAKEUPS_X). */
 const X = MAKEUPS_X;
@@ -106,7 +107,9 @@ export function makeupsChapter(group = "makeups") {
     <button type="button" class="zt-btn pri" data-f="mkone" ${owed > 0 ? "" : "disabled"} onclick="A.mkPick()">${icon("plus")}${esc(PROG.madeOneUp)}</button>
     ${added > 0 ? `<p class="mk-today">${esc(M.plusToday(added))}</p>` : ""}
   </div>`;
-  const fasts = `<div class="zt-card mk-fast"><span class="t"><b>${esc(M.fasts)}</b><small>${esc(X.fastsSub(q.fasts, m.fasts, q.fastGoal))}</small></span><button type="button" class="zt-btn sm sec" data-f="mkfast" ${q.fasts > 0 ? "" : "disabled"} onclick="A.madeUpFast()">${esc(M.fastedOne)}</button></div>`;
+  // Ramadan (views/ramadan.js): "4 from Ramadan 1448" under Fasts during the month and in Shawwāl, and once after it a card
+  const rm = fastsFromRamadan(now), rmCard = makeupsRamadanCard(now);
+  const fasts = `${rmCard}<div class="zt-card mk-fast"><span class="t"><b>${esc(M.fasts)}</b><small>${esc(X.fastsSub(q.fasts, m.fasts, q.fastGoal))}</small>${rm ? `<small class="rm">${esc(rm)}</small>` : ""}</span><button type="button" class="zt-btn sm sec" data-f="mkfast" ${q.fasts > 0 ? "" : "disabled"} onclick="A.madeUpFast()">${esc(M.fastedOne)}</button></div>`;
   const sameDay = `<p class="pr-cap mk-note">${icon("info")}<span>${esc(X.sameDay)}</span></p>`;
   const restored = `<div class="pr-sec"><h2>${esc(X.restoredHead)}</h2></div><div class="zt-card pad mk-rest"><div class="pr-big sm"><b>${num(cleared)}</b><span>${esc(X.madeUpSince(cleared, sinceTxt))}</span></div>
     <p class="mk-p">${esc(X.fullDays(fullDays, 0))} ${nextM ? esc(X.nextIs(nextM[0].toLowerCase(), nextM[1])) : ""}</p>

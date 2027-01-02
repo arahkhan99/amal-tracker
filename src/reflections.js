@@ -56,7 +56,7 @@ export const REFLECTIONS = [
   { en: "The religion is ease. No one overburdens himself in religion except that it overcomes him. So aim for what is right, draw near to it, and be glad.", src: "Sahih al-Bukhari 39" },
   { en: "The closest a servant is to his Lord is while he is in prostration, so increase your supplication.", src: "Sahih Muslim 482" },
   { en: "Whoever believes in Allah and the Last Day, let him speak good or remain silent.", src: "Sahih al-Bukhari 6018" },
-  { en: "Whoever fasts Ramadan out of faith and seeking reward, his previous sins will be forgiven.", src: "Sahih al-Bukhari 38" },
+  { en: "Whoever fasts Ramadan out of faith and seeking reward, his previous sins will be forgiven.", src: "Sahih al-Bukhari 38", ramadan: true },
   { en: "The five daily prayers are like a great river running by your door, in which you bathe five times a day.", src: "Sahih Muslim 668" },
   { en: "Be in this world as though you were a stranger or a traveler.", src: "Sahih al-Bukhari 6416" },
   { en: "Every act of goodness is charity.", src: "Sahih al-Bukhari 6021" },
@@ -87,5 +87,12 @@ export const SEERAH = [
 ];
 
 function dayOfYear(d) { return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); }
-export function reflectionFor(d) { return REFLECTIONS[dayOfYear(d) % REFLECTIONS.length]; }
+/**
+ * The reflection of the day. inRamadan: the fasting one (ramadan: true) is skipped, as the Ramadan daily cards already
+ * have that hadith (docs/content/ramadan.md R-H03); the next one shows instead.
+ */
+export function reflectionFor(d, inRamadan = false) {
+  const i = dayOfYear(d) % REFLECTIONS.length, r = REFLECTIONS[i];
+  return inRamadan && r.ramadan ? REFLECTIONS[(i + 1) % REFLECTIONS.length] : r;
+}
 export function seerahFor(d) { return SEERAH[Math.floor(dayOfYear(d) / 7) % SEERAH.length]; }

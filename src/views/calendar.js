@@ -21,6 +21,7 @@ import { hijriLabel, hijriParts, HIJRI_MONTHS } from "../hijri.js";
 import { dayPct } from "../stats.js";
 import { TOUR } from "../strings.js";
 import { firstTip } from "./tour.js";
+import { fastDayLine } from "./ramadan.js";
 
 export const MAX_BACK = 365; // how far back the calendar goes
 const shortDate = d => `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()].slice(0, 3)}`;
@@ -163,6 +164,9 @@ function dayHTML(key) {
     body = `<div class="pdg">${legend}${hdr}${rows}</div>`;
   }
   const lines = [];
+  // a Ramadan day: its fast (views/ramadan.js; Fasted, or not fasting with its reason; tap to change, with Undo)
+  const fast = fastDayLine(key, ic("moon", "i lc"));
+  if (fast) lines.push(fast);
   const sunnah = !day.excused && (isOn(S, "sunnah") || store.witrChip(S, key).inQada);
   if (sunnah) {
     // its value: the sunnah measure and Witr ("6 of 12 rakʿahs · Witr ✓"), or Witr alone with Sunnah off
