@@ -304,7 +304,7 @@ describe("the recitation tick is unchanged", () => {
     const noQuran = { ...S.days[TODAY] }; delete noQuran.quran;
     expect(before).toBe(dayProvisions(noQuran).total);
     setReadDone(S, "quran", true, NOWD);
-    expect(S.days[TODAY].amal.quran).toEqual({ done: true, detail: "" });
+    expect(S.days[TODAY].amal.quran).toMatchObject({ done: true, detail: "" });
     const after = dayProvisions(S.days[TODAY]);
     expect(after.parts.find(p => p.kind === "deeds")).toMatchObject({ count: 1 });
     expect(readItems(S, NOWD).find(i => i.id === "quran").done).toBe(true);

@@ -88,7 +88,12 @@ describe("Firestore document sizes for a heavy user", () => {
     console.log(`\n[doc-size] bytes per day by field (heavy, 500-char notes)\n  normal day: ${JSON.stringify(f.normal)}\n  excused day: ${JSON.stringify(f.excused)}`);
     const r = docSizes(light);
     report("lighter 5 y · 120-char notes · tools pruned", r, 5);
-    expect(r.maxYearBytes).toBeLessThan(BUDGET);
+    // Since 1 Jan 2027 each field of a day carries its own merge stamp (store.markKey: a sunnah chip's value is when it
+    // was ticked, a deed has t), so two phones never undo each other's logs: ~+130 KB a year for this user, who logs
+    // every sunnah chip and ten deeds every day. One document for the whole year is then over the budget, so cloud.js
+    // writes it in halves (yearDocs, below: each under 700 KB); a normal user stays far below in one document.
+    expect(r.maxYearBytes).toBeLessThan(800 * 1024);
+    for (const d of yearDocs(light.days)) expect(byteSize(d.json)).toBeLessThan(BUDGET);
   });
 
   it("year documents stay under Firestore's 1 MiB with a 500-char note every day", () => {

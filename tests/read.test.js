@@ -129,7 +129,7 @@ describe("ticks write the same day log, so stats and Provisions count them", () 
   it("ticking evening adhkār in Read ticks the good deed and the reader's own state", () => {
     const S = fresh(), now = at(S, TUE, "Asr");
     expect(setReadDone(S, "evening", true, now)).toBe(true);
-    expect(store.getDay(S, K).amal.evening).toEqual({ done: true, detail: "" });
+    expect(store.getDay(S, K).amal.evening).toMatchObject({ done: true, detail: "" });
     expect(S.tools.adhkar[K].evening.done).toBe(+now);
     expect(isReadDone(S, "evening", now)).toBe(true);
   });

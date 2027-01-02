@@ -21,15 +21,31 @@
  * Errors back off exponentially (30 s up to 10 min); syncs nobody asked for (app start, foreground, back online)
  * wait a random 0-20 s so the five daily prayer-time peaks spread out. The user's own change still syncs 3 s after
  * the last edit.
+ *
+ * Sync review of 1 Jan 2027 (these notes win over the ones above where they differ):
+ * - users/{uid}/meta/head { rev, n, savedAt } is written with the main document (same rev) in its last commit. A sync
+ *   reads the head first (a tiny document) and stops there when its rev and n are what this phone last saw: the main
+ *   document (up to ~1 MB) is read only when something changed. An older app version doesn't write the head, so its
+ *   writes are seen at the next full read (at least daily); then, for a week, the main document is read every sync.
+ * - Server reads only (getDocFromServer / getDocsFromServer): the offline cache can never pass for the cloud's copy.
+ * - The merge (store.mergeStates) goes field by field, three ways against the cloud copy this phone last saw (seen.base).
+ * - The first sync of an account on a phone that is already set up may ask once (ask / answerChoice): whose make-ups
+ *   to keep when both differ, or, when the phone last synced with another account (LAST_UID_KEY, kept on sign-out),
+ *   whether its data may join this one. Nothing is written until it is answered.
+ * - The backup gone for an account this phone had seen it for (deleted elsewhere, or by the server's clean-up after a
+ *   deletion, functions/): never uploaded again; this phone signs out and keeps its data.
+ * - Stamps far past the server's time of a write (savedAt) are brought back to it; this phone's own clock is checked
+ *   against the server's after a write (measureClock), and stamps it wrote while ahead go back by as much.
+ * - Reader progress (touched({ quiet: true })) syncs at most every QUIET_MS and when the app goes to the background.
  */
 import { S, A, onCommit, applyState, render, commit } from "./app.js";
 import * as store from "./store.js";
 import { isNative } from "./platform.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { currentHijri, calcParts, CALENDARS } from "./hijri.js";
-import { storeCommittee, putMonth, monthId } from "./hijri-committees.js";
+import { storeCommittee, putMonth, monthId, committeeData } from "./hijri-committees.js";
 import { reschedule } from "./notify.js";
-import { CONSENT } from "./strings.js";
+import { CONSENT, CLOUD_NOTE } from "./strings.js";
 import { uploadsBlocked } from "./age.js";
 import { hash, hashDays, joinDays, packBatches, byteSize, newRev, tooBig, yearDocs, trimTools } from "./cloud-docs.js";
 export { hash, hashDays, joinDays, packBatches, byteSize, tooBig, yearDocs, trimTools, TOOL_DAYS, DOC_WARN_BYTES, DOC_MAX_BYTES } from "./cloud-docs.js";
@@ -42,10 +58,17 @@ export const DATA_CONSENT_VERSION = TERMS_VERSION;
 
 // deletePending: uid whose account deletion started but didn't finish; sync stays paused for it so nothing is re-uploaded
 // consentNeeded: signed in, but this phone has no current consent yet; nothing is uploaded until A.consentSheet's Continue
-export const cloud = { available: false, user: null, syncing: false, lastSync: 0, error: "", deletePending: "", consentNeeded: false };
+// choice: a question the first sync of an account on this phone waits for (see ask); note: a short word after the phone
+// signed itself out (the account was deleted elsewhere)
+export const cloud = { available: false, user: null, syncing: false, lastSync: 0, error: "", deletePending: "", consentNeeded: false, choice: null, note: "" };
 
 const META_KEY = "amal-cloud-meta";
 const SEEN_KEY = "zad-cloud-seen"; // what this phone last saw of (and wrote to) the cloud copy, see the header
+const LAST_UID_KEY = "zad-last-uid"; // the account this phone last synced with; kept on sign-out (account switch, finding 6)
+/** Reader progress (the Qurʾān reader's page and minutes: touched({ quiet: true })) syncs at most this often, and on hide. */
+export const QUIET_MS = 5 * 60e3;
+/** After an older app version's write is seen, the main document is read on every sync for this long. */
+const LEGACY_MS = 7 * 86400e3;
 export const SYNC_TIMING = {
   debounce: 3000, // after the user's own change
   jitter: 20000, // up to this much random delay for background syncs (start, foreground, online)
@@ -56,7 +79,11 @@ const CONSENT_PENDING_KEY = "zad-consent-pending"; // agreed before a redirect s
 const APPLE = "apple.com";
 const RELAY = /@privaterelay\.appleid\.com$/i; // "Hide my email" addresses from Sign in with Apple
 let fb = null; // lazily loaded Firebase modules + instances
-let seen = null; // { uid, rev, n, fullAt, localAt, pushed: { main, [yyyy] }, remote: { [yyyy]: [hash, days] } }, SEEN_KEY
+// seen: { uid, rev, n (main), hn (head n), fullAt, localAt, pushed: { main, [yyyy] }, remote: { [yyyy]: [hash, days] },
+//   mainHash (the cloud main state's hash as last known), base (store.syncBase: the cloud copy for the next three-way
+//   merge), legacy (when an older version's write was last seen) }, SEEN_KEY
+let seen = null;
+let quietDirty = false; // reader progress changed since the last sync (QUIET_MS)
 let syncTimer = null, syncDue = 0; // the next planned sync (debounce, background jitter or retry)
 let fails = 0, retryAt = 0; // consecutive failed syncs, and until when background syncs wait
 let signingIn = false; // consent is recorded by signIn itself
@@ -67,14 +94,17 @@ function loadMeta() { try { Object.assign(cloud, JSON.parse(localStorage.getItem
 function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify({ lastSync: cloud.lastSync, deletePending: cloud.deletePending })); } catch (e) { /* ignore */ } }
 function loadSeen() { try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "null"); } catch (e) { seen = null; } }
 function saveSeen() { try { if (seen) localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); else localStorage.removeItem(SEEN_KEY); } catch (e) { /* ignore */ } }
-/** Forget what this phone knew of the cloud copy (sign-out, deleted account): the next sync reads and writes everything. */
-function forgetSeen() { seen = null; fails = 0; retryAt = 0; saveSeen(); }
+/** Forget what this phone knew of the cloud copy (deleted account): the next sync reads and writes everything.
+ *  keepBase (sign-out): keep only which account it was and its last copy (the three-way merge's base), so signing in
+ *  to the same account again merges as usual, without the first-sync question. */
+function forgetSeen(keepBase = false) { seen = keepBase && seen?.uid && seen.base ? { uid: seen.uid, base: seen.base } : null; fails = 0; retryAt = 0; saveSeen(); }
 
 /** True while this phone has no record of the current terms and data consent. */
 export const needsAnyConsent = () => store.needsDataConsent(S.profile, DATA_CONSENT_VERSION) || store.needsConsent(S.profile, TERMS_VERSION);
-/** Sync is paused while this user's account deletion is under way or unfinished, while consent is missing, and while
- *  the store says this phone's user is under 13 (age.js: nothing is uploaded then; the data stays on the phone). */
-const paused = () => !cloud.user || cloud.deletePending === cloud.user.uid || needsAnyConsent() || uploadsBlocked();
+/** Sync is paused while this user's account deletion is under way or unfinished, while consent is missing, while
+ *  the store says this phone's user is under 13 (age.js: nothing is uploaded then; the data stays on the phone), and
+ *  while the first-sync / account-switch question is waiting for an answer. */
+const paused = () => !cloud.user || cloud.deletePending === cloud.user.uid || needsAnyConsent() || uploadsBlocked() || cloud.choice?.uid === cloud.user.uid;
 
 /** True if the user signed in with Apple. */
 export const isAppleUser = user => !!user?.providerData?.some(p => p?.providerId === APPLE);
@@ -123,10 +153,19 @@ export async function initCloud() {
     refreshHijri(); // signed out too: the committee months are public (A19); signed in it also learns the editors
   });
   // The user's own change: 3 s after the last one (later while backing off after errors)
-  onCommit(() => { if (cloud.user && !paused()) planSync(Math.max(SYNC_TIMING.debounce, retryAt - Date.now()), true); });
+  // Reader progress (quiet): at most every QUIET_MS after the last sync, and on hide (finding 10)
+  onCommit(opts => {
+    if (!cloud.user || paused()) return;
+    if (opts?.quiet) { quietDirty = true; planSync(Math.max(SYNC_TIMING.debounce, QUIET_MS - (Date.now() - (cloud.lastSync || 0)), retryAt - Date.now())); }
+    else planSync(Math.max(SYNC_TIMING.debounce, retryAt - Date.now()), true);
+  });
   // Back online: one try soon, even while backing off (the errors were likely the missing connection)
+  // signed out too: the committee months are public (review A19)
   window.addEventListener("online", () => { if (cloud.user && !paused()) planSync(jitter()); refreshHijri(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) backgroundSync(); });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) backgroundSync();
+    else if (quietDirty && cloud.user && !paused()) planSync(0, true); // going to the background: reader progress goes now
+  });
 }
 
 /* ---------- when to sync ---------- */
@@ -155,6 +194,8 @@ function backOff() {
 }
 /** Tests only: the scheduling state. */
 export const _syncState = () => ({ fails, retryAt, due: syncTimer ? syncDue : 0, seen });
+/** Tests only: this phone as if it had never synced (a fresh install). */
+export const _freshPhone = () => { forgetSeen(); cloud.choice = null; answer = null; setLastUid(""); };
 
 /* ---------- consent ---------- */
 /** Write the terms and explicit data-consent records into the profile, without saving. Each is written only when
@@ -278,10 +319,11 @@ export async function signOut() {
   cancelSync();
   if (FirebaseAuthentication) await FirebaseAuthentication.signOut().catch(() => {});
   await auth.signOut(a);
-  forgetSeen();
+  forgetSeen(true);
   reauthFirst = false;
   cloud.deletePending = "";
   cloud.consentNeeded = false;
+  cloud.choice = null; answer = null; quietDirty = false;
   consentAsked = false;
   saveMeta();
 }
@@ -326,12 +368,14 @@ export async function deleteAccount() {
 
   // The data first: the feedback this user sent (feedback/{id} with uid == theirs, tried twice) and the year docs
   // in parallel, then users/{uid}. Any failure stops here with the sign-in kept, so "Try again" can finish it.
-  const deleteAll = async q => { const snap = await fs.getDocs(q); await Promise.all(snap.docs.map(d => fs.deleteDoc(d.ref))); };
+  // Read from the server: an empty answer from the offline cache would leave documents behind (finding 5)
+  const deleteAll = async q => { const snap = await fs.getDocsFromServer(q); await Promise.all(snap.docs.map(d => fs.deleteDoc(d.ref))); };
   const feedback = () => deleteAll(fs.query(fs.collection(db, "feedback"), fs.where("uid", "==", uid)));
   try {
     await Promise.all([
       feedback().catch(e => { console.warn("delete feedback, retrying", e); return feedback(); }),
       deleteAll(fs.collection(db, "users", uid, "years")),
+      fs.deleteDoc(fs.doc(db, "users", uid, "meta", "head")),
     ]);
     await fs.deleteDoc(fs.doc(db, "users", uid));
   } catch (e) { throw new DeleteError("data", e); }
@@ -357,6 +401,7 @@ export async function deleteAccount() {
   cloud.lastSync = 0;
   cloud.deletePending = "";
   forgetSeen();
+  setLastUid(""); // the account is gone: signing in to another is not switching away from it
   saveMeta();
   render();
 }
@@ -422,6 +467,33 @@ function fewerDays(known) {
   for (const k of Object.keys(S.days || {})) here[k.slice(0, 4)] = (here[k.slice(0, 4)] || 0) + 1;
   return Object.entries(known.remote || {}).some(([id, v]) => (here[id.slice(0, 4)] || 0) < (v?.[1] || 0));
 }
+/** The server's time of a document's write (savedAt), in ms; 0 when unknown. */
+const savedMs = v => (typeof v?.toMillis === "function" ? v.toMillis() : typeof v === "number" ? v : 0);
+
+/* ----- this phone's clock against the server's (review finding 3) -----
+ * Right after a commit that wrote the head, the head is read back (a tiny read): its savedAt is the server's time of
+ * that commit, so this phone's clock is ahead by about (local time of the commit) - savedAt. Measured after the first
+ * write of each app session, then at most every CLOCK_EVERY, and after every write while the clock is found ahead. A
+ * measure is used only while the phone's clock hasn't been changed since (wall clock against the monotonic one).
+ */
+const CLOCK_EVERY = 6 * 3600e3;
+let clock = null; // { ahead, wall, at }
+const wallNow = () => Date.now() - (globalThis.performance?.now?.() || 0);
+/** How far this phone's clock is ahead of the server's (ms; 0 when not known or not ahead). */
+export function clockAhead() {
+  if (!clock || Math.abs(wallNow() - clock.wall) > 60e3) return 0; // the clock was changed since: measure again
+  return clock.ahead > 0 ? clock.ahead : 0;
+}
+async function measureClock(fs, headRef, wrote) {
+  if (clock && Math.abs(wallNow() - clock.wall) <= 60e3 && clock.ahead <= store.FUTURE_SLACK && Date.now() - clock.at < CLOCK_EVERY) return;
+  const snap = await fs.getDocFromServer(headRef);
+  const v = snap.exists() ? snap.data() : null;
+  const at = savedMs(v?.savedAt);
+  if (v?.rev !== wrote.rev) return; // another phone wrote since: next time
+  if (!at) { clock = { ahead: 0, wall: wallNow(), at: Date.now() }; return; } // no server time to compare: not before CLOCK_EVERY
+  clock = { ahead: Math.round((wrote.at + wrote.done) / 2) - at, wall: wallNow(), at: Date.now() };
+  if (clock.ahead > store.FUTURE_SLACK) console.warn("cloud: this phone's clock is " + Math.round(clock.ahead / 60e3) + " min ahead of the server's");
+}
 
 let running = null;
 /** Sync now. { full: true } reads every year whatever the change check says (Settings → Sync now). */
@@ -438,6 +510,46 @@ export const TOO_LARGE = "Backup is too large to save. Your data is safe on this
  *  overwriting between two phones whose merges disagree); it goes again once its content changes. */
 const MAX_BOUNCE = 2;
 
+/* ----- the first sync of an account on this phone (review findings 1 and 6) -----
+ * cloud.choice: { uid, kind, here, backup, hasBackup } while a question waits (sync stays paused for that account):
+ *   kind "first":  this phone and the backup both have make-ups, and they differ → Use the backup · Keep this phone's
+ *   kind "switch": this phone was last synced with another account (LAST_UID_KEY) and has its data → Start fresh from
+ *                  this account (hasBackup only) · Add this phone's data · Cancel (signs out)
+ * A.syncChoice (views/sync-choice.js) shows it; answerChoice(pick) answers: "remote" | "local" | "fresh" | "add" | "cancel".
+ */
+let answer = null; // { uid, pick }
+function ask(choice) {
+  cloud.choice = choice;
+  cancelSync();
+  A.syncChoice?.();
+}
+/** The answer to cloud.choice (see above). Resolves once the sync it allows has run (or the sign-out, for "cancel"). */
+export async function answerChoice(pick) {
+  const c = cloud.choice;
+  if (!c || !cloud.user || c.uid !== cloud.user.uid) { cloud.choice = null; return; }
+  cloud.choice = null;
+  if (pick === "cancel") { await signOut(); render(); return; }
+  answer = { uid: c.uid, pick };
+  await sync({ full: true });
+  if (recordAllConsent()) await sync();
+}
+const lastUid = () => { try { return localStorage.getItem(LAST_UID_KEY) || ""; } catch (e) { return ""; } };
+const setLastUid = uid => { try { if (uid) localStorage.setItem(LAST_UID_KEY, uid); else localStorage.removeItem(LAST_UID_KEY); } catch (e) { /* ignore */ } };
+
+/**
+ * The account was deleted (on another phone, or by the server after a deletion) while this phone was still signed in:
+ * never upload this phone's copy again (review finding 4). Sign out here; the data stays on this phone.
+ */
+async function deletedElsewhere() {
+  console.warn("cloud: the backup is gone for an account this phone knew; signing out here");
+  forgetSeen();
+  setLastUid("");
+  await signOut().catch(e => console.warn("sign-out", e));
+  cloud.user = null; // (the sign-in listener says so too, a moment later)
+  cloud.note = CLOUD_NOTE.deleted;
+  A.syncNotice?.(CLOUD_NOTE.deleted);
+}
+
 async function doSync({ full = false } = {}) {
   const { fs, db } = await firebase();
   if (paused()) return;
@@ -452,50 +564,102 @@ async function doSync({ full = false } = {}) {
     const known = seen?.uid === uid ? seen : null;
     const age = now - (known?.fullAt || 0); // negative: the clock was ahead at the last full read
     // Read every year when this phone can't trust its record of the cloud copy (see the header)
-    const mustRead = full || !!mark || !known || !(age >= 0 && age < SYNC_TIMING.fullReadEvery)
+    const mustRead = full || !!mark || !known?.rev || !(age >= 0 && age < SYNC_TIMING.fullReadEvery)
       || !S.profile?.onboarded || (S.updatedAt || 0) < (known.localAt || 0) || fewerDays(known);
+    // This phone's clock ahead of the server's (measured after a write, see clockAhead): the stamps it wrote since go back
+    // by as much, so an edit made under the wrong clock doesn't beat a later real edit on another phone. And a stamp later
+    // than this phone's own clock was written while the clock was ahead: back to now (review finding 3).
+    const ahead = clockAhead();
+    let fixed = ahead > store.FUTURE_SLACK ? store.clampStamps(S, now - ahead + store.FUTURE_SLACK, { shift: ahead, to: now - ahead }) : 0;
+    fixed += store.clampStamps(S, now + store.FUTURE_SLACK, { to: now });
+    if (fixed > 0) store.save(S);
 
-    // Pull: the main document, then the years when it changed since this phone last saw it. Always in that order, so
-    // the years are never older than the rev recorded (a write landing in between only costs one more read later).
-    const mainRef = fs.doc(db, "users", uid), yearsRef = fs.collection(db, "users", uid, "years");
-    const mainSnap = await fs.getDoc(mainRef);
-    let remote = null, m = null, yearsSnap = null;
+    // Pull. Server reads only: an answer from the offline cache must never pass for the cloud's copy (finding 5).
+    // First the tiny head document: same rev and n as this phone last saw (and no older app version writing lately):
+    // nothing changed elsewhere, nothing else to read (finding 9). Else the main document, then the years when it
+    // changed, always in that order, so the years are never older than the rev recorded.
+    const mainRef = fs.doc(db, "users", uid), headRef = fs.doc(db, "users", uid, "meta", "head"), yearsRef = fs.collection(db, "users", uid, "years");
+    const headSnap = await fs.getDocFromServer(headRef);
+    let hd = headSnap.exists() ? headSnap.data() : null;
+    const legacy = known?.legacy > 0 && now - known.legacy < LEGACY_MS;
+    const quiet = !mustRead && !legacy && !!hd && typeof hd.rev === "string" && hd.rev === known.rev && hd.n === known.hn;
+    let remote = null, m = null, yearsSnap = null, mainExists = true, legacyNow = 0;
     const readHashes = {};
-    if (mainSnap.exists()) {
-      m = mainSnap.data();
-      // Rev and n without a state (a main document too big to save, see below): this phone's own settings stand in
-      if (typeof m.state === "string") remote = JSON.parse(m.state);
-      else { const { days: _d, ...mine } = S; remote = JSON.parse(JSON.stringify(mine)); }
-      const same = !mustRead && typeof m.rev === "string" && m.rev === known.rev && typeof m.n === "number" && m.n === known.n;
-      yearsSnap = same ? null : await fs.getDocs(yearsRef);
-      const parts = [];
-      yearsSnap?.forEach(d => {
-        const days = JSON.parse(d.data().days);
-        parts.push(days);
-        readHashes[d.id ?? d.ref?.path?.split("/").pop()] = [hashDays(days), Object.keys(days).length];
-      });
-      remote.days = joinDays(parts);
-    } else if (known && Object.keys(known.remote || {}).length) {
-      // No main document but this phone wrote years before (an upload whose last commit failed): see what is there,
-      // so only the missing documents go again. They are only compared, not merged (there is no state to merge).
-      yearsSnap = await fs.getDocs(yearsRef);
-      yearsSnap.forEach(d => { const days = JSON.parse(d.data().days); readHashes[d.id ?? d.ref?.path?.split("/").pop()] = [hashDays(days), Object.keys(days).length]; });
+    if (!quiet) {
+      const mainSnap = await fs.getDocFromServer(mainRef);
+      mainExists = mainSnap.exists();
+      if (mainExists) {
+        m = mainSnap.data();
+        // Rev and n without a state (a main document too big to save, see below): this phone's own settings stand in
+        if (typeof m.state === "string") remote = JSON.parse(m.state);
+        else { const { days: _d, ...mine } = S; remote = JSON.parse(JSON.stringify(mine)); }
+        // A phone far ahead of the server's clock wrote stamps past the time of its write: back to that time
+        if (typeof m.state === "string" && savedMs(m.savedAt)) store.clampStamps(remote, savedMs(m.savedAt) + store.FUTURE_SLACK, { days: false, to: savedMs(m.savedAt) });
+        // An older app version wrote the main document after the last head (its rev isn't the head's). The head once
+        // more first: another phone of this version may have written both between the two reads.
+        if (hd && m.rev !== hd.rev) {
+          const again = await fs.getDocFromServer(headRef);
+          hd = again.exists() ? again.data() : null;
+          if (hd && m.rev !== hd.rev) legacyNow = now;
+        }
+        const same = !mustRead && typeof m.rev === "string" && m.rev === known.rev && typeof m.n === "number" && m.n === known.n
+          && (!hd || (hd.rev === known.rev && hd.n === known.hn));
+        yearsSnap = same ? null : await fs.getDocsFromServer(yearsRef);
+        const parts = [];
+        yearsSnap?.forEach(d => {
+          const v = d.data(), days = JSON.parse(v.days);
+          readHashes[d.id ?? d.ref?.path?.split("/").pop()] = [hashDays(days), Object.keys(days).length]; // as the cloud holds it
+          if (savedMs(v.savedAt)) store.clampStamps({ days }, savedMs(v.savedAt) + store.FUTURE_SLACK, { main: false, to: savedMs(v.savedAt) });
+          parts.push(days);
+        });
+        remote.days = joinDays(parts);
+      } else if (known && Object.keys(known.remote || {}).length) {
+        // No main document but this phone wrote years before (an upload whose last commit failed): see what is there,
+        // so only the missing documents go again. They are only compared, not merged (there is no state to merge).
+        yearsSnap = await fs.getDocsFromServer(yearsRef);
+        yearsSnap.forEach(d => { const days = JSON.parse(d.data().days); readHashes[d.id ?? d.ref?.path?.split("/").pop()] = [hashDays(days), Object.keys(days).length]; });
+      }
     }
     // The state was restored or reset while this sync was reading: write nothing, start again with a full read
     if (fullMark() !== mark) { planSync(0, true); return; }
+    // The backup is gone for an account this phone has seen it for: deleted elsewhere, never upload again (finding 4)
+    if (!quiet && !mainExists && known?.rev) { await deletedElsewhere(); return; }
+
+    // The first sync of this account on this phone (no record of it here): whose settings and make-ups to keep, or
+    // whether this phone's data (another account's) may join this account at all. Asked once; nothing is written first.
+    let prefer = null, mine = S;
+    const stateOf = typeof m?.state === "string";
+    const pick = answer?.uid === uid ? answer.pick : null;
+    if (!known && S.profile?.onboarded) {
+      const other = lastUid() && lastUid() !== uid;
+      const backup = stateOf && remote?.profile?.onboarded;
+      const auto = backup ? store.firstSyncChoice(S, remote) : "local";
+      if (other && !pick) { ask({ uid, kind: "switch", hasBackup: !!backup, here: store.qadaTotal(S), backup: backup ? store.qadaTotal(remote) : 0 }); return; }
+      if (!other && auto === "ask" && !pick) { ask({ uid, kind: "first", hasBackup: true, here: store.qadaTotal(S), backup: store.qadaTotal(remote) }); return; }
+      if (pick === "fresh" && backup) {
+        // Start fresh from this account: its backup replaces this phone's data (the consent just given stays)
+        mine = store.defaultState();
+        mine.profile.consent = S.profile.consent; mine.profile.dataConsent = S.profile.dataConsent;
+      } else prefer = pick === "remote" || pick === "local" ? pick : auto === "ask" ? "remote" : backup ? auto : null;
+    }
 
     // Merge and apply locally (only if something actually changed). Years not read are ones this phone already has.
-    const merged = trimTools(store.mergeStates(S, remote));
+    // Nothing read (quiet): the cloud holds what this phone last saw, so there is nothing to merge.
+    const remoteMiss = remote && !yearsSnap ? known?.base?.miss || store.missCounts(S.days) : null;
+    const merged = trimTools(remote ? store.mergeStates(mine, remote, { base: known?.base || null, prefer, remoteMiss, remoteMain: stateOf }) : S);
     if (JSON.stringify(merged) !== JSON.stringify(S)) applyState(merged);
-    if (paused() || cloud.user.uid !== uid) return; // deletion started (or the user changed) meanwhile: write nothing
+    if (paused() || cloud.user?.uid !== uid) return; // deletion started (or the user changed) meanwhile: write nothing
 
     // What this phone now knows of the cloud copy. No main document (new, or deleted elsewhere): upload everything.
-    const next = remote && known ? { ...known, pushed: { ...known.pushed }, remote: { ...known.remote }, bounce: { ...known.bounce } } : { uid, pushed: {}, remote: {}, bounce: {} };
+    const next = (remote || quiet) && known ? { ...known, pushed: { ...known.pushed }, remote: { ...known.remote }, bounce: { ...known.bounce } } : { uid, pushed: {}, remote: {}, bounce: {} };
     if (yearsSnap) next.remote = readHashes;
     if (remote) {
       if (yearsSnap) next.fullAt = now;
       next.rev = m.rev; next.n = m.n;
+      if (stateOf) next.base = store.syncBase(store.normalize(remote), new Date(now), yearsSnap ? store.missCounts(remote.days) : remoteMiss);
     }
+    if (hd) next.hn = hd.n;
+    if (legacyNow) next.legacy = legacyNow;
     next.localAt = S.updatedAt || 0;
     seen = next; saveSeen();
     if (remote && yearsSnap) fullDone(mark); // read and merged: the restore's request is done
@@ -528,12 +692,18 @@ async function doSync({ full = false } = {}) {
       last.dels.push(...stale); last.ops += stale.length;
     }
 
-    // The main document goes in the last commit whenever anything is written, with a new rev and n + 1, so other
-    // phones see the change only once every year in it is there. Too big to save: rev and n alone.
+    // The main document (and the head) go in the last commit whenever anything is written, with a new rev and n + 1, so
+    // other phones see the change only once every year in it is there. Too big to save: rev and n alone.
     const mainJson = JSON.stringify(rest), mh = hash(mainJson);
-    const mainDue = !remote || items.length > 0 || (mh !== next.pushed.main && (typeof m.state !== "string" || mh !== hash(m.state)));
+    const cloudMain = quiet ? known.mainHash : typeof m?.state === "string" ? hash(m.state) : undefined;
+    if (cloudMain) next.mainHash = cloudMain;
+    const mainDue = (!remote && !quiet) || items.length > 0 || (mh !== next.pushed.main && mh !== cloudMain);
     const mainFits = !tooBig("main", mainJson);
     if (mainDue && !mainFits) tooLarge = true;
+    // What the cloud holds once the main document is written (the next three-way merge's base); taken now, before
+    // any wait, so an edit made while the commit runs is not counted as already in the cloud
+    const pushedBase = mainFits ? store.syncBase(S, new Date(now)) : null;
+    const wrote = { at: 0, done: 0, rev: "" }; // this phone's clock around the commit with the head (measureClock)
     // (Rev and n alone only carry year changes; with nothing else to send they would just make other phones read.)
     if ((mainDue && mainFits) || (!mainFits && items.length)) {
       // Until each is committed, a document is "unsent": a retry without a new read still sends it
@@ -541,24 +711,29 @@ async function doSync({ full = false } = {}) {
       for (const w of items) next.unsent[w.id] = w.h;
       saveSeen();
       const rev = newRev();
-      const main = { main: true, bytes: mainFits ? byteSize(mainJson) : 100, ops: 1 };
+      wrote.rev = rev;
+      const main = { main: true, bytes: mainFits ? byteSize(mainJson) : 100, ops: 2 };
+      const mainN = typeof m?.n === "number" ? m.n : quiet ? known.n || 0 : 0, headN = typeof hd?.n === "number" ? hd.n : 0;
       for (const group of packBatches([...items, main])) {
         const batch = fs.writeBatch(db);
         for (const w of group) {
           if (w.main) {
             batch.set(mainRef, mainFits ? { state: mainJson, updatedAt: S.updatedAt || 0, savedAt: fs.serverTimestamp(), rev, n: fs.increment(1) }
               : { savedAt: fs.serverTimestamp(), rev, n: fs.increment(1) }, { merge: true });
+            batch.set(headRef, { rev, n: fs.increment(1), savedAt: fs.serverTimestamp() }, { merge: true });
           } else {
             batch.set(fs.doc(db, "users", uid, "years", w.id), { days: w.json, savedAt: fs.serverTimestamp() });
             for (const id of w.dels) batch.delete(fs.doc(db, "users", uid, "years", id));
           }
         }
+        const t0 = Date.now();
         await batch.commit();
+        if (group.some(w => w.main)) { wrote.at = t0; wrote.done = Date.now(); }
         // Recorded per commit, so a later one failing leaves an exact record of what is already there
         for (const w of group) {
           if (w.main) {
-            if (mainFits) next.pushed.main = mh;
-            next.rev = rev; next.n = (typeof m?.n === "number" ? m.n : 0) + 1;
+            if (mainFits) { next.pushed.main = mh; next.mainHash = mh; next.base = pushedBase; }
+            next.rev = rev; next.n = mainN + 1; next.hn = headN + 1;
             if (!remote) next.fullAt = now;
           } else {
             next.pushed[w.id] = w.h; next.remote[w.id] = [w.h, w.count];
@@ -570,8 +745,12 @@ async function doSync({ full = false } = {}) {
         saveSeen();
       }
     }
-    if (!remote) fullDone(mark); // nothing in the cloud to read: all of this phone's data went up
+    if (!remote && !quiet) fullDone(mark); // nothing in the cloud to read: all of this phone's data went up
     saveSeen();
+    if (wrote.at) await measureClock(fs, headRef, wrote).catch(e => console.warn("clock", e));
+    setLastUid(uid);
+    if (answer?.uid === uid) answer = null;
+    quietDirty = false;
     if (tooLarge) cloud.error = TOO_LARGE;
     else cloud.lastSync = Date.now();
     saveMeta();
@@ -593,25 +772,36 @@ async function doSync({ full = false } = {}) {
  * Everything fetched is cached (hijri-committees.js) so the date works offline. */
 export const hijriEditors = {}; // committee id -> true when the signed-in user is one of its editors
 
-/** Fetch a committee's months (and, signed in, whether this user can edit them) and cache them. Quiet on failure: the cache stays. */
+/** How many of a committee's newest months a refresh reads (the rest stay cached); and how often refreshHijri reads. */
+export const HIJRI_MONTHS = 3, HIJRI_EVERY = 12 * 3600e3;
+/**
+ * Fetch a committee's newest months (HIJRI_MONTHS: the month now, the one before and one an editor set ahead) and (signed in) whether
+ * this user can edit them, and add them to the cache (older months stay as cached). Quiet on failure: the cache stays.
+ * Reading every month document on every start grew with each month (review finding 11).
+ */
 export async function refreshHijriCommittee(id) {
-  if (!id || !cloud.available) return false;
+  if (!id || !(cloud.available || cloud.user)) return false; // signed out too (the months are public), once Firebase is set up
   try {
     const { fs, db } = await firebase();
-    const user = cloud.user; // the committee document (its editors) is for signed-in users only
-    const [top, months] = await Promise.all([user ? fs.getDoc(fs.doc(db, "hijriCommittees", id)) : null, fs.getDocs(fs.collection(db, "hijriCommittees", id, "months"))]);
+    const user = cloud.user; // the committee document (its editors) is for signed-in users only; the months are public
+    const recent = fs.query(fs.collection(db, "hijriCommittees", id, "months"), fs.orderBy(fs.documentId(), "desc"), fs.limit(HIJRI_MONTHS));
+    const [top, months] = await Promise.all([user ? fs.getDoc(fs.doc(db, "hijriCommittees", id)) : null, fs.getDocs(recent)]);
     const calc = n => calcParts(n, CALENDARS.umalqura);
-    storeCommittee(id, months.docs.map(d => { const v = d.data(); return { id: d.id, startDate: v.startDate, note: v.note, updatedAt: v.updatedAt?.toMillis?.() || 0 }; }), calc);
+    storeCommittee(id, months.docs.map(d => { const v = d.data(); return { id: d.id, startDate: v.startDate, note: v.note, updatedAt: v.updatedAt?.toMillis?.() || 0 }; }), calc, Date.now(), { merge: true });
     hijriEditors[id] = !!(user && top?.exists() && Array.isArray(top.data().editors) && top.data().editors.includes(user.uid));
     render();
     reschedule(S); // a committee's decision can move Ramadan by a day: its suḥūr and ifṭār reminders move with it
     return true;
   } catch (e) { console.warn("hijri committee", e); return false; }
 }
-/** Refresh the committee the user follows (called after sign-in and when the phone comes back online). */
-export function refreshHijri() {
+/** Refresh the committee the user follows (after sign-in and when the phone comes back online): at most every
+ *  HIJRI_EVERY (opening the Hijri date sheet in Settings still reads at once). */
+export function refreshHijri(now = Date.now()) {
   const h = currentHijri();
-  return h.method === "committee" ? refreshHijriCommittee(h.committee) : Promise.resolve(false);
+  if (h.method !== "committee") return Promise.resolve(false);
+  const at = committeeData(h.committee)?.fetchedAt || 0;
+  if (at && now - at >= 0 && now - at < HIJRI_EVERY) return Promise.resolve(false);
+  return refreshHijriCommittee(h.committee);
 }
 /** Editors only: set the Gregorian date of the 1st of a Hijri month. Throws if the rules refuse it or there is no network. */
 export async function saveCommitteeMonth(id, hy, hm, startDate, note = "") {

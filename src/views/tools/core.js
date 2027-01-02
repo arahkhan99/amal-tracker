@@ -27,8 +27,9 @@ export function open(screen, extra = {}) {
 /* ---------- saved progress (S.tools, kept inside the normal state so it syncs with the rest) ---------- */
 export function tl() { return (S.tools ||= {}); }
 export function part(k, init = {}) { const t = tl(); return (t[k] ||= init); }
-/** Save without redrawing (tap counters, scroll position). Cloud sync still hears about it (debounced there). */
-export function persist() { S.updatedAt = Date.now(); store.save(S); touched(); }
+/** Save without redrawing (tap counters, scroll position). Cloud sync still hears about it (debounced there). The save
+ *  itself is coalesced (store.saveSoon: at most every 500 ms, at once on hide). quiet: reader progress, see app.touched. */
+export function persist(quiet = false) { S.updatedAt = store.nextStamp(S.updatedAt); store.saveSoon(S); touched(quiet ? { quiet: true } : undefined); }
 export function prefs() { return part("prefs", { ...PREF_DEFAULTS }); } // a copy: part() stores the object it is given
 
 /** Keep only the newest `n` keys of an object keyed by date or week. */
@@ -44,15 +45,20 @@ export function tickAmal(id, key = todayKey(), detail = "") {
   if (id !== "salawat" && !S.amalList.some(a => a.id === id)) return false;
   const day = store.ensureDay(S, key);
   if (day.amal[id]?.done) return false;
+  const prev = store.stampOf(day, "a:" + id);
   day.amal[id] = { done: true, detail, auto: true };
-  // Ticked by the app when a reader is finished, not logged by the user: day.first isn't stamped (store.markLogged)
-  day.u = Date.now();
+  // Ticked by the app when a reader is finished, not logged by the user: day.first isn't stamped (store.markLogged).
+  // Stamped for the cloud merge (and u moved on) by markKey.
+  store.markKey(day, "a:" + id, true, Date.now(), prev);
   return true;
 }
 export function untickAmal(id, key = todayKey()) {
   const day = store.getDay(S, key);
-  if (day.amal[id]?.auto) { delete day.amal[id]; day.u = Date.now(); return true; }
-  return false;
+  if (!day.amal[id]?.auto) return false;
+  const prev = store.stampOf(day, "a:" + id);
+  delete day.amal[id];
+  store.markKey(day, "a:" + id, false, Date.now(), prev); // a tombstone, so the cloud's copy can't tick it again
+  return true;
 }
 
 /* ---------- explainer (ⓘ) ---------- */

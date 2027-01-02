@@ -51,7 +51,7 @@ const parseKey = k => { const [y, m, d] = k.split("-").map(Number); return new D
 const addDaysKey = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return dkey(d); };
 
 /** Tombstones (del) are dropped this long after the deletion: every phone has synced by then. */
-export const TOMBSTONE_MS = 90 * 864e5;
+export const TOMBSTONE_MS = 400 * 864e5; // a phone left in a drawer for a year still syncs without bringing it back
 /** At most this many goals (a sane cap for the list, the reminders and the backup). */
 export const MAX_GOALS = 40;
 export const PERS = ["day", "week"];
@@ -178,6 +178,8 @@ const canon = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, o[k]]
 export const dayGChanged = (d, m) => !!m && (canon(m.g) !== canon(isObj(d?.g) ? d.g : null) || m.gu !== (Number(d?.gu) || 0));
 
 /* ---------- changes (all take S and change it in place; the caller saves with commit()) ---------- */
+/** A merge stamp that never goes back: the clock, or one past the stamp it replaces (a clock that was ahead, put right). */
+const later = (prev, now) => Math.max(Number(now) || 0, (Number(prev) || 0) + 1);
 let seq = 0;
 /** A short id: time in base 36 and a little randomness (two phones making a goal the same second still differ). */
 export const newGoalId = (now = Date.now()) => `g${now.toString(36).slice(-6)}${(seq++ % 36).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -236,7 +238,7 @@ export function changeGoal(S, id, patch, key, now = Date.now()) {
     else g[k] = typeof patch[k] === "object" ? JSON.parse(JSON.stringify(patch[k])) : patch[k];
   }
   if ("ex" in patch) { if (patch.ex === false) g.ex = false; else delete g.ex; }
-  g.u = now;
+  g.u = later(g.u, now);
   return true;
 }
 
@@ -255,7 +257,7 @@ export function pauseGoal(S, id, from, to = "", now = Date.now()) {
     else out.push([r[0], r[1]]);
   }
   g.pz = out;
-  g.u = now;
+  g.u = later(g.u, now);
   return true;
 }
 /** Resume today (`key`): a pause running now ends yesterday; one that only starts today or later is taken away. */
@@ -265,7 +267,7 @@ export function resumeGoal(S, id, key, now = Date.now()) {
   const y = addDaysKey(key, -1);
   g.pz = g.pz.map(r => (r[0] >= key ? null : (!r[1] || r[1] >= key) ? [r[0], y] : r)).filter(Boolean);
   if (!g.pz.length) delete g.pz;
-  g.u = now;
+  g.u = later(g.u, now);
   return true;
 }
 /**
@@ -277,15 +279,16 @@ export function removeGoal(S, id, key, now = Date.now()) {
   const list = goalsOf(S), g = list[id];
   if (!g || g.del) return false;
   const hand = Object.values(S.days || {}).some(d => isObj(d?.g) && d.g[id] > 0);
-  if (startOf(g) >= key && !hand) { list[id] = { id, del: now, u: now }; return "deleted"; }
+  if (startOf(g) >= key && !hand) { const u = later(g.u, now); list[id] = { id, del: u, u }; return "deleted"; }
   g.end = key;
-  g.u = now;
+  g.u = later(g.u, now);
   return "ended";
 }
 /** Put back a goal exactly as it was (the Undo of a removal). */
 export function restoreGoal(S, goal, now = Date.now()) {
   if (!goal?.id) return;
-  listOf(S)[goal.id] = { ...JSON.parse(JSON.stringify(goal)), u: now };
+  const cur = listOf(S)[goal.id];
+  listOf(S)[goal.id] = { ...JSON.parse(JSON.stringify(goal)), u: later(Math.max(Number(cur?.u) || 0, Number(goal.u) || 0), now) };
 }
 
 /**
@@ -304,7 +307,7 @@ export function setManual(S, id, key, n, now = Date.now()) {
   day.g = { ...(isObj(day.g) ? day.g : {}), [id]: v };
   day.gu = Math.max(now, (Number(day.gu) || 0) + 1);
   if (v > 0 && !(day.first > 0)) day.first = now;
-  day.u = Date.now();
+  day.u = later(day.u, Date.now());
   return v;
 }
 /** "Not now" on A small start, on day `key`. */

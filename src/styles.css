@@ -111,6 +111,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .phone[data-nav=off] .toast{bottom:max(24px,calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 16px))}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 .toast.on{opacity:1}
+/* saves failing (storage full, app.js saveWarning): stays until a save works again */
+.savewarn{position:absolute;left:16px;right:16px;top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 8px);z-index:40;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:var(--r-m);background:var(--miss-bg);color:var(--miss);font-size:var(--t-sub);font-weight:600}
+.savewarn button{margin-left:auto;min-height:44px;padding:0 14px;border-radius:var(--r-m);background:var(--card);color:var(--ink);font:inherit}
 
 .pagehead h1{font-family:var(--serif);font-size:var(--t-large);font-weight:400;line-height:1.05}
 .pagehead p{color:var(--ink2);font-size:var(--t-foot);margin-top:6px}

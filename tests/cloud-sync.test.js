@@ -33,7 +33,10 @@ vi.mock("firebase/firestore", () => {
     for (const [k, x] of Object.entries(v)) if (x?.__inc) out[k] = (typeof prev[k] === "number" ? prev[k] : 0) + x.__inc;
     h.docs.set(path, out);
   };
+  // cloud.js reads from the server only (getDocFromServer / getDocsFromServer): the same fake
+  const serverReads = { async getDocFromServer(r) { return this.getDoc(r); }, async getDocsFromServer(c) { return this.getDocs(c); } };
   return {
+    ...serverReads,
     initializeFirestore: () => ({}), doc: ref, collection: ref,
     async getDoc(r) { fail(); await h.beforeGetDoc?.(); h.reads++; const v = h.docs.get(r.path); await h.afterGetDoc?.(); return { exists: () => v !== undefined, data: () => v }; },
     async getDocs(c) {
@@ -98,7 +101,10 @@ describe("cheap change check: reads per sync", () => {
   it("first sync reads everything; then a sync with nothing new costs one read and no write", async () => {
     const a = await phone();
     a.log("2025-12-30"); a.log("2026-12-20");
-    expect(await a.sync()).toEqual({ reads: 1, writes: 3 }); // no main document yet: nothing more to read; main + 2 years
+    // the change-check head and the main document (neither there yet: nothing more to read); main + head + 2 years;
+    // then the head once more, read back after the first write of the app session (this phone's clock against the server's)
+    expect(await a.sync()).toEqual({ reads: 3, writes: 4 });
+    expect(h.docs.get("users/u1/meta/head")).toMatchObject({ rev: h.docs.get("users/u1").rev, n: 1 });
     expect(h.docs.get("users/u1").n).toBe(1);
     expect(typeof h.docs.get("users/u1").rev).toBe("string");
     expect(await a.sync()).toEqual({ reads: 1, writes: 0 });
@@ -111,8 +117,8 @@ describe("cheap change check: reads per sync", () => {
     await a.sync();
     a.log("2026-12-21");
     h.log = [];
-    expect(await a.sync()).toEqual({ reads: 1, writes: 2 });
-    expect(h.log).toEqual(["set users/u1/years/2026", "set users/u1"]);
+    expect(await a.sync()).toEqual({ reads: 1, writes: 3 }); // the head only; the year, main and head
+    expect(h.log).toEqual(["set users/u1/years/2026", "set users/u1", "set users/u1/meta/head"]);
     expect(h.docs.get("users/u1").n).toBe(2);
   });
 
@@ -133,7 +139,7 @@ describe("cheap change check: reads per sync", () => {
     await a.sync(); await b.sync();
     a.log("2026-12-21", "congregation", "Dhuhr"); await a.sync();
     const r = await b.sync();
-    expect(r.reads).toBe(2); // main + the one year document
+    expect(r.reads).toBe(3); // head + main + the one year document
     expect(b.S.days["2026-12-21"].prayers.Dhuhr).toBe("congregation");
     expect((await a.sync()).reads).toBeGreaterThanOrEqual(1);
     expect(await a.sync()).toEqual({ reads: 1, writes: 0 });
@@ -162,7 +168,9 @@ describe("cheap change check: reads per sync", () => {
     expect(await b.sync()).toEqual({ reads: 1, writes: 0 });
   });
 
-  it("an older app version (no rev or n) replacing the main document always counts as a change", async () => {
+  it("an older app version (no rev or n) replacing the main document is caught by the daily full read, then read every sync", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 20, 8));
     const a = await phone();
     a.log("2026-12-20"); await a.sync();
     // the old app: setDoc without merge, its own year write
@@ -170,8 +178,16 @@ describe("cheap change check: reads per sync", () => {
     const { days, ...rest } = old;
     h.docs.set("users/u1", { state: JSON.stringify(rest), updatedAt: old.updatedAt, savedAt: "ts" });
     h.docs.set("users/u1/years/2026", { days: JSON.stringify(days), savedAt: "ts" });
-    expect((await a.sync()).reads).toBe(2);
+    // it doesn't touch the head: this phone sees it at its next full read (at least daily), like a year written alone
+    expect((await a.sync()).reads).toBe(1);
+    vi.setSystemTime(new Date(2026, 11, 21, 8, 1));
+    expect((await a.sync()).reads).toBe(4); // head, main (not the head's rev: the head once more), the year
     expect(a.S.days["2026-12-22"].prayers.Asr).toBe("ontime");
+    // from then on, for a week, the main document is read every sync (an older version is in use on this account)
+    const { days: d2, ...rest2 } = JSON.parse(JSON.stringify(a.S)); rest2.settings.leadMin = 7; rest2.updatedAt = Date.now() + 9;
+    h.docs.set("users/u1", { state: JSON.stringify(rest2), updatedAt: rest2.updatedAt, savedAt: "ts" });
+    expect((await a.sync()).reads).toBeGreaterThanOrEqual(2);
+    expect(a.S.settings.leadMin).toBe(7);
   });
 
   it("an older version writing a year alone is caught by the daily full read", async () => {
@@ -184,14 +200,14 @@ describe("cheap change check: reads per sync", () => {
     expect((await a.sync()).reads).toBe(1);
     expect(a.S.days["2026-12-19"]).toBeUndefined(); // not seen yet
     vi.setSystemTime(new Date(2026, 11, 21, 8, 1)); // a day later
-    expect((await a.sync()).reads).toBe(2);
+    expect((await a.sync()).reads).toBe(3); // head, main, the year
     expect(a.S.days["2026-12-19"].prayers.Isha).toBe("ontime");
   });
 
   it("Sync now in Settings ({ full: true }) always reads every year", async () => {
     const a = await phone();
     a.log("2025-01-01"); a.log("2026-12-20"); await a.sync();
-    expect((await a.sync({ full: true })).reads).toBe(3);
+    expect((await a.sync({ full: true })).reads).toBe(4); // head, main, 2 years
   });
 });
 
@@ -203,7 +219,7 @@ describe("cheap change check: when this phone can't trust what it knows", () => 
     const backup = store.defaultState(); backup.profile = a.S.profile; backup.updatedAt = Date.now() + 10;
     a.S = backup; store.markFullSync();
     expect(h.storage.get(store.FULL_SYNC_KEY)).toBeTruthy();
-    expect((await a.sync()).reads).toBe(2);
+    expect((await a.sync()).reads).toBe(3); // head, main, the year
     expect(Object.keys(a.S.days).sort()).toEqual(["2026-12-01", "2026-12-02"]); // the cloud's days come back, as before
     expect(h.storage.has(store.FULL_SYNC_KEY)).toBe(false);
     expect(Object.keys(cloudDays("u1")).sort()).toEqual(["2026-12-01", "2026-12-02"]);
@@ -215,7 +231,7 @@ describe("cheap change check: when this phone can't trust what it knows", () => 
     const stale = JSON.parse(JSON.stringify(a.S)); delete stale.days["2026-12-02"]; stale.updatedAt -= 1000;
     const again = await phone("u1", { S: stale, storage: a.storage });
     again.use(); await again.mod.initCloud();
-    expect((await again.sync()).reads).toBe(2);
+    expect((await again.sync()).reads).toBe(3);
     expect(again.S.days["2026-12-02"]).toBeTruthy();
     expect(Object.keys(cloudDays("u1"))).toContain("2026-12-02");
   });
@@ -224,30 +240,50 @@ describe("cheap change check: when this phone can't trust what it knows", () => 
     const a = await phone();
     a.log("2026-12-01"); a.log("2026-12-02"); await a.sync();
     delete a.S.days["2026-12-01"]; // dropped by something on this phone, updatedAt unchanged
-    expect((await a.sync()).reads).toBe(2);
+    expect((await a.sync()).reads).toBe(3);
     expect(a.S.days["2026-12-01"]).toBeTruthy();
     expect(Object.keys(cloudDays("u1"))).toContain("2026-12-01");
   });
 
-  it("sign-out forgets what it knew; signing in as another user reads and writes that user's documents only", async () => {
+  it("sign-out forgets what it knew (but the last copy); another user signing in is asked first, then reads and writes only their documents", async () => {
     const a = await phone();
     a.log("2026-12-01"); await a.sync();
     a.use(); await a.mod.signOut();
-    expect(h.storage.has("zad-cloud-seen")).toBe(false);
+    expect(Object.keys(JSON.parse(h.storage.get("zad-cloud-seen"))).sort()).toEqual(["base", "uid"]); // the three-way base only
+    expect(h.storage.get("zad-last-uid")).toBe("u1"); // kept on sign-out
     const n1 = h.docs.get("users/u1").n;
     a.uid = "u2"; h.log = [];
     h.docs.set("users/u2", { state: JSON.stringify({ ...store.defaultState(), days: undefined, profile: a.S.profile }), updatedAt: 0 });
-    expect((await a.sync()).reads).toBe(2); // a full read for the new user (main + empty years)
+    // this phone holds u1's data: read (head, main, years), nothing written until u2 answers
+    expect(await a.sync()).toEqual({ reads: 3, writes: 0 });
+    expect(a.mod.cloud.choice).toMatchObject({ uid: "u2", kind: "switch", hasBackup: true });
+    a.use(); await a.mod.answerChoice("add"); // Add this phone's data
+    expect(a.mod.cloud.choice).toBeNull();
+    expect(h.log.length).toBeGreaterThan(0);
     expect(h.log.every(l => l.startsWith("set users/u2"))).toBe(true);
     expect(h.docs.get("users/u1").n).toBe(n1);
     expect(JSON.parse(h.storage.get("zad-cloud-seen")).uid).toBe("u2");
   });
 
-  it("a deleted cloud copy (main document gone) is uploaded again in full", async () => {
+  it("a deleted cloud copy (account deleted elsewhere) is never uploaded again: this phone signs out, its data stays", async () => {
     const a = await phone();
     a.log("2025-06-01"); a.log("2026-12-01"); await a.sync();
     for (const k of [...h.docs.keys()]) h.docs.delete(k);
-    expect((await a.sync()).writes).toBe(3);
+    expect((await a.sync()).writes).toBe(0);
+    expect(h.docs.size).toBe(0);
+    expect(a.mod.cloud.user).toBeNull();
+    expect(a.mod.cloud.note).toBeTruthy();
+    expect(Object.keys(a.S.days).sort()).toEqual(["2025-06-01", "2026-12-01"]);
+  });
+
+  it("an upload whose last commit failed (no main document yet) is still finished", async () => {
+    const a = await phone();
+    a.log("2025-06-01"); a.log("2026-12-01");
+    h.beforeCommit = async () => { if (h.batches.at(-1).some(x => x.endsWith("users/u1"))) { h.beforeCommit = null; throw new Error("unavailable"); } };
+    await a.sync();
+    expect(h.docs.has("users/u1")).toBe(false);
+    await a.sync();
+    expect(h.docs.has("users/u1")).toBe(true);
     expect(Object.keys(cloudDays("u1")).sort()).toEqual(["2025-06-01", "2026-12-01"]);
   });
 
@@ -380,6 +416,7 @@ describe("document size guard", () => {
     a.S.tools.adhkar = Object.fromEntries(Object.entries(a.S.tools.adhkar).slice(-40));
     const merged = store.mergeStates(a.S, remote);
     expect(Object.keys(merged.tools.adhkar)).toHaveLength(100);
+    const mergedJson = JSON.stringify(merged);
     const t = trimTools(merged);
     expect(Object.keys(t.tools.adhkar)).toEqual(Object.keys(merged.tools.adhkar).sort().slice(-TOOL_DAYS.adhkar));
     expect(Object.keys(t.tools.afterSalah)).toHaveLength(14);
@@ -387,7 +424,7 @@ describe("document size guard", () => {
     expect(Object.keys(t.tools.read)).toEqual(Object.keys(merged.tools.read).sort().slice(-TOOL_DAYS.read));
     expect(t.tools.read["2026-01-01"]).toBeUndefined();
     expect(t.days["2026-01-01"].reads).toEqual({ mulk: true });
-    expect(merged.days["2026-01-01"]).toBeUndefined(); // the merged state itself is never modified
+    expect(JSON.stringify(merged)).toBe(mergedJson); // the merged state itself is never modified
     expect(trimTools(t)).toBe(t);
     // and through a real sync, the uploaded main document carries the trimmed maps
     await a.sync();
@@ -423,7 +460,7 @@ describe("review fixes: split years, skips, races, size, restore, clock, commits
     const { days, ...rest } = old;
     h.docs.set("users/u1", { state: JSON.stringify(rest), updatedAt: 5000, savedAt: "ts" });
     h.docs.set("users/u1/years/2026", { days: JSON.stringify(days), savedAt: "ts" });
-    await a.sync();
+    await a.sync({ full: true }); // (an older version's write is seen at the next full read: at least daily)
     expect(a.S.days["2026-12-20"].prayers.Asr).toBe("congregation"); // "2026-2" (sorted after "2026") didn't override it
     expect(yearDoc("2026-2")["2026-12-20"].prayers.Asr).toBe("congregation"); // now in the half it belongs to
     expect(Object.keys(yearDoc("2026")).every(k => k < "2026-07")).toBe(true); // and "2026" is Jan-Jun again
@@ -447,7 +484,7 @@ describe("review fixes: split years, skips, races, size, restore, clock, commits
     expect(yearIds()).toEqual(["2026", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
     expect(h.batches).toHaveLength(1);
     expect(h.batches[0]).toContain("delete users/u1/years/2026-2");
-    expect(h.batches[0].at(-1)).toBe("users/u1"); // main (rev / n) last
+    expect(h.batches[0].slice(-2)).toEqual(["users/u1", "users/u1/meta/head"]); // main (rev / n) and the head last
     const b = await phone(); await b.sync();
     expect(b.S.days["2026-08-01"].note).toBe(a.S.days["2026-08-01"].note);
     expect(await a.sync()).toEqual({ reads: 1, writes: 0 });
@@ -492,7 +529,8 @@ describe("review fixes: split years, skips, races, size, restore, clock, commits
     const a = await phone(), b = await phone();
     set(a, "2026-12-01", { prayers: { Fajr: "ontime" } }, 100); await a.sync(); await b.sync(); await a.sync();
     set(a, "2026-12-05", { prayers: { Fajr: "ontime" } }, 200);
-    h.afterGetDoc = async () => { h.afterGetDoc = null; await a.sync(); b.use(); }; // lands after B's main read
+    let reads = 0; // the head first, then the main document
+    h.afterGetDoc = async () => { if (++reads < 2) return; h.afterGetDoc = null; await a.sync(); b.use(); }; // lands after B's main read
     await b.sync({ full: true });
     expect(b.S.days["2026-12-05"]).toBeTruthy(); // the years were read after the main document
     expect((await b.sync()).reads).toBeGreaterThan(1); // the rev B recorded is the older one: it looks again
@@ -534,7 +572,7 @@ describe("review fixes: split years, skips, races, size, restore, clock, commits
     expect(a.mod._syncState().due).toBeGreaterThan(0); // and planned the sync again
     const r0 = h.reads;
     await vi.advanceTimersByTimeAsync(10);
-    expect(h.reads - r0).toBe(2); // main + years: the full read
+    expect(h.reads - r0).toBe(3); // head + main + years: the full read
     expect(a.S.days["2026-12-05"]).toBeTruthy();
     expect(Object.keys(yearDoc("2026"))).toHaveLength(5);
     expect(h.storage.has(store.FULL_SYNC_KEY)).toBe(false);
@@ -548,7 +586,7 @@ describe("review fixes: split years, skips, races, size, restore, clock, commits
     vi.setSystemTime(new Date(2026, 11, 20, 8)); // corrected
     const d = yearDoc("2026"); d["2026-12-19"] = { prayers: { Isha: "ontime" }, amal: {}, note: "", u: 500 };
     h.docs.set("users/u1/years/2026", { days: JSON.stringify(d) }); // an older version writes a year alone
-    expect((await a.sync()).reads).toBe(2);
+    expect((await a.sync()).reads).toBe(3);
     expect(a.S.days["2026-12-19"]).toBeTruthy();
   });
 
@@ -568,9 +606,9 @@ describe("review fixes: split years, skips, races, size, restore, clock, commits
     const done = h.batches[0].length;
     h.batches = [];
     await a.sync(); // the retry
-    expect(h.batches.at(-1).at(-1)).toBe("users/u1");
+    expect(h.batches.at(-1).slice(-2)).toEqual(["users/u1", "users/u1/meta/head"]);
     for (const ops of h.batches) expect(size(ops)).toBeLessThanOrEqual(BATCH_BYTES);
-    expect(h.batches.flat().length).toBe(27 * 2 + 1 - done); // only what was missing, plus main
+    expect(h.batches.flat().length).toBe(27 * 2 + 2 - done); // only what was missing, plus main and the head
     await b.sync();
     expect(Object.keys(b.S.days)).toHaveLength(Object.keys(a.S.days).length);
   }, 30000);
@@ -599,7 +637,7 @@ describe("review fixes 2: killed mid-sync, failed re-sends, too big with no clou
     h.beforeGetDoc = null;
     const a2 = await phone("u1", { S: JSON.parse(JSON.stringify(a.S)), storage: a.storage });
     a2.use(); await a2.mod.initCloud();
-    expect((await a2.sync()).reads).toBe(2); // main + years
+    expect((await a2.sync()).reads).toBe(4); // head + main + years, and the head read back after its first write (clock)
     expect(a2.S.days["2026-12-02"].prayers.Dhuhr).toBe("congregation"); // the newer copy came back
     expect(yearDoc("2026")["2026-12-02"].prayers.Dhuhr).toBe("congregation");
     expect(a2.storage.has(store.FULL_SYNC_KEY)).toBe(false);
@@ -617,7 +655,7 @@ describe("review fixes 2: killed mid-sync, failed re-sends, too big with no clou
     const p = a.sync(); await vi.advanceTimersByTimeAsync(5); await p;
     expect(second).toBeTruthy(); expect(second).not.toBe(first);
     await vi.advanceTimersByTimeAsync(20); // the full sync planned right after
-    expect(h.reads - r0).toBe(4); // main + years twice: the first sync stopped, the second did it
+    expect(h.reads - r0).toBe(6); // head + main + years twice: the first sync stopped, the second did it
     expect(a.storage.has(store.FULL_SYNC_KEY)).toBe(false);
   });
 

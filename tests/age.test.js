@@ -184,7 +184,7 @@ describe("wiring", () => {
   });
   it("under 13 pauses sync, refuses sign-in and feedback, and keeps crash reports and place names off", () => {
     const cloud = src("src/cloud.js");
-    expect(cloud).toMatch(/const paused = \(\) => .*\|\| uploadsBlocked\(\);/);
+    expect(cloud).toMatch(/const paused = \(\) => .*\|\| uploadsBlocked\(\)( \|\| [^;]*)?;/);
     expect(cloud).toMatch(/export async function signIn[\s\S]{0,300}if \(uploadsBlocked\(\)\) throw/);
     expect(cloud).toMatch(/export async function sendFeedback[\s\S]{0,200}if \(uploadsBlocked\(\)\) throw/);
     const main = src("src/main.js");

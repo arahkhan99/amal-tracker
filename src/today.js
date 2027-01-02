@@ -74,10 +74,8 @@ export function snapshotDays(S, keys) {
 }
 /** Put a snapshot back. Days that didn't exist come back empty (with a fresh edit stamp, so sync keeps the undo). */
 export function restoreSnapshot(S, snap, now = Date.now()) {
-  for (const [k, d] of snap.days) {
-    if (d === undefined) S.days[k] = { prayers: {}, amal: {}, note: "", u: now };
-    else { S.days[k] = d; d.u = now; }
-  }
+  // store.restoreDay stamps every field the Undo changes, so the cloud copy of the undone log can't bring it back
+  for (const [k, d] of snap.days) store.restoreDay(S, k, d, now);
   S.qada = snap.qada; S.createdKey = snap.created; S.excusedMode = snap.excusedMode;
 }
 

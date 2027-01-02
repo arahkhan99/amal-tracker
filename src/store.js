@@ -204,12 +204,29 @@ function newerConsent(a, b, scope = "") {
   return a;
 }
 
+/** Where load() keeps a saved state it could not read, before the fresh state replaces it (one copy, the latest). */
+export const BROKEN_PREFIX = "zad-broken-";
 export function load(storage = globalThis.localStorage, now = new Date()) {
+  let raw = null;
   try {
-    const raw = storage?.getItem(KEY);
-    if (raw) { const s = JSON.parse(raw); moveCrashChoice(s, storage); return normalize(s, now); } // normalize fills day.reads (backfillReads)
-  } catch (e) { /* fall through to a fresh state */ }
+    raw = storage?.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (!isObj(s)) throw new Error("not a state");
+      moveCrashChoice(s, storage);
+      return normalize(s, now); // normalize fills day.reads (backfillReads)
+    }
+  } catch (e) { keepBroken(storage, raw, now); }
   return defaultState();
+}
+/** Keep a copy of a saved state that couldn't be read (zad-broken-<time>), so it can still be recovered by hand: the
+ *  next save overwrites the original. Older copies are dropped first (they may be what fills the storage). */
+function keepBroken(storage, raw, now) {
+  if (!raw || !storage) return;
+  try {
+    for (let i = (storage.length || 0) - 1; i >= 0; i--) { const k = storage.key?.(i); if (k && k.startsWith(BROKEN_PREFIX)) storage.removeItem(k); }
+    storage.setItem(BROKEN_PREFIX + (+now || Date.now()), raw);
+  } catch (e) { /* no room: nothing more can be done here */ }
 }
 
 /*
@@ -241,8 +258,84 @@ export function markFullSync(storage = globalThis.localStorage) {
   try { storage?.setItem(FULL_SYNC_KEY, `${Date.now()}.${Math.random().toString(36).slice(2, 8)}`); } catch (e) { /* storage blocked: the daily full read still catches up */ }
 }
 
+/**
+ * Save the state. Returns true when it was written, false when the phone refused it (storage full or blocked): the
+ * caller (app.js) then shows a warning until a save works again (saveStatus). Nothing is lost from memory; the next
+ * save tries again.
+ */
 export function save(S, storage = globalThis.localStorage) {
-  try { storage?.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ }
+  if (soon.timer) { clearTimeout(soon.timer); soon.timer = 0; } // this save covers a pending saveSoon
+  if (!storage) return false;
+  let ok = true;
+  try { storage.setItem(KEY, JSON.stringify(S)); saveStatus.failed = 0; }
+  catch (e) { ok = false; saveStatus.failed = Date.now(); saveStatus.error = String(e?.name || e?.message || e); }
+  try { saveStatus.listener?.(ok); } catch (e) { /* the warning's own problem */ }
+  return ok;
+}
+/** The last save's outcome: failed = when it failed (ms), 0 while saves work; listener(ok) after every save (app.js
+ *  shows a warning while saves fail). */
+export const saveStatus = { failed: 0, error: "", listener: null };
+/**
+ * Save soon instead of now (tasbīḥ taps, reader position: review finding 7): at most one full save every SAVE_EVERY ms.
+ * app.js calls flushSave when the app goes to the background or closes; any save() in between covers it.
+ */
+export const SAVE_EVERY = 500;
+const soon = { timer: 0, S: null, storage: undefined };
+export function saveSoon(S, storage = globalThis.localStorage) {
+  soon.S = S; soon.storage = storage;
+  if (!soon.timer) soon.timer = setTimeout(() => { soon.timer = 0; save(soon.S, soon.storage); }, SAVE_EVERY);
+}
+/** Write a pending saveSoon now (hide, close). True if there was one. */
+export function flushSave() {
+  if (!soon.timer) return false;
+  save(soon.S, soon.storage);
+  return true;
+}
+
+/* ---------- edit stamps ----------
+ * Every merge stamp (S.updatedAt, day.u, day.at[...], day.tbu, day.gu, goal u) goes through nextStamp: the later of the
+ * clock and one past the stamp it replaces. So after a clock that was ahead is put right, a new edit still comes out
+ * later than the one it replaces (it used to lose to it in the cloud merge, review finding 3). */
+export const nextStamp = (prev, now = Date.now()) => Math.max(Number(now) || 0, (Math.abs(Number(prev)) || 0) + 1);
+/** Move a day's edit stamp on (day.u). Returns the day. */
+export function touchDay(day, now = Date.now()) { if (day) day.u = nextStamp(day.u, now); return day; }
+/**
+ * Stamp one field of a day for the cloud merge (mergeDay), after its value was set or removed. The stamp says when
+ * (ms); a cleared field keeps minus that time as a tombstone in day.at, so the other phone's older copy can't bring it
+ * back. Keys and where the stamp lives (kept small: the year documents carry every day):
+ *   "Fajr" ... "Isha"  day.at[p] (also "made up at")      "Witr" day.at.Witr      "x" (excused day) day.at.x
+ *   "n" (note) day.at.n                                    "s:<sunnah id>" the value itself: day.sunnah[id] = ms
+ *   "r:<prayer>" the value itself: day.remember[p] = ms    "a:<deed id>" day.amal[id].t
+ * (a cleared sunnah chip, remembrance or deed: day.at["s:<id>"] / ["r:<p>"] / ["a:<id>"] = -ms). Older app versions
+ * read those values by truthiness (true or a time) and never see the stamps. `after`: a stamp the new one must pass
+ * (restoreDay). Also moves day.u on. Returns the day.
+ */
+/** A field's stamp as stored (see markKey): pass it as markKey's `after` when the value is changed first. */
+export function stampOf(day, k) { const f = isObj(day) ? fieldOf(k) : null; return f ? rawStamp(day, f[0], f[1], k) : undefined; }
+export function markKey(day, k, present, now = Date.now(), after = 0) {
+  if (!day) return day;
+  const f = fieldOf(k);
+  if (!f) return day;
+  const at = isObj(day.at) ? day.at : (day.at = {});
+  const s = nextStamp(Math.max(Math.abs(num(rawStamp(day, f[0], f[1], k))), Math.abs(num(after))), now);
+  const g = f[0];
+  if (g === "s" || g === "r") {
+    const map = g === "s" ? "sunnah" : "remember";
+    if (present) { (day[map] = isObj(day[map]) ? day[map] : {})[f[1]] = s; delete at[k]; }
+    else at[k] = -s;
+  } else if (g === "a") {
+    if (present && isObj(day.amal?.[f[1]])) { day.amal[f[1]].t = s; delete at[k]; }
+    else if (!present) at[k] = -s;
+  } else at[k] = present ? s : -s;
+  if (!Object.keys(at).length) delete day.at;
+  day.u = nextStamp(day.u, now);
+  return day;
+}
+/** Set a day's note (stamped for the merge). Caller commits. */
+export function setNote(S, key, text, now = Date.now()) {
+  const day = ensureDay(S, key);
+  day.note = String(text ?? "");
+  return markKey(day, "n", true, now);
 }
 
 /* ---------- madhhab ---------- */
@@ -305,14 +398,17 @@ export function applyGender(S, g, { todayKey: key, excusedPrayers = [], undoHome
 /* ---------- day records ----------
  * day = {
  *   prayers: { Fajr: "ontime", ... }   // STATUSES; missing = not logged
- *   amal: { quran: { done, detail } }, note: "",
- *   at?: { Fajr: ms }                  // when each status was logged ("made up at 7:40 AM")
- *   sunnah?: { "fajr-b2": true, ... }  // sunnah chips logged, keyed by madhhab item id
+ *   amal: { quran: { done, detail, t? } }, note: "",   // t: when it was ticked (the merge stamp, markKey)
+ *   at?: { Fajr: ms }                  // when each status was logged ("made up at 7:40 AM"), and each field's merge
+ *                                      // stamp (markKey): Witr, x (excused), n (note); minus = cleared then (a
+ *                                      // tombstone), also "s:<id>" / "a:<id>" / "r:<prayer>" for a cleared chip / deed
+ *   sunnah?: { "fajr-b2": ms, ... }    // sunnah chips logged, keyed by madhhab item id; the value is when (true from
+ *                                      // older versions): read it by truthiness
  *   witr?: "done"|"madeup"|"missed"    // Witr, tracked for every madhhab
  *   witrQ?: true                       // the missed Witr was added to make-ups (Hanafi at the time)
  *   witrAuto?: true                    // Witr was marked missed automatically because ʿIshāʾ was missed
  *   excused?: true                     // excused day (hayd / nifas): unlogged prayers count as excused
- *   remember?: { Fajr: true, ... }     // remembrance at prayer time, only on excused prayers (setRemember)
+ *   remember?: { Fajr: ms, ... }       // remembrance at prayer time, only on excused prayers (setRemember); value: when
  *   reads?: { hizb: true, mulk: true, kahf: true, manzil: true, yasinAm: true, yasinPm: true, durud: true } // readings done in Read and the readers (setRead, backfillReads; points.readsByDay)
  *   quran?: { pages: ["indopak15:12"], sec: { [phone]: s }, manual: [{ id, unit, n, at, e } | { id, del }] } // Qurʾān goal reading (src/quran-goal.js, mergeQuranDay)
  *   tb?: { "fatimah.subhan": 33, ... }, tbu?: ms  // tasbīḥ counts of the day by unit, and when they changed (src/tasbih.js, mergeTb)
@@ -365,16 +461,14 @@ export function setPrayer(S, key, p, status, now = new Date(), { auto = false } 
   const was = day.prayers[p] || null;
   if (was === "missed" && status !== "missed") qadaAdd(S, p, -1, now);
   if (status === "missed" && was !== "missed") qadaAdd(S, p, 1, now);
+  // day.at[p]: when it was logged (shown as "made up at"), and the prayer's own stamp for the merge; minus when cleared
   if (status) {
     day.prayers[p] = status;
-    (day.at ||= {})[p] = now.getTime();
     if (!auto) markLogged(day, now);
-  } else {
-    delete day.prayers[p];
-    if (day.at) delete day.at[p];
-  }
+  } else delete day.prayers[p];
+  markKey(day, p, !!status, now.getTime());
   if (p === "Isha") linkWitr(S, key, day, was, status, now);
-  day.u = Date.now();
+  touchDay(day);
   return was;
 }
 
@@ -402,7 +496,8 @@ export function setWitr(S, key, status, now = new Date(), { auto = false } = {})
   if (status === "missed" && was !== "missed" && witrInQada(madhhabOf(S))) { qadaAdd(S, "Witr", 1, now); day.witrQ = true; }
   if (status) { day.witr = status; if (!auto) markLogged(day, now); } else delete day.witr;
   delete day.witrAuto;
-  day.u = Date.now();
+  markKey(day, "Witr", !!status, now.getTime());
+  touchDay(day);
   return was;
 }
 
@@ -458,13 +553,14 @@ export function fastOf(S, key) {
 export function setSunnah(S, key, id, done, now = new Date()) {
   const item = itemById(id, madhhabOf(S));
   if (!item) return false;
-  const day = ensureDay(S, key);
+  const day = ensureDay(S, key), prev = stampOf(day, "s:" + id);
   if (done) {
     if (!sunnahAllowed(item, item.prayer ? statusOf(day, item.prayer) : null, { excusedDay: !!day.excused })) return false;
     (day.sunnah ||= {})[id] = true;
     markLogged(day, now);
   } else if (day.sunnah) delete day.sunnah[id];
-  day.u = Date.now();
+  markKey(day, "s:" + id, !!done, now.getTime(), prev);
+  touchDay(day);
   return true;
 }
 
@@ -526,7 +622,8 @@ export function setExcusedDay(S, key, on, now = new Date(), { keepFast = false }
     delete day.excused;
     if (day.fastAuto && !keepFast) setFast(S, key, null, null, now, { auto: true });
   }
-  day.u = Date.now();
+  markKey(day, "x", !!on, now.getTime());
+  touchDay(day);
 }
 
 /** Flag (or unflag) every day from fromKey to toKey inclusive. Returns the number of days. */
@@ -583,17 +680,20 @@ export function setRemember(S, key, p, on, now = new Date(), { allowed } = {}) {
   if (on) {
     if (statusOf(S.days[key], p) !== "excused") return false;
     if (allowed === false || (typeof allowed === "function" && !allowed(key, p))) return false; // not begun yet
-    const day = ensureDay(S, key);
+    const day = ensureDay(S, key), prev = stampOf(day, "r:" + p);
     (day.remember ||= {})[p] = true;
     markLogged(day, now);
-    day.u = Date.now();
+    markKey(day, "r:" + p, true, now.getTime(), prev);
+    touchDay(day);
     return true;
   }
   const day = S.days[key];
   if (day?.remember?.[p]) {
+    const prev = stampOf(day, "r:" + p);
     delete day.remember[p];
     if (!Object.keys(day.remember).length) delete day.remember;
-    day.u = Date.now();
+    markKey(day, "r:" + p, false, now.getTime(), prev);
+    touchDay(day);
   }
   return true;
 }
@@ -614,14 +714,14 @@ export function setRead(S, key, id, on) {
     const day = ensureDay(S, key);
     if (day.reads?.[id]) return true;
     (day.reads ||= {})[id] = true;
-    day.u = Date.now();
+    touchDay(day);
     return true;
   }
   const day = S.days[key];
   if (day?.reads?.[id]) {
     delete day.reads[id];
     if (!Object.keys(day.reads).length) delete day.reads;
-    day.u = Date.now();
+    touchDay(day);
   }
   return true;
 }
@@ -786,10 +886,11 @@ export function amalForDay(S, key) {
 }
 
 export function setAmal(S, key, id, done, detail = "", now = new Date()) {
-  const day = ensureDay(S, key);
+  const day = ensureDay(S, key), prev = stampOf(day, "a:" + id);
   if (done) { day.amal[id] = { done: true, detail }; markLogged(day, now); }
   else delete day.amal[id];
-  day.u = Date.now();
+  markKey(day, "a:" + id, !!done, now.getTime(), prev);
+  touchDay(day);
 }
 
 /* ---------- make-ups (qada) ---------- */
@@ -843,17 +944,44 @@ export function lastDetail(S, id, beforeKey, strict = true) {
   return null;
 }
 
-/* ---------- cloud merge ---------- */
-/**
- * Combine this phone's state with the cloud copy. Each day keeps whichever side edited it last
- * (day.u), except that day.first keeps the earlier stamp of the two, day.quran and day.reads join both copies, day.tb by its own stamp (src/tasbih.js mergeTb), day.g (goal numbers) by its own (src/goals-data.js mergeDayG), personal goals one by one (mergeGoals) (reads:
- * minus the ones unticked since, clearedReads) and settings.provisions.best the higher; tool progress (S.tools) is combined by mergeTools; everything else (profile, settings incl.
- * features, amal list, qada, excusedMode) comes from the side saved last. A side that hasn't finished
- * onboarding never overrides one that has.
+/* ---------- cloud merge ----------
+ * Two phones signed in to the same account must never undo each other's work (review of 1 Jan 2027, finding 2). So the
+ * merge goes field by field instead of taking whole copies:
+ *
+ * DAYS (mergeDay), each field by its own stamp in day.at (markKey): a prayer by at[p] (when it was logged; minus when
+ *   it was cleared, a tombstone), Witr (with witrQ / witrAuto) by at.Witr, the excused flag by at.x, the note by at.n,
+ *   each sunnah chip by at["s:<id>"], each good deed by at["a:<id>"], each remembrance by at["r:<prayer>"]. So a prayer
+ *   logged on one phone and another prayer, a deed or a note on the other, on the same day, all stay. day.first keeps the
+ *   earlier stamp, day.quran and day.reads join both copies (reads minus the ones unticked since, clearedReads), day.tb
+ *   (with day.tba) by tbu (src/tasbih.js mergeTb: the later phone's count of the same unit wins, by design), day.g by gu.
+ *   Fields this version doesn't know come from the copy edited last (day.u).
+ *   Older app versions don't stamp: a field neither copy stamped is taken from the copy edited last (day.u), exactly as
+ *   before; a field whose value disagrees with its stamp was changed by such a version after the stamp, so it counts as
+ *   changed at that copy's day.u. A field one copy stamped and the other simply lacks is kept (never a loss; at worst an
+ *   untick made on an older version comes back once). A merged day that differs from both copies gets u = the later
+ *   u + 1, so an older version (whole days by u) takes it over both.
+ *
+ * EVERYTHING ELSE (profile, settings, the deeds list, make-ups, excused mode, ...) is merged three ways against `base`,
+ *   what the cloud held at this phone's last sync (syncBase, kept by cloud.js with what it last saw): a field changed on
+ *   one side only is taken from that side; changed on both, from the side saved last (S.updatedAt). settings.features,
+ *   settings.tasbih and settings.provisions go key by key, the deeds list (S.amalList) and the custom tasbīḥāt
+ *   (settings.tasbih.custom) item by item by id, so adding, renaming or removing one on each phone all stay.
+ *   Make-up balances: base + both phones' changes. A prayer marked missed adds to its balance on the phone that marked
+ *   it, so the balance is corrected by the merged days' missed prayers (missCounts): a Fajr marked missed on both
+ *   phones counts once, and a missed one changed to prayed on the other phone comes off again. The make-up logs (month,
+ *   day, added) add both phones' changes for the days the base covers, else keep the higher number.
+ *   Without a base (first sync of this account on this phone, or after the record was lost): `prefer` ("local" |
+ *   "remote", see firstSyncChoice; else the side saved last) wins each field that differs, lists join by id, the logs
+ *   keep the higher number.
+ * Tool progress (S.tools) is combined by mergeTools, goals one by one (mergeGoals), the best level the higher. A side that
+ * hasn't finished onboarding never overrides one that has.
+ *
+ * opts: { base, prefer, remoteMiss (missCounts of the cloud's days when they weren't read: remote.days is then empty),
+ *   remoteMain: false when the cloud copy has no state of its own (too big to save: this phone's stood in) }.
  */
-export function mergeStates(local, remote) {
+export function mergeStates(local, remote, opts = {}) {
   if (!remote) return local;
-  return keepDeviceLocation(keepNewestConsent(mergeCore(local, remote), local, remote), local);
+  return keepDeviceLocation(keepNewestConsent(mergeCore(local, remote, opts || {}), local, remote), local);
 }
 /**
  * A location from "Use my current location" (source "gps") belongs to the phone that read it: two signed-in
@@ -881,57 +1009,430 @@ function keepNewestConsent(out, local, remote) {
   }
   return out;
 }
-function mergeCore(local, remote) {
+
+/* ----- helpers: canonical comparison, three-way values ----- */
+const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+function canonStr(v) {
+  if (Array.isArray(v)) return "[" + v.map(canonStr).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canonStr(v[k])).join(",") + "}";
+  return v === undefined ? "u" : JSON.stringify(v);
+}
+/** Deep equality, object key order ignored (what canonStr compares, without building strings). */
+function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
+    return true;
+  }
+  let n = 0;
+  for (const k in a) {
+    if (a[k] === undefined) continue;
+    n++;
+    if (!same(a[k], b[k])) return false;
+  }
+  for (const k in b) if (b[k] !== undefined) n--;
+  return n === 0;
+}
+/** One value three ways: changed on one side only → that side; on both (or no base) → `aWins` ? a : b. */
+function merge3(a, b, base, hasBase, aWins) {
+  if (same(a, b)) return clone(a);
+  if (hasBase) { if (same(a, base)) return clone(b); if (same(b, base)) return clone(a); }
+  return clone(aWins ? a : b);
+}
+/** An object key by key (nested: { key: (a, b, base) => value } for keys merged their own way). */
+function merge3Obj(a, b, base, hasBase, aWins, nested = {}) {
+  if (!isObj(a) && !isObj(b)) return merge3(a, b, base, hasBase, aWins);
+  const A = isObj(a) ? a : {}, B = isObj(b) ? b : {}, Z = isObj(base) ? base : {};
+  const out = {};
+  for (const k of new Set([...Object.keys(aWins ? A : B), ...Object.keys(aWins ? B : A), ...(hasBase ? Object.keys(Z) : [])])) {
+    const v = nested[k] ? nested[k](A[k], B[k], Z[k]) : merge3(A[k], B[k], Z[k], hasBase, aWins);
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+/**
+ * A list of items with ids ({ id, ... }) three ways, item by item: added on either side → kept; removed on one side and
+ * unchanged on the other → removed; changed on one side → that side's; on both → aWins. Without a base, both sides'
+ * items join. Order: the winning side's, then the other's new items after the item they followed there.
+ */
+function mergeList3(a, b, base, hasBase, aWins) {
+  if (!Array.isArray(a) && !Array.isArray(b)) return merge3(a, b, base, hasBase, aWins);
+  const A = Array.isArray(a) ? a : [], B = Array.isArray(b) ? b : [], Z = Array.isArray(base) ? base : [];
+  const idOf = x => (isObj(x) && (typeof x.id === "string" || typeof x.id === "number") ? String(x.id) : null);
+  if ([...A, ...B].some(x => idOf(x) === null)) return merge3(a, b, base, hasBase, aWins); // not a list of items
+  const byA = new Map(A.map(x => [idOf(x), x])), byB = new Map(B.map(x => [idOf(x), x])), byZ = new Map(Z.map(x => [idOf(x), x]));
+  const first = aWins ? A : B, second = aWins ? B : A;
+  const order = first.map(idOf);
+  second.forEach((x, i) => {
+    const id = idOf(x);
+    if (order.includes(id)) return;
+    const after = i > 0 ? order.indexOf(idOf(second[i - 1])) : -1;
+    if (after >= 0) order.splice(after + 1, 0, id); else if (i === 0) order.unshift(id); else order.push(id);
+  });
+  const out = [];
+  for (const id of order) {
+    const x = byA.get(id), y = byB.get(id), z = hasBase ? byZ.get(id) : undefined;
+    let v;
+    if (x && y) v = merge3(x, y, z, hasBase && !!z, aWins);
+    else {
+      const one = x || y;
+      // only one side has it: added there (keep), or removed on the other side (drop, unless this side changed it since)
+      v = hasBase && z && same(one, z) ? undefined : clone(one);
+    }
+    if (v !== undefined) out.push(v);
+  }
+  return out;
+}
+
+/* ----- make-ups ----- */
+export const QADA_BAL = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha", "Witr", "fasts"];
+const QADA_LOGS = ["monthLog", "dayLog", "addedLog"];
+/** The missed prayers the days hold, per make-up balance (their +1 on the phone that marked them): { Fajr, ..., Witr }. */
+export function missCounts(days) {
+  const m = { Fajr: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0, Witr: 0 };
+  for (const d of Object.values(isObj(days) ? days : {})) {
+    if (!isObj(d)) continue;
+    if (isObj(d.prayers)) for (const p of PRAYERS) if (d.prayers[p] === "missed") m[p]++;
+    if (d.witr === "missed" && d.witrQ) m.Witr++;
+  }
+  return m;
+}
+/** How many days of make-up logs the base keeps (older keys merge by the higher number). */
+export const BASE_LOG_DAYS = 62;
+/**
+ * What the cloud held at this sync, for the next three-way merge (cloud.js keeps it with what it last saw): the state
+ * without days, tool progress and goals (merged their own ways), the make-up logs cut to the last BASE_LOG_DAYS, and
+ * missCounts of the days (`miss`, or pass one already counted).
+ */
+export function syncBase(S, now = new Date(), miss = null) {
+  if (!isObj(S)) return null;
+  const { days, tools, goals, updatedAt, createdKey, version, ...main } = S;
+  const b = clone(main);
+  const from = dkey(addDays(now, -BASE_LOG_DAYS));
+  if (isObj(b.qada)) {
+    for (const k of ["dayLog", "addedLog"]) if (isObj(b.qada[k])) b.qada[k] = Object.fromEntries(Object.entries(b.qada[k]).filter(([d]) => d >= from));
+    if (isObj(b.qada.monthLog)) b.qada.monthLog = Object.fromEntries(Object.entries(b.qada.monthLog).filter(([m]) => m >= from.slice(0, 7)));
+  }
+  b.logFrom = from;
+  b.miss = miss || missCounts(days);
+  return b;
+}
+const num = v => (Number.isFinite(v) ? v : Number.isFinite(Number(v)) ? Number(v) : 0);
+/** `obj` with its keys in `ref`'s order first (the rest after, as they are). */
+function orderLike(obj, ref) {
+  if (!isObj(obj) || !isObj(ref)) return obj;
+  const out = {};
+  for (const k of Object.keys(ref)) if (k in obj) out[k] = obj[k];
+  for (const k of Object.keys(obj)) if (!(k in out)) out[k] = obj[k];
+  return out;
+}
+/** A log entry (a number, or { prayers, fasts }) three ways, or the higher of the two without a base for that key. */
+function mergeLogEntry(a, b, z, useBase) {
+  const sum = (x, y, w) => (useBase ? Math.max(0, num(x) + num(y) - num(w)) : Math.max(num(x), num(y)));
+  if (!isObj(a) && !isObj(b) && !isObj(z)) return sum(a, b, z);
+  const A = isObj(a) ? a : {}, B = isObj(b) ? b : {}, Z = isObj(z) ? z : {}, out = {};
+  for (const f of new Set([...Object.keys(A), ...Object.keys(B), ...Object.keys(Z)])) out[f] = sum(A[f], B[f], Z[f]);
+  return out;
+}
+function mergeLog(a, b, z, logFrom, hasBase, isMonth) {
+  const A = isObj(a) ? a : {}, B = isObj(b) ? b : {}, Z = isObj(z) ? z : {}, out = {};
+  const edge = isMonth ? String(logFrom || "").slice(0, 7) : String(logFrom || "");
+  for (const k of [...new Set([...Object.keys(A), ...Object.keys(B)])].sort()) {
+    const useBase = hasBase && (k in Z || (!!edge && k >= edge));
+    if (useBase && k in Z && ((!(k in A) && same(B[k], Z[k])) || (!(k in B) && same(A[k], Z[k])))) continue; // removed on one side, untouched on the other
+    out[k] = mergeLogEntry(A[k], B[k], Z[k], useBase);
+  }
+  return out;
+}
+/**
+ * S.qada of two copies: each balance is base + this phone's change + the other's, corrected by the merged days'
+ * missed prayers (a miss both phones counted counts once; one undone on the other phone comes off). Without a base:
+ * the preferred side's balance, corrected the same way for the days the other side brought. Logs: mergeLog. Other
+ * fields (goal, fastGoal, ...): three ways.
+ */
+function mergeQada(L, R, base, aWins, miss) {
+  const a = isObj(L.qada) ? L.qada : {}, b = isObj(R.qada) ? R.qada : {};
+  const hasBase = isObj(base?.qada), z = hasBase ? base.qada : {};
+  const own = Object.fromEntries([...QADA_BAL, ...QADA_LOGS].map(k => [k, () => undefined]));
+  const out = merge3Obj(a, b, z, hasBase, aWins, own);
+  for (const k of QADA_BAL) {
+    const p = k === "fasts" ? null : k;
+    const mM = p ? miss.merged[p] || 0 : 0, mA = p ? miss.local[p] || 0 : 0, mB = p ? miss.remote[p] || 0 : 0;
+    const v = hasBase ? num(a[k]) + num(b[k]) - num(z[k]) + (mM - mA - mB + (p ? num(base.miss?.[p]) : 0))
+      : aWins ? num(a[k]) + (mM - mA) : num(b[k]) + (mM - mB);
+    out[k] = Math.max(0, Math.round(v));
+  }
+  for (const k of QADA_LOGS) out[k] = orderLike(mergeLog(a[k], b[k], hasBase ? z[k] : null, base?.logFrom, hasBase, k === "monthLog"), (aWins ? a : b)[k]);
+  return orderLike(out, aWins ? a : b);
+}
+
+/* ----- the first sync of an account on this phone ----- */
+/** Sum of the make-up balances owed (prayers, Witr where owed, fasts). */
+export const qadaTotal = S => qadaOwed(S) + num(S?.qada?.fasts);
+const daysLogged = S => Object.values(isObj(S?.days) ? S.days : {}).filter(d => isObj(d) && (Object.keys(d.prayers || {}).length || Object.keys(d.amal || {}).length || d.witr || d.excused)).length;
+/**
+ * The first sync of an account on a phone that is already set up (Settings → sign in, review finding 1): whose
+ * profile, settings and make-ups to keep (days always merge one by one; lists join). "remote" | "local" | "ask":
+ * - the make-up balances are the same (or both none): the side with more days logged (the backup when as many);
+ * - only one side has make-ups owed: that side (a phone just set up never wipes a backup's 1,200 make-ups);
+ * - both have make-ups and they differ: "ask" (cloud.js asks once: Use the backup · Keep this phone's).
+ */
+export function firstSyncChoice(local, remote) {
+  if (!remote?.profile?.onboarded) return "local";
+  if (!local?.profile?.onboarded) return "remote";
+  const bal = S => QADA_BAL.map(k => num(S.qada?.[k]));
+  const a = bal(local), b = bal(remote);
+  const some = v => v.some(x => x > 0);
+  if (a.every((x, i) => x === b[i])) return daysLogged(local) > daysLogged(remote) ? "local" : "remote";
+  if (!some(a)) return "remote";
+  if (!some(b)) return "local";
+  return "ask";
+}
+
+/* ----- days ----- */
+const tsOf = v => (typeof v === "number" && Number.isFinite(v) && v > 1 ? v : undefined);
+/** Each field: get = its content (stamps left out), stamp = its raw stamp (see markKey for where it lives). */
+const FIELD = {
+  p: { get: (d, id) => d.prayers?.[id] || undefined, stamp: (d, id, k) => d.at?.[k] },
+  Witr: { get: d => (d.witr ? { witr: d.witr, witrQ: d.witrQ, witrAuto: d.witrAuto } : undefined), stamp: (d, id, k) => d.at?.[k] },
+  x: { get: d => (d.excused ? true : undefined), stamp: (d, id, k) => d.at?.[k] },
+  n: { get: d => (typeof d.note === "string" ? d.note : ""), stamp: (d, id, k) => d.at?.[k], always: true },
+  r: { get: (d, id) => (d.remember?.[id] ? true : undefined), stamp: (d, id, k) => (d.remember?.[id] ? tsOf(d.remember[id]) ?? d.at?.[k] : d.at?.[k]) },
+  s: { get: (d, id) => (d.sunnah?.[id] ? true : undefined), stamp: (d, id, k) => (d.sunnah?.[id] ? tsOf(d.sunnah[id]) ?? d.at?.[k] : d.at?.[k]) },
+  a: {
+    get: (d, id) => { const v = d.amal?.[id]; if (!isObj(v)) return undefined; const { t, ...rest } = v; return rest; },
+    stamp: (d, id, k) => (isObj(d.amal?.[id]) ? tsOf(d.amal[id].t) ?? d.at?.[k] : d.at?.[k]),
+  },
+};
+/** The field of a stamp key: ["p", "Fajr"], ["Witr"], ["x"], ["n"], ["s", id], ["a", id], ["r", prayer]; null if unknown. */
+function fieldOf(k) {
+  const i = k.indexOf(":");
+  if (i > 0) { const g = k.slice(0, i); return FIELD[g] && g !== "p" ? [g, k.slice(i + 1)] : null; }
+  if (k === "Witr" || k === "x" || k === "n") return [k];
+  return ["p", k];
+}
+const rawStamp = (d, g, id, k) => FIELD[g]?.stamp(d, id, k);
+/** The keys of every field either copy has (values or stamps). */
+function fieldKeys(list) {
+  const keys = new Set(["Witr", "x", "n"]);
+  for (const d of list) {
+    for (const p of Object.keys(isObj(d.prayers) ? d.prayers : {})) keys.add(p);
+    for (const [m, g] of [["remember", "r"], ["sunnah", "s"], ["amal", "a"]]) for (const id of Object.keys(isObj(d[m]) ? d[m] : {})) keys.add(`${g}:${id}`);
+    for (const k of Object.keys(isObj(d.at) ? d.at : {})) keys.add(k);
+  }
+  return keys;
+}
+/** A field's stamp on copy d (null: none, or only an older version's write): when its current value was set or cleared. */
+function effStamp(d, k, present, always, s) {
+  if (typeof s !== "number" || !Number.isFinite(s) || s === 0) return null;
+  if (always ? s > 0 : (s > 0) === present) return Math.abs(s);
+  return Math.max(Math.abs(s), num(d.u)); // changed after the stamp by a version that doesn't stamp: at most at its u
+}
+/** Which copy's value of field k wins: "a" or "b" (symmetric: swapping the copies swaps the answer). */
+function pickField(a, b, k, va, vb, sa, sb, always) {
+  // has a value of its own (the note: not empty); a note is always there, so its stamp is never a tombstone
+  const pa = always ? !!va : va !== undefined, pb = always ? !!vb : vb !== undefined;
+  if (same(va, vb)) return Math.abs(num(sa)) >= Math.abs(num(sb)) ? "a" : "b";
+  const ea = effStamp(a, k, pa, always, sa), eb = effStamp(b, k, pb, always, sb);
+  const ua = num(a.u), ub = num(b.u);
+  if (ea !== null && eb !== null) { if (ea !== eb) return ea > eb ? "a" : "b"; }
+  else if (ea !== null) { if (!pb) return "a"; if (ub !== ea) return ub > ea ? "b" : "a"; }
+  else if (eb !== null) { if (!pa) return "b"; if (ua !== eb) return ua > eb ? "a" : "b"; }
+  else if (ua !== ub) return ua > ub ? "a" : "b"; // neither stamped it: the copy edited last, as before
+  if (pa !== pb) return pa ? "a" : "b";
+  return canonStr(va) >= canonStr(vb) ? "a" : "b";
+}
+/** Put field (g, id) of copy `w` (content v, raw stamp s) into day `out`, with w's stamp for it. */
+function putField(out, g, id, v, w, k, s, always) {
+  const present = always || v !== undefined;
+  const e = effStamp(w, k, always ? true : present, always, s);
+  const at = isObj(out.at) ? out.at : (out.at = {});
+  delete at[k];
+  if (g === "p") { if (v) out.prayers[id] = v; else delete out.prayers[id]; }
+  else if (g === "Witr") { delete out.witr; delete out.witrQ; delete out.witrAuto; if (v) { out.witr = v.witr; if (v.witrQ) out.witrQ = v.witrQ; if (v.witrAuto) out.witrAuto = v.witrAuto; } }
+  else if (g === "x") { if (v) out.excused = true; else delete out.excused; }
+  else if (g === "n") out.note = v;
+  else {
+    const map = g === "r" ? "remember" : g === "s" ? "sunnah" : "amal";
+    if (present) {
+      const m = (out[map] = isObj(out[map]) ? out[map] : {});
+      if (g === "a") { m[id] = clone(v); if (e !== null) m[id].t = e; }
+      else m[id] = e !== null ? e : true; // the chip's value is its stamp (true: an older version's, not stamped)
+    } else if (isObj(out[map])) { delete out[map][id]; if (map === "remember" && !Object.keys(out.remember).length) delete out.remember; }
+    if (present) return; // the stamp is in the value; day.at keeps only tombstones of these
+  }
+  if (e !== null) at[k] = present ? e : -e;
+}
+/** day.quran with its lists in a fixed order, for comparing only. */
+const quranCanon = q => (isObj(q) ? { ...q, pages: Array.isArray(q.pages) ? [...q.pages].sort() : q.pages,
+  manual: Array.isArray(q.manual) ? [...q.manual].sort((x, y) => (String(x?.id) < String(y?.id) ? -1 : 1)) : q.manual } : q);
+/**
+ * Two copies of one day, field by field (see the header). `gone`: the readings unticked since (clearedReads). Pure and
+ * symmetric: mergeDay(a, b) and mergeDay(b, a) give the same day, so two phones merging the same copies agree.
+ */
+export function mergeDay(a, b, gone) {
+  if (!isObj(a) || !isObj(b)) return isObj(a) ? a : b;
+  const ua = num(a.u), ub = num(b.u);
+  if (ua === ub && same(a, b)) return a;
+  if (same({ ...a, u: 0 }, { ...b, u: 0 })) return ua >= ub ? a : b; // the same day, only stamped again
+  const newer = ub > ua ? b : ua > ub ? a : canonStr(a) >= canonStr(b) ? a : b;
+  const out = clone(newer);
+  out.prayers = isObj(out.prayers) ? out.prayers : {};
+  out.amal = isObj(out.amal) ? out.amal : {};
+  if (typeof out.note !== "string") out.note = "";
+  for (const k of fieldKeys([a, b])) {
+    const f = fieldOf(k);
+    if (!f) continue;
+    const [g, id] = f, spec = FIELD[g], always = !!spec.always;
+    const va = spec.get(a, id), vb = spec.get(b, id), sa = spec.stamp(a, id, k), sb = spec.stamp(b, id, k);
+    const wa = pickField(a, b, k, va, vb, sa, sb, always) === "a";
+    putField(out, g, id, wa ? va : vb, wa ? a : b, k, wa ? sa : sb, always);
+  }
+  if (isObj(out.at) && !Object.keys(out.at).length) delete out.at;
+  // day.first: the earliest stamp from either copy
+  const first = [a.first, b.first].filter(x => x > 0).sort((x, y) => x - y)[0];
+  if (first) out.first = first;
+  // day.quran (the Qurʾān goal's reading): both copies' pages, each phone's minutes and the "I read…" entries
+  if (a.quran || b.quran) {
+    const q = a.quran && b.quran ? mergeQuranDay(a.quran, b.quran) : clone(a.quran || b.quran);
+    // the join lists pages and entries in its own order: the newer copy's reading as it is when nothing was added
+    out.quran = newer.quran && same(quranCanon(q), quranCanon(newer.quran)) ? clone(newer.quran) : q;
+  }
+  // day.reads (the readings Provisions count): both copies', minus the ones unticked since
+  if (a.reads || b.reads || gone) { const r = joinReads(a.reads, b.reads, gone); if (Object.keys(r).length) out.reads = r; else delete out.reads; }
+  // day.tb (tasbīḥ counts) by their own stamp; day.tba (that day's tasbīḥ amounts) goes with the later tbu
+  if (a.tb || b.tb) { const m = mergeTb(a, b); if (m) { out.tb = m.tb; out.tbu = m.tbu; } }
+  if (a.tba !== undefined || b.tba !== undefined) {
+    const ta = num(a.tbu), tb = num(b.tbu);
+    const src = ta > tb ? a : tb > ta ? b : a.tba === undefined ? b : b.tba === undefined ? a : canonStr(a.tba) >= canonStr(b.tba) ? a : b;
+    if (src.tba !== undefined) out.tba = clone(src.tba); else delete out.tba;
+  }
+  // day.g (numbers entered by hand for personal goals) by their own stamp (gu)
+  if (a.g || b.g) { const m = mergeDayG(a, b); if (m) { out.g = m.g; out.gu = m.gu; } }
+  out.u = Math.max(ua, ub);
+  if (!same(out, newer)) out.u += 1; // differs from both: an older version (whole days by u) takes it
+  return out;
+}
+/**
+ * Put a day back to an earlier copy (an Undo), stamping every field that changes (a tombstone for what it removes), so
+ * the next sync keeps exactly the restored day and the cloud's copy can't bring the undone log back. `snap` undefined or
+ * null: the day didn't exist (it comes back empty). Caller commits.
+ */
+export function restoreDay(S, key, snap, now = Date.now()) {
+  const cur = isObj(S.days[key]) ? S.days[key] : { prayers: {}, amal: {}, note: "" };
+  const next = isObj(snap) ? clone(snap) : { prayers: {}, amal: {}, note: "" };
+  const u = Math.max(num(cur.u), num(next.u));
+  for (const k of fieldKeys([cur, next])) {
+    const f = fieldOf(k); if (!f) continue;
+    const [g, id] = f, spec = FIELD[g];
+    const vc = spec.get(cur, id), vn = spec.get(next, id), sc = spec.stamp(cur, id, k);
+    if (same(vc, vn)) {
+      // unchanged: the stamp it has now (the snapshot's may be older)
+      if (g === "s" || g === "r") { const m = g === "s" ? "sunnah" : "remember"; if (vn) next[m][id] = cur[m][id]; }
+      else if (g === "a") { if (vn) { if (cur.amal[id].t !== undefined) next.amal[id].t = cur.amal[id].t; else delete next.amal[id].t; } }
+      if (isObj(cur.at) && k in cur.at) (next.at = isObj(next.at) ? next.at : {})[k] = cur.at[k];
+      else if (isObj(next.at)) delete next.at[k];
+      continue;
+    }
+    markKey(next, k, !!spec.always || vn !== undefined, now, Math.max(Math.abs(num(sc)), Math.abs(num(spec.stamp(next, id, k)))));
+  }
+  if (isObj(next.at) && !Object.keys(next.at).length) delete next.at;
+  next.u = nextStamp(u, now);
+  S.days[key] = next;
+  return next;
+}
+
+function mergeCore(local, remote, { base = null, prefer = null, remoteMiss = null, remoteMain = true } = {}) {
   if (!local.profile.onboarded && remote.profile?.onboarded) return normalize(remote);
   if (local.profile.onboarded && !remote.profile?.onboarded) return local;
-  const newer = (remote.updatedAt || 0) > (local.updatedAt || 0) ? normalize(remote) : local;
-  const out = JSON.parse(JSON.stringify(newer));
-  const tools = mergeTools(newer === local ? local.tools : remote.tools, newer === local ? remote.tools : local.tools);
+  const R = normalize(remote);
+  const hasBase = isObj(base) && remoteMain;
+  // Which side wins a field both changed (without a base: any field that differs)
+  const aWins = !remoteMain || prefer === "local" ? true : prefer === "remote" ? false : !((R.updatedAt || 0) > (local.updatedAt || 0));
+  const newer = aWins ? local : R, older = aWins ? R : local;
+  // the newer copy's fields in their own order (the main document is compared as text: no needless re-upload)
+  const out = {};
+  for (const k of Object.keys(newer)) out[k] = k === "days" ? null : clone(newer[k]);
+  const tools = mergeTools(newer.tools, older.tools);
   const gone = clearedReads(tools); // readings unticked since, from the merged tools' notes
   out.days = {};
-  for (const k of new Set([...Object.keys(local.days), ...Object.keys(remote.days || {})])) {
-    const a = local.days[k], b = remote.days?.[k];
-    let d = !a ? b : !b ? a : (b.u || 0) > (a.u || 0) ? b : (a.u || 0) > (b.u || 0) ? a : newer === local ? a : b;
-    // day.first: the earliest stamp from either copy wins, whichever side's edit is kept
-    const first = [a?.first, b?.first].filter(x => x > 0).sort((x, y) => x - y)[0];
-    if (first && d.first !== first) d = { ...d, first };
-    // day.quran (the Qurʾān goal's reading): both copies' pages, each phone's minutes and the "I read…" entries stay,
-    // also when only one copy has it (the other side's newer edit of the day, e.g. a prayer log, must not drop it)
-    if ((a?.quran || b?.quran) && a !== b) d = { ...d, quran: a?.quran && b?.quran ? mergeQuranDay(a.quran, b.quran) : JSON.parse(JSON.stringify(a?.quran || b?.quran)) };
-    // day.reads (the readings Provisions count; the readers' own history behind them is trimmed): both copies' readings,
-    // minus the ones unticked since (clearedReads). When that changes the day kept, its u goes one step on, so an older
-    // app version (whole days by u) takes it too; the same inputs give the same day on every phone.
-    if (isObj(d) && (a?.reads || b?.reads || gone[k])) {
-      const r = joinReads(a?.reads, b?.reads, gone[k]);
+  for (const k of new Set([...Object.keys(local.days || {}), ...Object.keys(R.days || {})])) {
+    const a = local.days?.[k], b = R.days?.[k];
+    let d = a && b ? mergeDay(a, b, gone[k]) : a || b;
+    if (isObj(d) && !(a && b) && (d.reads || gone[k])) { // one copy only: still drop the readings unticked since
+      const r = joinReads(d.reads, null, gone[k]);
       if (readKeys(r) !== readKeys(d.reads)) d = withReads(d, r);
-    }
-    // day.tb (tasbīḥ counts, src/tasbih.js): joined by their own stamp (tbu), so the other phone's later edit of the day
-    // never drops a count and an Undo isn't undone by the cloud's older count; a changed day's u goes one step on (as reads)
-    if (isObj(d) && (a?.tb || b?.tb) && a !== b) {
-      const m = mergeTb(a, b);
-      if (tbChanged(d, m)) {
-        // day.tba (the amounts the day was said at) goes with the counts: the later tbu's copy (mergeTb)
-        const { tba: _drop, ...rest } = d;
-        d = { ...rest, tb: m.tb, tbu: m.tbu, ...(m.tba ? { tba: m.tba } : {}), u: (Number(d.u) || 0) + 1 };
-      }
-    }
-    // day.g (numbers entered by hand for personal goals, src/goals-data.js): joined by their own stamp (gu), like day.tb
-    if (isObj(d) && (a?.g || b?.g) && a !== b) {
-      const m = mergeDayG(a, b);
-      if (dayGChanged(d, m)) d = { ...d, g: m.g, gu: m.gu, u: (Number(d.u) || 0) + 1 };
     }
     out.days[k] = d;
   }
+  // The rest of the state: three ways against the base (or the preferred side), see the header
+  if (remoteMain) {
+    const Z = hasBase ? base : {};
+    const own = new Set(["days", "tools", "goals", "updatedAt", "createdKey", "version", "qada", "profile", "settings", "amalList"]);
+    for (const k of new Set([...Object.keys(local), ...Object.keys(R), ...(hasBase ? Object.keys(Z).filter(x => x !== "miss" && x !== "logFrom") : [])])) {
+      if (own.has(k)) continue;
+      const v = merge3(local[k], R[k], Z[k], hasBase, aWins);
+      if (v === undefined) delete out[k]; else out[k] = v;
+    }
+    out.profile = merge3Obj(local.profile, R.profile, Z.profile, hasBase, aWins);
+    const sub = (x, y, z) => merge3Obj(x, y, z, hasBase, aWins);
+    out.settings = merge3Obj(local.settings, R.settings, Z.settings, hasBase, aWins, {
+      features: sub, provisions: sub,
+      tasbih: (x, y, z) => merge3Obj(x, y, z, hasBase, aWins, { custom: (p, q, r) => mergeList3(p, q, r, hasBase, aWins) }),
+    });
+    out.amalList = mergeList3(local.amalList, R.amalList, Z.amalList, hasBase, aWins);
+    const miss = { local: missCounts(local.days), remote: remoteMiss || missCounts(R.days), merged: missCounts(out.days) };
+    out.qada = mergeQada(local, R, hasBase ? base : null, aWins, miss);
+  }
   // Personal goals (src/goals-data.js): each goal by its own u, so a change on one phone never undoes another's
-  const goals = mergeGoals(local.goals, remote.goals);
+  const goals = mergeGoals(local.goals, R.goals);
   if (goals) out.goals = goals;
   // Levels never go down: keep the higher best level shown on either phone
   const bestOf = x => x?.settings?.provisions?.best || 1;
-  if (out.settings?.provisions) out.settings.provisions.best = Math.max(bestOf(local), bestOf(remote), out.settings.provisions.best || 1);
-  out.createdKey = [local.createdKey, remote.createdKey].filter(Boolean).sort()[0];
-  out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
-  if (tools) out.tools = tools;
+  if (out.settings?.provisions) out.settings.provisions.best = Math.max(bestOf(local), bestOf(R), out.settings.provisions.best || 1);
+  out.createdKey = [local.createdKey, R.createdKey].filter(Boolean).sort()[0];
+  out.updatedAt = Math.max(local.updatedAt || 0, R.updatedAt || 0);
+  if (tools) out.tools = tools; else delete out.tools;
   return out;
+}
+
+/* ----- clocks ----- */
+/** A stamp this far past the server's time of the write means the writing phone's clock was ahead. */
+export const FUTURE_SLACK = 10 * 60e3;
+/**
+ * Bring a copy's merge stamps that are later than `max` (ms) back to `max` (review finding 3): a phone whose clock was
+ * ahead wrote them, and they would beat every real later edit. cloud.js passes the server's time of the write
+ * (savedAt) + FUTURE_SLACK for what it reads, and this phone's own clock + FUTURE_SLACK for its own state (a stamp
+ * can't be later than now: it was written while the clock was ahead). Changes `st` in place; returns how many moved.
+ * Covers S.updatedAt, goals' u, and each day's u, at[...] (sign kept), tbu, gu and first.
+ */
+export function clampStamps(st, max, { days = true, main = true, shift = 0, to = max } = {}) {
+  if (!isObj(st) || !(max > 0)) return 0;
+  let n = 0;
+  // to: what a stamp past max becomes (the server's time of the write); shift: it goes back by this much instead (a
+  // clock measured ahead by `shift`), never later than `to`
+  const cap = v => {
+    if (typeof v !== "number" || !(Math.abs(v) > max)) return v;
+    n++;
+    const a = Math.min(to, shift > 0 ? Math.abs(v) - shift : to);
+    return v < 0 ? -a : a;
+  };
+  if (main) {
+    if (typeof st.updatedAt === "number") st.updatedAt = cap(st.updatedAt);
+    for (const g of Object.values(isObj(st.goals?.list) ? st.goals.list : {})) if (isObj(g)) { if (typeof g.u === "number") g.u = cap(g.u); if (typeof g.del === "number") g.del = cap(g.del); }
+  }
+  if (days) for (const d of Object.values(isObj(st.days) ? st.days : {})) {
+    if (!isObj(d)) continue;
+    for (const f of ["u", "tbu", "gu", "first"]) if (typeof d[f] === "number") d[f] = cap(d[f]);
+    if (isObj(d.at)) for (const k of Object.keys(d.at)) d.at[k] = cap(d.at[k]);
+    // the stamps kept in the values (markKey): a sunnah chip's or remembrance's time, a deed's t
+    for (const m of ["sunnah", "remember"]) if (isObj(d[m])) for (const k of Object.keys(d[m])) if (typeof d[m][k] === "number") d[m][k] = cap(d[m][k]);
+    if (isObj(d.amal)) for (const v of Object.values(d.amal)) if (isObj(v) && typeof v.t === "number") v.t = cap(v.t);
+  }
+  return n;
 }
 
 const isObj = v => v && typeof v === "object" && !Array.isArray(v);

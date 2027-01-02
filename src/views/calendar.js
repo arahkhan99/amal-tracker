@@ -216,8 +216,7 @@ A.noteSheet = key => {
 };
 A.saveNote = key => {
   const v = $("#dayNote")?.value ?? "";
-  const day = store.ensureDay(S, key);
-  day.note = v; day.u = Date.now();
+  store.setNote(S, key, v); // stamped for the cloud merge (a note on one phone, a prayer on the other: both stay)
   commit(); toast(CALENDAR.noteSaved);
   A.daySheet(key);
 };

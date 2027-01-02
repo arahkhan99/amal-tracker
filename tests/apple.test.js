@@ -43,7 +43,10 @@ vi.mock("firebase/auth", () => {
 });
 vi.mock("firebase/firestore", () => {
   const ref = (...parts) => ({ path: parts.slice(1).join("/") });
+  // cloud.js reads from the server only (getDocFromServer / getDocsFromServer): the same fake
+  const serverReads = { async getDocFromServer(r) { return this.getDoc(r); }, async getDocsFromServer(c) { return this.getDocs(c); } };
   return {
+    ...serverReads,
     initializeFirestore: () => ({}), doc: ref, collection: ref, query: c => c, where: () => ({}),
     async getDocs(c) { const docs = [...h.docs.keys()].filter(p => p.startsWith(c.path + "/") && !p.slice(c.path.length + 1).includes("/")).map(p => ({ id: p.split("/").pop(), ref: { path: p }, data: () => h.docs.get(p) })); return { docs, forEach: f => docs.forEach(f) }; },
     async getDoc(r) { return { exists: () => h.docs.has(r.path), data: () => h.docs.get(r.path) }; },
@@ -67,11 +70,12 @@ vi.mock("firebase/firestore", () => {
   };
 });
 
-const { signIn, deleteAccount, cloud, DATA_CONSENT_VERSION } = await import("../src/cloud.js");
+const { signIn, deleteAccount, cloud, DATA_CONSENT_VERSION, _freshPhone } = await import("../src/cloud.js");
 
 beforeEach(() => {
   h.S = store.defaultState(); h.S.profile.onboarded = true;
   h.log = []; h.docs = new Map(); h.currentUser = null; cloud.user = null; cloud.deletePending = "";
+  _freshPhone(); // each test is a new phone: the cloud copy is emptied too (else this phone would see its account deleted)
   if (h.plugin) Object.values(h.plugin).forEach(f => f.mockClear());
 });
 

@@ -79,7 +79,7 @@ export function addAutoPages(S, key, keys) {
   if (!add.length) return 0;
   const d = ensureQ(S, key);
   d.pages = [...(d.pages || []), ...add];
-  S.days[key].u = Date.now();
+  store.touchDay(S.days[key]); // u never goes back (store.nextStamp)
   return add.length;
 }
 /** Add active reading seconds from this phone (`dev`) to day `key`. Caller saves. */
@@ -89,7 +89,7 @@ export function addAutoSec(S, key, dev, sec) {
   const d = ensureQ(S, key);
   d.sec = { ...(d.sec || {}) };
   d.sec[dev] = (d.sec[dev] || 0) + sec;
-  S.days[key].u = Date.now();
+  store.touchDay(S.days[key]); // u never goes back (store.nextStamp)
 }
 let seq = 0;
 const newId = now => `${now.toString(36)}${(seq++ % 1296).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -102,7 +102,7 @@ export function addManual(S, key, { unit, n }, now = new Date()) {
   d.manual = [...(d.manual || []), e];
   const day = S.days[key];
   store.markLogged(day, now);
-  day.u = Date.now();
+  store.touchDay(day);
   return e;
 }
 /** Change an "I read…" entry. False if it isn't there. Caller commits. */
@@ -112,7 +112,7 @@ export function editManual(S, key, id, { unit, n }, now = new Date()) {
   if (i < 0 || !UNITS.includes(unit) || !(n > 0)) return false;
   const d = ensureQ(S, key);
   d.manual = list.map((m, j) => (j === i ? { ...m, unit, n, e: now.getTime() } : m));
-  S.days[key].u = Date.now();
+  store.touchDay(S.days[key]); // u never goes back (store.nextStamp)
   return true;
 }
 /** Remove an "I read…" entry. It stays as { id, del } so a sync can't bring it back. Caller commits. */
@@ -121,7 +121,7 @@ export function removeManual(S, key, id, now = new Date()) {
   if (!list.some(m => m.id === id && !m.del)) return false;
   const d = ensureQ(S, key);
   d.manual = list.map(m => (m.id === id ? { id, del: now.getTime() } : m));
-  S.days[key].u = Date.now();
+  store.touchDay(S.days[key]); // u never goes back (store.nextStamp)
   return true;
 }
 

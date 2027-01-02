@@ -348,10 +348,13 @@ export function addCount(S, unit, delta, key, now = Date.now()) {
     if (v === undefined) delete a[unit]; else a[unit] = v;
     day.tba = a;
   } else day.tba = amountsNow(S, day.tb);
-  day.tbu = now;
-  day.u = now;
+  // stamps never go back: after a clock that was ahead is put right, the new count is still the later one (merge)
+  day.tbu = laterStamp(day.tbu, now);
+  day.u = laterStamp(day.u, now);
   return n;
 }
+/** `now`, or one past `prev` when prev is later (the clock was ahead when prev was written). */
+const laterStamp = (prev, now) => (Number(prev) > now ? Number(prev) + 1 : now);
 
 /**
  * Where a tasbīḥ stands, from the day's counts:

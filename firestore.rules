@@ -1,12 +1,94 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each signed-in user can read and write only their own tracker data.
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    /* ---------- tracker backup: users/{uid} ----------
+     * What the app writes (src/cloud.js), and nothing else:
+     *   users/{uid}                 { state, updatedAt, savedAt, rev, n }   main document, set with merge
+     *   users/{uid}/years/{id}      { days, savedAt }                       the daily logs, replaced whole
+     *   users/{uid}/meta/head       { rev, n, savedAt }                     the change check, set with merge
+     * Only the signed-in owner can read, write or delete any of it. Every write is checked against the shapes below,
+     * so nobody can use their space to store other data, other documents or oversized values.
+     *
+     * Older app versions (Sep-Nov 2026, still on testers' phones) replace the main document whole with
+     * { state, updatedAt, savedAt } (no rev, no n, no merge). Every shape any released version wrote is still accepted:
+     * state is a JSON string, updatedAt a number (ms), savedAt always a server timestamp. No version ever wrote other
+     * keys to the main document or to a year (checked in the git history of src/cloud.js).
+     *
+     * 1,000,000 below: the same limit as the app's own (cloud-docs.js DOC_MAX_BYTES). Rules count a string's
+     * characters, and a character is at least one byte, so nothing the app sends is refused by it. Firestore's own
+     * 1 MiB per document limit applies on top.
+     */
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // The fields this write sets or changes (on a create: all of them). The main document is written with merge, so
+    // request.resource.data is the whole merged document: checking only what the write changes means a value an
+    // older version stored before these rules existed can never block a later write (which would stop that user's
+    // sync for good). Values this app writes are checked every time, because it writes them every time.
+    function changedKeys() {
+      return request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys();
+    }
+
+    function validMain() {
+      let d = request.resource.data;
+      let changed = changedKeys();
+      // Legacy shape { state, updatedAt, savedAt }; current { state, updatedAt, savedAt, rev, n }; a main document
+      // too big to save sends only { savedAt, rev, n } (so a new document can have no state at all).
+      return d.keys().hasOnly(['state', 'updatedAt', 'savedAt', 'rev', 'n'])
+        && (!changed.hasAny(['state']) || !('state' in d) || (d.state is string && d.state.size() <= 1000000))
+        // a number: older versions may have sent a float (both are fine)
+        && (!changed.hasAny(['updatedAt']) || !('updatedAt' in d) || d.updatedAt is number)
+        && (!changed.hasAny(['savedAt']) || !('savedAt' in d) || d.savedAt is timestamp)
+        // rev: a short random id (cloud-docs.js newRev, about 16 characters)
+        && (!changed.hasAny(['rev']) || !('rev' in d) || (d.rev is string && d.rev.size() <= 64))
+        // n: increment(1) on every write, so a whole number from 1 up
+        && (!changed.hasAny(['n']) || !('n' in d) || (d.n is int && d.n >= 0));
+    }
+
+    // Year documents are replaced whole (no merge), so the write is the whole document.
+    // Ids: "2026" (a year, or its first half when split), "2026-2" (second half), "2026-01".."2026-12" (months).
+    function validYear(yearId) {
+      let d = request.resource.data;
+      return yearId.matches('^[0-9]{4}(-2|-(0[1-9]|1[0-2]))?$')
+        && d.keys().hasAll(['days'])
+        && d.keys().hasOnly(['days', 'savedAt'])
+        && d.days is string
+        && d.days.size() <= 1000000
+        && (!('savedAt' in d) || d.savedAt is timestamp);
+    }
+
+    // meta/head: the change check every sync reads first (rev and n, the same as on the main document).
+    function validHead() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['rev', 'n'])
+        && d.keys().hasOnly(['rev', 'n', 'savedAt'])
+        && d.rev is string
+        && d.rev.size() <= 64
+        && d.n is int
+        && d.n >= 0
+        && (!('savedAt' in d) || d.savedAt is timestamp);
+    }
+
+    // Read and delete: anything in the owner's own space, the main document included (in rules version 2,
+    // {path=**} also matches users/{uid} itself). Delete stays open for every path so account deletion and the
+    // app's re-splitting of years can always clean up, including anything stored before these rules were tightened.
+    // Reading other paths gives away nothing (only the owner, only their own data). Creating or changing a document
+    // is allowed only for the three kinds below: any other document or subcollection under users/{uid} is refused.
+    match /users/{uid}/{path=**} {
+      allow read, delete: if isOwner(uid);
     }
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if isOwner(uid) && validMain();
+
+      match /years/{yearId} {
+        allow create, update: if isOwner(uid) && validYear(yearId);
+      }
+      match /meta/{docId} {
+        allow create, update: if isOwner(uid) && docId == 'head' && validHead();
+      }
     }
 
     // Moon-sighting committees for the Hijri date. The months are public (signed-out users follow a committee too);
@@ -31,35 +113,42 @@ service cloud.firestore {
       }
     }
 
-    // In-app feedback and "Report a mistake" (src/feedback.js, cloud.sendFeedback). Signed-in users can create one
-    // document at a time and never change one. They can read and delete only their own, so "Delete account" can find
-    // and remove them. The team reads them in the Firebase console (the console bypasses these rules).
+    /* ---------- feedback/{id} ----------
+     * In-app feedback and "Report a mistake" (src/feedback.js buildPayload, cloud.sendFeedback). Signed-in users can
+     * create one document at a time and never change one. They can read and delete only their own, so "Delete
+     * account" can find and remove them. The team reads them in the Firebase console (the console bypasses these
+     * rules). The limits are the app's own (feedback.js LIMITS, ITEM_ID, validEmail); every app version sends this
+     * same shape. Not possible here: a limit on how many a user sends (rules can't count documents; that would need
+     * a counter document updated with every send, or a Cloud Function).
+     */
+    function validFeedback() {
+      let d = request.resource.data;
+      let parts = d.get('parts', []);
+      return d.size() <= 11
+        && d.keys().hasOnly(['type', 'message', 'itemId', 'itemTitle', 'parts', 'email',
+                             'appVersion', 'platform', 'device', 'createdAt', 'uid'])
+        && d.keys().hasAll(['type', 'message', 'createdAt', 'uid'])
+        && d.uid == request.auth.uid
+        && d.createdAt == request.time
+        && d.type in ['idea', 'bug', 'content', 'other']
+        && d.message is string
+        && d.message.size() > 0
+        && d.message.size() <= 2000
+        // The item reported ("hadith:H45", "quran:indopak15#p12"); its title and the parts ticked come only with it
+        && (!('itemId' in d) || (d.itemId is string && d.itemId.size() <= 40 && d.itemId.matches('^[a-z]+:[A-Za-z0-9_.#-]{1,32}$')))
+        && (!('itemTitle' in d) || ('itemId' in d && d.itemTitle is string && d.itemTitle.size() <= 160))
+        && (!('parts' in d) || ('itemId' in d && parts is list))
+        && parts.size() <= 6
+        && parts.hasOnly(['arabic', 'qtext', 'translit', 'translation', 'source', 'text', 'layout', 'other'])
+        && parts.toSet().size() == parts.size()
+        // an address to reply to, as the app checks it (feedback.js validEmail)
+        && (!('email' in d) || (d.email is string && d.email.size() <= 254 && d.email.matches('^[^\\s@]+@[^\\s@]+[.][^\\s@]+$')))
+        && (!('appVersion' in d) || (d.appVersion is string && d.appVersion.size() <= 20))
+        && (!('platform' in d) || (d.platform is string && d.platform in ['android', 'ios', 'web']))
+        && (!('device' in d) || (d.device is string && d.device.size() <= 80));
+    }
     match /feedback/{id} {
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['type', 'message', 'itemId', 'itemTitle', 'parts', 'email',
-                                                 'appVersion', 'platform', 'device', 'createdAt', 'uid'])
-        && request.resource.data.keys().hasAll(['type', 'message', 'createdAt', 'uid'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.type in ['idea', 'bug', 'content', 'other']
-        && request.resource.data.message is string
-        && request.resource.data.message.size() > 0
-        && request.resource.data.message.size() <= 2000
-        && request.resource.data.get('itemId', '') is string
-        && request.resource.data.get('itemId', '').size() <= 40
-        && request.resource.data.get('itemId', '').matches('^([a-z]+:[A-Za-z0-9_.#-]+)?$')
-        && request.resource.data.get('itemTitle', '') is string
-        && request.resource.data.get('itemTitle', '').size() <= 160
-        && request.resource.data.get('parts', []) is list
-        && request.resource.data.get('parts', []).size() <= 6
-        && request.resource.data.get('parts', []).hasOnly(['arabic', 'qtext', 'translit', 'translation', 'source', 'text', 'layout', 'other'])
-        && request.resource.data.get('email', '') is string
-        && request.resource.data.get('email', '').size() <= 254
-        && request.resource.data.get('appVersion', '') is string
-        && request.resource.data.get('appVersion', '').size() <= 20
-        && request.resource.data.get('platform', 'web') in ['android', 'ios', 'web']
-        && request.resource.data.get('device', '') is string
-        && request.resource.data.get('device', '').size() <= 80;
+      allow create: if request.auth != null && validFeedback();
       allow read, delete: if request.auth != null && resource.data.uid == request.auth.uid;
       allow update: if false;
     }
