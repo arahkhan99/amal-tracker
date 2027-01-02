@@ -1,0 +1,55 @@
+/* Read → Qurʾān (1 Jan 2027): bookmarks on the chapter, the "All sūrats" link and sheet (views/read.js), the
+   reader's Go to wheels (views/tools/wheel.js, views/tools/quran.js) and the reader turned sideways on a phone. */
+
+/* ---------- bookmarks on the chapter ---------- */
+.rd-qh{font-size:var(--t-foot);font-weight:700;color:var(--mute);margin:20px 4px 8px}
+.rd-qh + .zt-card{margin-top:0}
+.rd-bm{padding:0;gap:4px}
+.rd-bmo{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 0;text-align:left;color:var(--ink)}
+.rd-row .rd-bmo .zt-ico{color:var(--gold-fg)}
+.rd-bmx{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--mute);border-radius:50%;margin-right:-10px}
+.rd-bmx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.rd-bmx:active{background:var(--inset)}
+.rd-bms + .zt-card,.rd-bms + .rd-list{margin-top:12px}
+
+/* ---------- All sūrats ---------- */
+.rd-alls{margin-top:4px}
+.rd-alls .zt-link svg{width:16px;height:16px}
+.sheet .rd-allt{padding:0;margin-top:6px;border-bottom:1px solid var(--line)}
+.sheet .rd-allg{max-height:none;overflow:visible}
+
+/* ---------- Go to: the Juzʾ and Sūrat wheels ---------- */
+.tl-gow{display:flex;gap:12px;margin-top:14px}
+.wh-col{display:flex;flex-direction:column;min-width:0}
+.wh-col:first-child{flex:0 0 28%}
+.wh-col:last-child{flex:1}
+.wh-lb{font-size:var(--t-foot);font-weight:700;color:var(--mute);margin:0 0 6px 4px}
+.wh-box{position:relative;font-size:var(--t-body);--wh-row:2.6em;border-radius:16px;background:var(--inset)}
+.wh:focus-visible + .wh-band,:root[data-theme=dark] .wh:focus-visible + .wh-band{outline:2px solid var(--acc);outline-offset:1px}
+.wh-band{position:absolute;z-index:0;left:6px;right:6px;top:50%;height:var(--wh-row);transform:translateY(-50%);border-radius:12px;background:var(--surface2);box-shadow:0 1px 3px rgba(0,0,0,.1);pointer-events:none}
+.wh{position:relative;z-index:1;height:calc(var(--wh-row) * 5);overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;outline:none;touch-action:pan-y;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 32%,#000 68%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 32%,#000 68%,transparent 100%)}
+.wh::-webkit-scrollbar{display:none}
+.wh-pad{height:calc(var(--wh-row) * 2)}
+.wh-o{height:var(--wh-row);line-height:var(--wh-row);padding:0 14px;scroll-snap-align:center;text-align:center;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+.wh-col:last-child .wh-o{text-align:left}
+.wh-o.on{color:var(--ink);font-weight:700}
+.tl-gopg{display:flex;align-items:center;gap:10px;margin-top:16px}
+.tl-gopg label{font-size:var(--t-sub);font-weight:600;color:var(--ink)}
+.tl-gopg input{width:96px;padding:10px 12px;border-radius:var(--r-s);border:1.5px solid var(--line);font:inherit;font-size:var(--t-sub);background:var(--surface2);color:var(--ink);text-align:center}
+:root[data-theme=dark] .tl-gopg input{background:var(--field)}
+.tl-gopg span{font-size:var(--t-sub);color:var(--mute)}
+
+/* ---------- the reader's Look sheet: Turn sideways for larger text (a phone, native) ---------- */
+.sheet .tl-turns{margin-top:12px}
+.tl-turn{justify-content:space-between;text-align:left}
+.tl-turn > div{flex:1;min-width:0}
+
+/* ---------- a phone turned sideways: the page fills the width (the lines keep their breaks: one size for the whole
+   page, views/tools/quran.js fit) and scrolls top to bottom; the safe areas at the sides are kept clear ---------- */
+.tl-qr.side .tl-qpage{max-width:none}
+.tl-qr.fs.side .tl-qpagewrap{display:block;overflow-y:auto;overscroll-behavior:contain;
+  padding:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 10px) calc(env(safe-area-inset-right,0px) + 12px) calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 16px) calc(env(safe-area-inset-left,0px) + 12px)!important}
+.tl-qr.side:not(.fs) .tl-qpagewrap{padding-left:calc(env(safe-area-inset-left,0px) + 12px);padding-right:calc(env(safe-area-inset-right,0px) + 12px)}
+.tl-qr.fs.side .tl-qtop,.tl-qr.fs.side .tl-qbot{padding-left:calc(env(safe-area-inset-left,0px) + 16px);padding-right:calc(env(safe-area-inset-right,0px) + 16px)}
+:root[data-theme=dark] .wh-band{background:rgba(255,255,255,.08);box-shadow:none}

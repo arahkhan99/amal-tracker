@@ -20,8 +20,8 @@ The user chose **Option A** (a centred column, ~15% larger, with the forest Home
 | `src/views/tools/strings-tools.js` | `TT.pagesOf(a, b, m)` → "Pages 3–4 of 610". |
 | `tests/quran-spread.test.js` (new) | Pairing, ends, odd counts, clamping, stepping, full coverage, and a check against the real indopak15/madani15 data. |
 | `ios/App/App.xcodeproj/project.pbxproj` | `TARGETED_DEVICE_FAMILY = "1,2"` (Debug and Release). |
-| `ios/App/App/Info.plist` | iPhone stays portrait only; `UISupportedInterfaceOrientations~ipad` lists all four orientations (needed for iPad multitasking). |
-| Android | No change. The manifest has no orientation lock (only `configChanges`, so rotation keeps state), so phones already rotate today; Android 16 ignores locks on large screens anyway. |
+| `ios/App/App/Info.plist` | iPhone lists portrait and both landscapes (1 Jan 2027) so the Qurʾān reader can turn; src/orientation.js holds every other screen upright on a phone. `UISupportedInterfaceOrientations~ipad` lists all four orientations (needed for iPad multitasking). |
+| Android | The manifest has no orientation lock (only `configChanges`, so rotation keeps state). Since 1 Jan 2027 src/orientation.js (@capacitor/screen-orientation) locks a phone to portrait except in the Qurʾān reader; tablets are never locked (Android 16 ignores locks on large screens anyway). |
 
 ## Qurʾān on tablets
 - **Portrait:** one page, fitted to both width and screen height (font up to 64px instead of 34px; the 420px page cap is lifted to 760px). The frame hugs the widest line.
