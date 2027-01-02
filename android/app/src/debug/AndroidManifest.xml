@@ -5,5 +5,7 @@
         <activity android:name="com.zad.app.widget.WidgetPreviewActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <!-- Debug only: a test reminder with Snooze (src/debug/java/com/zad/app/widget/SnoozeDebugReceiver.java) -->
         <receiver android:name="com.zad.app.widget.SnoozeDebugReceiver" android:exported="true" />
+        <!-- Debug only: a fake Play age signal for testing (src/debug/java/com/zad/app/AgeDebugReceiver.java) -->
+        <receiver android:name="com.zad.app.AgeDebugReceiver" android:exported="true" />
     </application>
 </manifest>

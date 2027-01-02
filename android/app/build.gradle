@@ -57,6 +57,9 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // Play Age Signals (ZadAgePlugin, src/age.js): the age range Google Play holds, for the US app-store age laws.
+    // 0.0.6 needs minSdk 24 (its AAR manifest; the docs say 23) and Play Store 52.2.25+ (older: an error, nothing shown).
+    implementation "com.google.android.play:age-signals:0.0.6"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

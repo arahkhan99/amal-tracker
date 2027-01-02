@@ -30,6 +30,7 @@ import { currentHijri, calcParts, CALENDARS } from "./hijri.js";
 import { storeCommittee, putMonth, monthId } from "./hijri-committees.js";
 import { reschedule } from "./notify.js";
 import { CONSENT } from "./strings.js";
+import { uploadsBlocked } from "./age.js";
 import { hash, hashDays, joinDays, packBatches, byteSize, newRev, tooBig, yearDocs, trimTools } from "./cloud-docs.js";
 export { hash, hashDays, joinDays, packBatches, byteSize, tooBig, yearDocs, trimTools, TOOL_DAYS, DOC_WARN_BYTES, DOC_MAX_BYTES } from "./cloud-docs.js";
 
@@ -71,8 +72,9 @@ function forgetSeen() { seen = null; fails = 0; retryAt = 0; saveSeen(); }
 
 /** True while this phone has no record of the current terms and data consent. */
 export const needsAnyConsent = () => store.needsDataConsent(S.profile, DATA_CONSENT_VERSION) || store.needsConsent(S.profile, TERMS_VERSION);
-/** Sync is paused while this user's account deletion is under way or unfinished, and while consent is missing. */
-const paused = () => !cloud.user || cloud.deletePending === cloud.user.uid || needsAnyConsent();
+/** Sync is paused while this user's account deletion is under way or unfinished, while consent is missing, and while
+ *  the store says this phone's user is under 13 (age.js: nothing is uploaded then; the data stays on the phone). */
+const paused = () => !cloud.user || cloud.deletePending === cloud.user.uid || needsAnyConsent() || uploadsBlocked();
 
 /** True if the user signed in with Apple. */
 export const isAppleUser = user => !!user?.providerData?.some(p => p?.providerId === APPLE);
@@ -237,6 +239,7 @@ export const givenName = n => (typeof n === "string" ? n.trim().split(/\s+/)[0] 
  */
 export async function signIn({ provider = "google", consent = false } = {}) {
   if (consent !== true) throw Object.assign(new Error("consent required"), { code: "zad/consent-required" });
+  if (uploadsBlocked()) throw Object.assign(new Error("not available"), { code: "zad/age" }); // under 13 (age.js)
   const { auth, a, FirebaseAuthentication } = await firebase();
   signingIn = true;
   try {
@@ -402,6 +405,7 @@ export async function keepAccount() {
  *  keeps it queued in memory and sends it when the connection is back (lost if the app is closed first). */
 export async function sendFeedback(data) {
   if (!cloud.user) throw new Error("not signed in");
+  if (uploadsBlocked()) throw new Error("not available"); // under 13 (age.js)
   const { fs, db } = await firebase();
   return fs.addDoc(fs.collection(db, "feedback"), { ...data, uid: cloud.user.uid, createdAt: fs.serverTimestamp() });
 }

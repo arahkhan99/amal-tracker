@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zad Consumer Health Data Privacy Policy</title>
-<meta name="description" content="How Zad handles consumer health data (excused days), including for Washington, Nevada and Connecticut residents.">
+<meta name="description" content="How Zad handles consumer health data (excused days and reasons for not fasting), including for Washington, Nevada and Connecticut residents.">
 <meta name="theme-color" content="#0F3D2E">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,24 +21,23 @@
 <!--
   Consumer Health Data Privacy Policy, written for the Washington My Health My Data Act (RCW 19.373, esp. .020 and
   .040), Nevada SB 370 (NRS 603A.400 et seq.) and Connecticut's consumer health data provisions (CTDPA as amended).
-  WA requires this policy to be linked prominently from the homepage: it is linked from site/index.html, privacy.html
-  and the footer of every page. Ideally also link it in the app's About list and the consent block (code change, see
-  docs/legal/policy-update-2026-12.md).
-  Must be added to the file list in .github/workflows/pages.yml or it is not deployed.
+  WA requires this policy to be linked prominently from the homepage: it is linked from site/index.html, privacy.html,
+  the footer of every page, the app's consent block and Settings → Privacy & data.
   Draft, not legal advice; published without a lawyer's review (decided 24 Dec 2026).
+  Before publishing: replace "[launch date, 2027]"; check the RAMADAN comments against the fasts log as it ships.
 -->
 <main class="wrap">
   <h1>Consumer Health Data Privacy Policy</h1>
-  <p class="meta">Effective [launch date, 2027] · Last updated 24 December 2026</p>
+  <p class="meta">Effective [launch date, 2027] · Last updated 1 January 2027</p>
 
-  <p class="lead">Zad is a prayer, good-deeds and make-up tracker. It is not a health app, but one feature, excused days, can reveal health information. This page explains exactly what that data is and how it is handled. It is written for the consumer health data laws of Washington State (My Health My Data Act), Nevada and Connecticut, and it applies to everyone who uses Zad, wherever you live.</p>
+  <p class="lead">Zad is a prayer, good-deeds and make-up tracker. It is not a health app, but two things you can record, excused days and the reason a fast was missed, can reveal health information. This page explains exactly what that data is and how it is handled. It is written for the consumer health data laws of Washington State (My Health My Data Act), Nevada and Connecticut, and it applies to everyone who uses Zad, wherever you live.</p>
 
-  <p>This policy adds to our <a href="privacy.html">Privacy Policy</a>, which explains everything else. Zad is made by Abdul Khan, an individual developer in Illinois, United States ("we", "us"). Contact: <a href="mailto:zadapp.team@gmail.com?subject=Health%20data%20request">zadapp.team@gmail.com</a>.</p>
+  <p>This policy adds to our <a href="privacy.html">Privacy Policy</a>, which explains everything else. Zad is made by Abdul Rahman Khan, an individual developer in Illinois, United States ("we", "us"). Contact: <a href="mailto:zadapp.team@gmail.com?subject=Health%20data%20request">zadapp.team@gmail.com</a>.</p>
 
   <div class="card">
     <p><strong>In short</strong></p>
     <ul>
-      <li>The only consumer health data in Zad is the excused days you choose to mark (ḥayḍ or nifās), and what follows from them in the app.</li>
+      <li>The only consumer health data in Zad is what you choose to record: excused days (ḥayḍ or nifās), the reason you give for not fasting when it is illness, ḥayḍ or nifās, and what follows from them in the app.</li>
       <li>It stays on your phone unless you turn on cloud backup and tick a separate box agreeing to back up religious and health information.</li>
       <li>We never sell it, never use it for advertising, and never share it with third parties. Google stores the backup for us as our processor.</li>
       <li>You can stop recording it, export it, and delete it at any time.</li>
@@ -49,8 +48,11 @@
   <div class="table"><table>
     <thead><tr><th>Category</th><th>What it is</th><th>How we use it</th></tr></thead>
     <tbody>
-      <tr><td>Excused days</td><td>The dates you mark as excused (ḥayḍ or nifās), and the start date while "excused mode" is on</td><td>To show your prayer record correctly: prayers on excused days are not counted as missed and don't add to your make-ups, and reading goals pause</td></tr>
-      <tr><td>Records that follow from them</td><td>Prayers shown as "excused", remembrance at prayer time ticked on excused days, Qurʾān reading not counted on excused days, and the excused flag in the summary the widgets read</td><td>To show the same status on your Today screen, progress, widgets and reminders, and to answer voice logging correctly</td></tr>
+      <tr><td>Excused days</td><td>The dates you mark as excused (ḥayḍ or nifās), and the start date while "excused mode" is on</td><td>To show your prayer record correctly: prayers on excused days are not counted as missed and don't add to your make-ups, and goals and reading goals are not counted as missed</td></tr>
+      <!-- RAMADAN: matches docs/plan/ramadan.md s.2 (fastWhy illness | travel | hayd | other; excused mode marks the fast
+           automatically). Delete this row, and the fasts wording above and below, if the fasts log doesn't ship. -->
+      <tr><td>Reasons for not fasting</td><td>In Ramadan, when you log that you did not fast, the reason you pick, where it is illness, ḥayḍ or nifās. While excused mode is on in Ramadan, Zad marks the day's fast this way for you. (Travel or another reason is not health data, but it is kept just as privately.)</td><td>To add the missed fast to your make-ups, and to show your Ramadan record and its summary</td></tr>
+      <tr><td>Records that follow from them</td><td>Prayers shown as "excused", remembrance at prayer time ticked on excused days, Qurʾān reading and goals not counted on excused days, reminders that are not sent on those days, provisions worked out from them (if you turn provisions on), and the excused flag in the summary the widgets read</td><td>To show the same status on your Today screen, progress, goals and widgets, and to schedule reminders correctly</td></tr>
       <tr><td>Inferences</td><td>Excused days can suggest menstruation, recent childbirth or pregnancy. Zad does not try to work out anything about your health, and has no cycle prediction or health analysis</td><td>None. We do not draw or use health inferences</td></tr>
     </tbody>
   </table></div>
@@ -58,38 +60,32 @@
   <p><strong>Where it is kept.</strong> On your phone, in Zad's own storage, by default. Only if you turn on cloud backup and give the consent described below is a copy stored on our behalf in Google Firebase (Cloud Firestore, United States).</p>
 
   <h2 id="sources">2. Sources</h2>
-  <p>All of it comes from you: you mark excused days in the app (on the Today screen, in the log sheet, or by turning on excused mode). We do not get health data from anyone else.</p>
+  <p>All of it comes from you: you mark excused days in the app (on the Today screen, in the log sheet, or by turning on excused mode), and you choose the reason when you log a fast as not kept. We do not get health data from anyone else.</p>
 
   <h2 id="sharing">3. Sharing</h2>
   <p><strong>We do not share consumer health data with any third party or affiliate, and we do not sell it.</strong> We have no affiliates.</p>
-  <p>If you turn on cloud backup, <strong>Google LLC</strong> (Firebase Authentication and Cloud Firestore) stores your backup, including excused days, as our <strong>processor</strong>. Google processes it only on our instructions to provide the backup, under its data processing terms. It is not allowed to use it for its own purposes. That is the only processor that receives consumer health data. Excused days are never included in crash reports or feedback (unless you write about them yourself in a message).</p>
+  <p>If you turn on cloud backup, <strong>Google LLC</strong> (Firebase Authentication and Cloud Firestore) stores your backup, including this data, as our <strong>processor</strong>. Google processes it only on our instructions to provide the backup, under its data processing terms. It is not allowed to use it for its own purposes. That is the only processor that receives consumer health data. It is never included in crash reports or feedback (unless you write about it yourself in a message).</p>
   <p><strong>What you control yourself.</strong> These are not sharing by us, but you should know about them:</p>
   <ul>
     <li><strong>Your phone's own backups</strong> (Android backup to your Google account, iCloud or computer backups) may include Zad's data, under your own account with Google or Apple.</li>
-    <li><strong>Siri.</strong> If you ask Siri to log a prayer on an excused day, Zad's reply says the day is marked as excused, and Siri shows or speaks it. Apple handles Siri requests under its own privacy policy.</li>
-    <li><strong>Your screen.</strong> Widgets, the lock screen, the Now notification and Siri replies may show that a day is excused to anyone who can see or use your phone. Turn on <strong>Settings → Widgets → Show times only</strong> to hide it.</li>
-    <li><strong>Files you export</strong> include your excused days and go wherever you choose.</li>
+    <li><strong>Your screen.</strong> The home-screen widgets can show that a day is excused to anyone who can see them. What shows while the phone is locked (lock-screen widgets, the tile, Control Center, Siri replies and, if your phone hides sensitive notification content, the Now notification) does not say that a day is excused. Turn on <strong>Settings → Reminders &amp; widgets → Show times only</strong> to hide it on the home screen too.</li>
+    <li><strong>Files you export</strong> include this data and go wherever you choose.</li>
   </ul>
 
   <h2 id="consent">4. Your consent</h2>
   <ul>
-    <li><strong>On your phone:</strong> recording excused days is your choice. Zad works without them, and you can turn the feature off with <strong>Settings → Excused days</strong>. Data on your phone does not reach us.</li>
-    <li><strong>Cloud backup:</strong> before you sign in, Zad shows what will be stored (including excused days), that it is stored on Google Firebase in the US and linked to your account, and that you can export or delete it. It asks you to tick a separate, unticked box: "I agree that Zad may store this, including religious and health information". Nothing is uploaded until you tick it and sign in. This consent is separate from accepting the Terms. Zad records the version and time of your consent.</li>
+    <li><strong>On your phone:</strong> recording excused days, and giving a reason for a missed fast, is your choice. Zad works without excused days, and you can turn the feature off with <strong>Settings → Prayers &amp; tracking → Excused days</strong>. Data on your phone does not reach us.</li>
+    <li><strong>Cloud backup:</strong> before you sign in, Zad shows what will be stored (including excused days), that it is stored on Google Firebase in the US and linked to your account, and how to export it, or withdraw and delete it. It links this policy. It asks you to tick a separate, unticked box: "I agree that Zad may store this, including religious and health information". Nothing is uploaded until you tick it and sign in. This consent is separate from accepting the Terms. Zad records the version and time of your consent.</li>
     <li><strong>Sharing:</strong> we do not share consumer health data. If we ever wanted to, we would first ask for your separate consent, as the law requires.</li>
-    <li><strong>Withdrawing consent:</strong> use <strong>Settings → Delete my account</strong>, or email us. We then stop processing your consumer health data in the cloud and delete it (see section 6). Signing out stops new uploads but keeps the existing cloud copy until you delete it.</li>
+    <li><strong>Withdrawing consent:</strong> use <strong>Settings → Privacy &amp; data → Delete account and data</strong>, or email us. We then stop processing your consumer health data in the cloud and delete it (see section 6). Signing out stops new uploads but keeps the existing cloud copy until you delete it.</li>
   </ul>
-  <!-- LAWYER: (1) is one checkbox covering both religious and health data specific enough for WA RCW 19.373.030 and
-       CT? (2) is local-only recording "collection" by us (RCW 19.373.010 "collect" includes "process ... in any manner")?
-       If yes, a just-in-time notice/consent when excused days are first used may be needed (code change). (3) WA
-       requires the consent request to disclose how to withdraw: the in-app text says "You can export or delete
-       everything at any time" - confirm that is enough or add "Settings → Delete my account". -->
 
   <h2 id="rights">5. Your rights</h2>
   <p>Whatever state or country you live in, you can:</p>
   <ul>
-    <li><strong>Confirm and access:</strong> ask whether we collect, share or sell your consumer health data, and get a copy of it, together with a list of all third parties and affiliates it has been shared with or sold to, and how to contact them. (Our answer today: we have shared it with none, and sold it to none. Google holds the backup as our processor.) You can also see and export everything yourself with <strong>Settings → Back up to a file</strong> or <strong>Export my data</strong>.</li>
+    <li><strong>Confirm and access:</strong> ask whether we collect, share or sell your consumer health data, and get a copy of it, together with a list of all third parties and affiliates it has been shared with or sold to, and how to contact them. (Our answer today: we have shared it with none, and sold it to none. Google holds the backup as our processor.) You can also see and export everything yourself with <strong>Back up to a file</strong> or <strong>Export my data</strong> in Settings → Privacy &amp; data.</li>
     <li><strong>Withdraw consent</strong> at any time, as explained in section 4.</li>
-    <li><strong>Delete</strong> your consumer health data: delete individual excused days in the app; delete everything in the cloud with <strong>Settings → Delete my account</strong>; delete everything on the phone with <strong>Settings → Reset all data</strong> or by uninstalling. When we delete your data, our processor deletes it too, including from its backups (see section 6).</li>
+    <li><strong>Delete</strong> your consumer health data: change or delete individual days in the app; delete everything in the cloud with <strong>Delete account and data</strong>; delete everything on the phone with <strong>Reset all data</strong> (both in Settings → Privacy &amp; data) or by uninstalling. When we delete your data, our processor deletes it too, including from its backups (see section 6).</li>
     <li><strong>Correct</strong> it by editing the day in the app.</li>
     <li><strong>Not be discriminated against</strong> for using these rights. Zad is free and works the same whether or not you use excused days or cloud backup.</li>
   </ul>
@@ -103,7 +99,7 @@
     <li>An authorised agent can make a request for you. We may ask for proof that you authorised them.</li>
   </ol>
   <p><strong>Appeal.</strong> If we decline your request, you can appeal by replying to our answer with "Appeal" in the subject, within a reasonable time. We will answer the appeal in writing within 45 days and explain the reasons for our decision. If we deny your appeal, you can contact your state attorney general, for example the <a href="https://www.atg.wa.gov/file-complaint">Washington State Attorney General</a>, the <a href="https://ag.nv.gov/Complaints/File_Complaint/">Nevada Attorney General</a> or the <a href="https://portal.ct.gov/ag/consumer-issues/file-a-consumer-complaint">Connecticut Attorney General</a>.</p>
-  <!-- LAWYER: verify the attorney-general complaint links and the free-request limits before publishing. -->
+  <!-- Check the three attorney-general links load on publish day. -->
 
   <h2 id="security">7. How we protect it</h2>
   <p>Only the developer can access Zad's Firebase project, and only when needed to help you or keep the service secure. Database rules let each signed-in account read only its own backup. Data travels over encrypted connections and Google encrypts stored data. We do not use geofences around health care places, and we do not sell consumer health data.</p>

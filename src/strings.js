@@ -1354,6 +1354,17 @@ export const CONSENT = {
   crashYes: "Yes, send crash reports", crashNo: "No thanks",
 };
 
+/* ---------- AGE: the store's age range (src/age.js, views/age-gate.js; phone apps only) ----------
+   Shown only when the store says the person is under 13, or 13-17 with a parent's approval pending or declined.
+   Keep it short and kind: no ages asked, nothing to explain. */
+export const AGE = {
+  childTitle: "Zad is for ages 13 and up",
+  childBody: "Nothing on this phone has been deleted, and nothing is sent from it.",
+  parentTitle: "A parent needs to approve Zad",
+  parentBody: { pending: "Ask a parent to approve Zad in Google Family Link.", declined: "A parent hasn't approved this version of Zad in Google Family Link." },
+  check: "Check again", checking: "Checking…", same: "Nothing has changed yet.",
+};
+
 export const STR = {
   APP, NAV, COMMON, PRAYER_NAME, STATUS, STATUS_SHORT, STATUS_HELP, STATUS_EXTRA, WITR_STATUS,
   MADHHAB_NAME, MADHHAB_SUMMARY, MADHHAB_UI, ASR_LABEL, ASR_UI, TIER, WITR_TAG, WITR_UI, SUNNAH_NAME, SUNNAH_UI, MEASURE,

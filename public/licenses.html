@@ -27,7 +27,7 @@
 -->
 <main class="wrap">
   <h1>Credits and licences</h1>
-  <p class="meta">Last updated 24 December 2026</p>
+  <p class="meta">Last updated 1 January 2027</p>
 
   <p class="lead">Zad is built on the generous work of others. With gratitude, these are the sources, fonts and software included in the app, and the licences they are used under. The Qurʾān is the word of Allah and belongs to no one; the rights below are in particular digital texts, layouts, fonts and translations.</p>
 
@@ -41,12 +41,13 @@
       <tr><td>Amiri Quran font (Uthmani fallback)</td><td><a href="https://github.com/aliftype/amiri">The Amiri Project Authors</a></td><td><a href="https://openfontlicense.org/open-font-license-official-text/">SIL Open Font License 1.1</a></td></tr>
       <tr><td>Sūrah names, juzʾ, manzil, ḥizb, rukūʿ and sajdah positions</td><td><a href="https://tanzil.net">Tanzil Project, tanzil.net</a> (Qurʾān metadata). Adapted (reformatted) for Zad.</td><td><a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons Attribution 3.0</a></td></tr>
       <tr><td>13-line IndoPak page and line layout (Taj Company, layout 313)</td><td><a href="https://qul.tarteel.ai">Quranic Universal Library (QUL), Tarteel</a>; words from DigitalKhatt</td><td>Used with credit to QUL</td></tr>
-      <tr><td>English translation: Marmaduke Pickthall, <i>The Meaning of the Glorious Koran</i> (1930)</td><td>Transcription on <a href="https://en.wikisource.org/wiki/The_Meaning_of_the_Glorious_Koran_(1930)">English Wikisource</a> (sūrahs 1–7 and 39–114); sūrahs 8–38 transcribed for Zad from scans of the 1930 print (<a href="https://archive.org/details/in.ernet.dli.2015.216140">Internet Archive</a> / <a href="https://commons.wikimedia.org/wiki/File:The_Meaning_of_the_Glorious_Koran_(1930).pdf">Wikimedia Commons</a>, checked against a <a href="https://archive.org/details/meaningofgloriou0000unse_l1d9">second copy</a>)</td><td>Public domain (published 1930)</td></tr>
+      <tr><td>English translation: Marmaduke Pickthall, <i>The Meaning of the Glorious Koran</i> (1930)</td><td>Transcription on <a href="https://en.wikisource.org/wiki/The_Meaning_of_the_Glorious_Koran_(1930)">English Wikisource</a> (sūrahs 1–5 and 39–114); sūrahs 6–38 transcribed for Zad from scans of the 1930 print (<a href="https://archive.org/details/in.ernet.dli.2015.216140">Internet Archive</a> / <a href="https://commons.wikimedia.org/wiki/File:The_Meaning_of_the_Glorious_Koran_(1930).pdf">Wikimedia Commons</a>, checked against a <a href="https://archive.org/details/meaningofgloriou0000unse_l1d9">second copy</a>)</td><td>Public domain (published 1930; the translator died in 1936)</td></tr>
       <tr><td>Reference layouts used to check page breaks (not included)</td><td><a href="https://qul.tarteel.ai">Tarteel / QUL</a></td><td>—</td></tr>
     </tbody>
   </table></div>
-  <!-- Developer: the 13-line layout needs QUL's permission before the public release (no licence is stated on QUL;
-       request drafted in docs/permission-request-qul.md); hide it in the store build if there is no answer by then.
+  <!-- Developer (1 Jan 2027): the 13-line layout still has no permission from QUL (no licence is stated on QUL; the
+       request in docs/permission-request-qul.md is a draft and has not been sent). Send it now; if there is no written
+       yes before the store build, hide the 13-line mushaf (mushafs.json available:false) and delete the row above.
        No Tanzil translation text ships since 24 Dec 2026 (Pickthall 6–38 is from the 1930 print). Tanzil's Qurʾān
        *text* is not used (DigitalKhatt text is); Tanzil metadata is CC BY 3.0. -->
 
@@ -73,7 +74,7 @@
     <thead><tr><th>Component</th><th>Copyright</th><th>Licence</th></tr></thead>
     <tbody>
       <tr><td>Adhan (prayer-time calculation)</td><td>© 2016 Batoul Apps</td><td>MIT</td></tr>
-      <tr><td>Capacitor (app runtime and plugins)</td><td>© 2017–present Drifty Co. (Ionic)</td><td>MIT</td></tr>
+      <tr><td>Capacitor (app runtime, and the App, Filesystem, Geolocation, Haptics, Local Notifications, Share, Splash Screen and Status Bar plugins)</td><td>© 2017–present Drifty Co. (Ionic); Capacitor Synapse © 2025 Ionic</td><td>MIT</td></tr>
       <tr><td>Capacitor Biometric Auth</td><td>© 2020–present Aparajita Fishman</td><td>MIT</td></tr>
       <tr><td>Capacitor Firebase Authentication and Crashlytics plugins</td><td>© 2022 Robin Genz</td><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></td></tr>
       <tr><td>Firebase JavaScript, Android and Apple SDKs</td><td>© Google LLC</td><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></td></tr>
@@ -82,7 +83,7 @@
   </table></div>
 
   <h2 id="mit">MIT License</h2>
-  <p>This licence applies to DigitalKhatt (© 2020–present DigitalKhatt contributors), Adhan (© 2016 Batoul Apps), Capacitor (© 2017–present Drifty Co.) and Capacitor Biometric Auth (© 2020–present Aparajita Fishman), each with its own copyright notice as listed above.</p>
+  <p>This licence applies to DigitalKhatt (© 2020–present DigitalKhatt contributors), Adhan (© 2016 Batoul Apps), Capacitor (© 2017–present Drifty Co.), Capacitor Synapse (© 2025 Ionic) and Capacitor Biometric Auth (© 2020–present Aparajita Fishman), each with its own copyright notice as listed above.</p>
   <div class="card">
     <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
     <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
@@ -91,7 +92,7 @@
 
   <h2 id="other">Other content</h2>
   <p>Adhkar, duʿāʾs and ḥadīth texts come from the classical sources named with each item in the app. The English wording, explanations and transliteration were written for Zad unless a source is named. If you think we have used something without the right permission or credit, please email <a href="mailto:zadapp.team@gmail.com?subject=Credits">zadapp.team@gmail.com</a> and we will put it right.</p>
-  <p>Zad's own name, logo, design and writing are © Abdul Khan. See the <a href="terms.html">Terms of Use</a>.</p>
+  <p>Zad's own name, logo, design and writing are © Abdul Rahman Khan. See the <a href="terms.html">Terms of Use</a>.</p>
 </main>
 
 <footer class="foot"><div class="wrap">

@@ -14,6 +14,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ZadTextPlugin.class);
         // Local plugin: the volume buttons count in the tasbīḥ counter, only while it is open (dispatchKeyEvent)
         registerPlugin(ZadVolumePlugin.class);
+        // Local plugin: the age range Google Play holds (Play Age Signals), for src/age.js
+        registerPlugin(ZadAgePlugin.class);
         forgetHandledLaunch(savedInstanceState);
         super.onCreate(savedInstanceState);
     }
