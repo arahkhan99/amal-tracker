@@ -6,8 +6,8 @@
 import { S, UI, A, $, $$, NOW, onRender, commit, toast, openSheet, closeSheet, replaceState, glossBtn, systemIsDark } from "../app.js";
 import * as store from "../store.js";
 import { PRAYERS, esc, dkey, addDays, fmt12 } from "../util.js";
-import { METHODS, METHOD_SHORT, FALLBACK_LOCATION, timesFor } from "../times.js";
-import { isNative, pageUrl, currentPosition, cityName, searchCity, saveFile, pickFile, biometryAvailable, authenticate, requestNotifications } from "../platform.js";
+import { METHODS, METHOD_SHORT, FALLBACK_LOCATION, timesFor, hijriNowLabel, HIGH_LAT_RULES, HIGH_LAT_FROM, highLatOf } from "../times.js";
+import { isNative, pageUrl, currentPosition, cityName, searchCity, saveFile, pickFile, biometryAvailable, authenticate, requestNotifications, notificationsGranted } from "../platform.js";
 import { refreshWidgets, addTile } from "../widget-bridge.js";
 import { cloud, signIn, signOut, sync, deleteAccount, keepAccount } from "../cloud.js";
 import { signInSheetHtml, consentTicked, signInError } from "./consent.js"; // also registers A.consentSheet (c3)
@@ -145,6 +145,11 @@ A.toggle = async k => {
   }
   S.settings[k] = on;
   commit();
+  if (on && isNative() && REMINDER_KEYS.includes(k) && !(await notificationsGranted())) {
+    notifAllowed = await requestNotifications();
+    renderSettings();
+    if (notifAllowed) reschedule(S); else toast(X.notifDenied);
+  }
 };
 /* Crash reports are opt-in and per phone: only store.crashChoice() === true is on (undefined = not asked = off). The
  * answer is kept on this phone, never in S, so it is never synced or restored to another phone; see src/crash.js */
@@ -284,6 +289,12 @@ A.pickCity = i => { S.settings.location = { ...found[i], source: "city" }; close
 A.methodSheet = () => openSheet(`<h3>${esc(T.method)}</h3><p>${esc(T.methodLead)}</p><div class="opts">
   ${Object.entries(METHODS).map(([k, v]) => `<button class="opt ${S.settings.method === k ? "sel" : ""}" onclick="A.setMethod('${k}')"><div><b>${esc(v)}</b></div></button>`).join("")}</div>`);
 A.setMethod = k => { S.settings.method = k; S.settings.methodChosen = true; closeSheet(); commit(); toast(ASR_UI.updated); };
+/* High latitudes (review A2): how Fajr and ʿIshāʾ are set when the twilight stays all night (times.js HIGH_LAT_RULES).
+   The row shows only for a location further than HIGH_LAT_FROM from the equator. */
+const highLatShown = () => Math.abs(+(S.settings.location || FALLBACK_LOCATION).lat) > HIGH_LAT_FROM;
+A.highLatSheet = () => openSheet(`<h3>${esc(T.highLat)}</h3><p>${esc(T.highLatLead)}</p><div class="opts">
+  ${HIGH_LAT_RULES.map(k => `<button class="opt ${highLatOf(S.settings) === k ? "sel" : ""}" onclick="A.setHighLat('${k}')"><div><b>${esc(T.highLatOpts[k])}</b>${T.highLatSubs[k] ? `<small>${esc(T.highLatSubs[k])}</small>` : ""}</div></button>`).join("")}</div>`);
+A.setHighLat = k => { if (!HIGH_LAT_RULES.includes(k)) return; S.settings.highLat = k; closeSheet(); commit(); toast(ASR_UI.updated); };
 A.asrSheet = () => openSheet(`<h3>${esc(ASR_UI.title)}</h3><p>${esc(ASR_UI.lead)}</p><div class="opts">
   <button class="opt ${S.settings.asr === "shafi" ? "sel" : ""}" onclick="A.setAsrOpt('shafi')"><div><b>${esc(ASR_UI.standard)}</b><small>${esc(ASR_UI.standardSub)}</small></div></button>
   <button class="opt ${S.settings.asr === "hanafi" ? "sel" : ""}" onclick="A.setAsrOpt('hanafi')"><div><b>${esc(ASR_UI.hanafi)}</b><small>${esc(ASR_UI.hanafiSub)}</small></div></button></div>
@@ -320,19 +331,18 @@ A.hijriSheet = (fetch = true) => {
   const editor = h.method === "committee" && cloud.user && hijriEditors[h.committee];
   openSheet(`<div id="hijriSheetMark"></div><div class="sheet-head"><h3>${esc(H.title)}</h3><button class="link-btn" onclick="A.closeSheet()">${esc(COMMON.done)}</button></div>
     <p>${esc(H.lead)}</p>
-    <p class="follow"><i></i>${esc(H.today)} · <b>${esc(hijriLabel(new Date()))}</b></p>
+    <p class="follow"><i></i>${esc(H.today)} · <b>${esc(hijriNowLabel(new Date(), S.settings))}</b></p>
     <h4 class="hj-h">${esc(H.calcGroup)}</h4><div class="opts" role="radiogroup" aria-label="${esc(H.calcGroup)}" style="margin-top:8px">${calcs.join("")}</div>
     <h4 class="hj-h">${esc(H.committeeGroup)}</h4><div class="opts" role="radiogroup" aria-label="${esc(H.committeeGroup)}" style="margin-top:8px">${coms.join("")}</div>
-    ${h.method === "committee" && !cloud.user ? `<p class="note">${esc(H.needSignIn)}</p>` : ""}
     ${editor ? `<div class="cta"><button class="btn ghost" onclick="A.hijriEditorSheet()">${esc(H.editorRow)}</button></div>` : ""}
     <h4 class="hj-h">${esc(H.adjustTitle)}</h4><div class="seg" role="group" aria-label="${esc(H.adjustTitle)}" style="margin:8px 0 0">${adj}</div>
     <p class="note">${esc(H.adjustNote)}</p>`);
   $("#sheet").querySelectorAll(".hj-h").forEach(e => { e.style.cssText = "margin:18px 0 0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)"; });
-  if (fetch && h.method === "committee" && cloud.user) refreshHijriCommittee(h.committee).then(ok => { if (ok && $("#hijriSheetMark")) A.hijriSheet(false); });
+  if (fetch && h.method === "committee") refreshHijriCommittee(h.committee).then(ok => { if (ok && $("#hijriSheetMark")) A.hijriSheet(false); });
 };
 function saveHijri(patch) { S.settings.hijri = normalizeHijri({ ...currentHijri(), ...patch }); commit(); A.hijriSheet(false); }
 A.setHijri = m => saveHijri({ method: m });
-A.setHijriCommittee = id => { saveHijri({ method: "committee", committee: id }); if (cloud.user) refreshHijriCommittee(id).then(ok => { if (ok && $("#hijriSheetMark")) A.hijriSheet(false); }); };
+A.setHijriCommittee = id => { saveHijri({ method: "committee", committee: id }); refreshHijriCommittee(id).then(ok => { if (ok && $("#hijriSheetMark")) A.hijriSheet(false); }); };
 A.setHijriAdjust = n => saveHijri({ adjust: n });
 
 /* Editors only: "Update this month's start" */
@@ -562,7 +572,23 @@ A.exactAlarms = async () => {
   renderSettings(); reschedule(S);
   toast(exactAllowed ? T.exactOn : T.exactStillOff);
 };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshExact(); });
+/* Notification permission (review C4): the reschedule never asks (it used to, on every reschedule on Android 13+);
+   set-up asks once, then the Reminders page shows "Notifications are off" while a reminder is on, and asks on a tap. */
+let notifAllowed = null;
+async function refreshNotif() {
+  if (!isNative()) return;
+  let v;
+  try { v = await notificationsGranted(); } catch (e) { return; } // (an older platform module in tests)
+  if (v !== notifAllowed) { notifAllowed = v; renderSettings(); }
+}
+A.notifAllow = async () => {
+  notifAllowed = await requestNotifications();
+  renderSettings();
+  if (notifAllowed) reschedule(S); else toast(X.notifDenied);
+};
+/** The reminder switches: turning one on asks for notifications when they aren't allowed yet (the user's own tap). */
+const REMINDER_KEYS = ["preQada", "prayerAlerts", "evening", "seerahNotify", "makeupNudge"];
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshExact(); refreshNotif(); } });
 
 /* ---------- sunnah page ---------- */
 const TIER_ORDER = ["muakkadah", "raghibah", "nafilahMuakkadah", "ghayr", "nafl"];
@@ -680,6 +706,7 @@ function timesPage() {
     ...(loc?.source === "gps" ? [switchRow({ icon: "refresh", tone: "green", title: TRAVEL.row, sub: TRAVEL.rowSub, key: "autoLocation", on: st.autoLocation !== false })]
       : loc?.source === "unknown" ? [navRow({ icon: "refresh", tone: "green", title: TRAVEL.row, sub: TRAVEL.unknownHint, onclick: "A.locationSheet()" })] : []),
     navRow({ icon: "compass", tone: "green", title: T.method, value: METHOD_SHORT[st.method] || st.method, onclick: "A.methodSheet()" }),
+    ...(highLatShown() ? [navRow({ icon: "moon", tone: "green", title: T.highLat, value: T.highLatOpts[highLatOf(st)], onclick: "A.highLatSheet()", id: "highLatRow" })] : []),
     // the madhhab sets ʿAsr (store.setMadhhab); the sheet also has ʿAsr on its own, for a different time
     navRow({ icon: "book", tone: "green", title: X.madhhabAsr, sub: `${ASR_UI.title} · ${asrName(st)}`, value: info.name, onclick: "A.madhhabSheet()", id: "madhhabRow" }),
     navRow({ icon: "calendar", tone: "green", title: H.title, value: hijriSummary(), onclick: "A.hijriSheet()" }),
@@ -714,7 +741,9 @@ function remindersPage() {
   const lead = [5, 10, 15, 30].map(x => `<button class="${+st.leadMin === x ? "on" : ""}" aria-pressed="${+st.leadMin === x}" onclick="A.setLead(${x})">${esc(COMMON.minutes(x))}</button>`).join("");
   const plat = Capacitor.getPlatform(), widgets = plat === "android" || plat === "ios";
   // the two headings only when there are widget settings too (the page title says Reminders already)
+  const anyOn = st.preQada || st.prayerAlerts || st.evening || st.seerahNotify !== false || (feat.isOn(S, "makeups") && st.makeupNudge !== false);
   const g = [group(widgets ? T.groups.reminders : "", [
+    ...(notifAllowed === false && anyOn ? [navRow({ icon: "bell", title: T.notifOffTitle, sub: T.notifOffSub, onclick: "A.notifAllow()", id: "notifOffRow" })] : []),
     switchRow({ icon: "bell", title: T.preQada, sub: st.preQada ? T.preQadaMin(st.leadMin) : T.preQadaSub, key: "preQada", on: !!st.preQada, extra: st.preQada ? `<div class="leadseg"><div class="seg" role="group">${lead}</div></div>` : "" }),
     ...(feat.isOn(S, "makeups") ? [switchRow({ icon: "refresh", title: T.makeupNudge, sub: T.makeupNudgeSub, key: "makeupNudge", on: st.makeupNudge !== false })] : []),
     switchRow({ icon: "sunrise", title: T.prayerAlerts, key: "prayerAlerts", on: !!st.prayerAlerts }),
@@ -788,5 +817,6 @@ function renderSettings() {
   root.innerHTML = `<div class="settings">${PAGES[page] ? PAGES[page]() : page === "plus" ? plusPage({ head }) : HELP_PAGES.includes(page) ? helpPage(page, { head, group, navRow }) : mainPage()}</div>`;
   $("#screen").scrollTop = y;
   if (exactAllowed === null) refreshExact();
+  if (notifAllowed === null) refreshNotif();
 }
 onRender(() => { if (UI.view !== "settings") { page = "main"; backTo = ""; } renderSettings(); maybeAsk(); });

@@ -21,7 +21,11 @@ function load() {
   try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}") || {}; } catch (e) { cache = {}; }
   return cache;
 }
-function save() { try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* offline cache is best effort */ } }
+// Bumped on every change to the cache, so a label cached by the caller (Home's Hijri date) knows to redo it (review A3)
+let rev = 0;
+/** A number that changes whenever a committee's cached months change. */
+export const committeeRev = () => rev;
+function save() { rev++; try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* offline cache is best effort */ } }
 /** For tests: forget the in-memory copy so the next read goes back to localStorage. */
 export function resetCommitteeCache() { cache = null; }
 
@@ -96,7 +100,9 @@ export function committeeParts(data, g, calc) {
     // A missing month in between: fall through to the calculated fallback
   }
   const offset = Number.isInteger(data.offset) ? data.offset : startOffset((prev || list[0]).start, calc);
-  const near = prev && g - prev.start >= 0 && g - prev.start <= 29;
+  // Days 1-29 after the latest start are the committee's own; day 30 (or the next month's 1st) is only predicted
+  // until its decision comes, so it isn't labelled as the committee's (review A18: was <= 29)
+  const near = prev && g - prev.start >= 0 && g - prev.start <= 28;
   return { ...calc(g + offset), source: near ? "committee" : "fallback" };
 }
 

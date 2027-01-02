@@ -80,13 +80,16 @@ export function actionTypes() {
     { id: ACTION_TYPES.f, actions: [ontime] },
     { id: ACTION_TYPES.pre, actions: [ontime] },
     { id: ACTION_TYPES.j, actions: [jum, zuhr] },
+    // the make-up nudge (no buttons): a type only for its hidden-preview text (review B3)
+    { id: NUDGE_TYPE, actions: [] },
   ];
   for (const min of SNOOZE_MINS) {
     const snooze = btn("snooze", NOTIFY_ACTION.snooze(min)), t = snoozeTypes(min);
     out.push({ id: t.ms, actions: [cong, ontime, snooze] }, { id: t.fs, actions: [ontime, snooze] }, { id: t.pres, actions: [ontime, snooze] },
       { id: t.js, actions: [jum, zuhr, snooze] });
   }
-  return out;
+  // iOS, previews hidden on the lock screen: a neutral line instead of the text (the title is hidden too)
+  return out.map(x => ({ ...x, iosHiddenPreviewsBodyPlaceholder: NOTIFY.pubBody }));
 }
 /** The action type for a prayer-time notification: sisters get On time only (Jumuʿah: pluginNotification, n.jumuah). */
 export const actionTypeFor = S => (genderOf(S) === "f" ? ACTION_TYPES.f : ACTION_TYPES.m);
@@ -134,11 +137,17 @@ export const canSnooze = (at, end, min = SNOOZE.min) => +at + min * 60000 <= +en
  * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId), 7000+ personal goals,
  * 8500+ the tasbīḥ reminder (tasbihReminders).
  * 8000-8399 Ramadan (ramadanReminders). On iOS the soonest 60 are kept, so the nearer days always win.
+ * 3990 "Open Zad to keep your reminders coming" (keepComing, added by the schedule after the last one).
+ * The plan starts with yesterday (review A1): rescheduled between midnight and Fajr, last night's ʿIshāʾ still has its
+ * "ends in 15 min" (and, at high latitudes, even its prayer-time reminder after midnight). The prayer ids are
+ * 1000 / 2000 / 5000 + slot * 10 + the prayer's index, slot 0 = today … 6, and 7 = yesterday (so at most 1074, 2074, 5074).
  */
 export function planNotifications(S, now = new Date()) {
   const st = S.settings, out = [], jumuah = st.jumuah !== false, min = snoozeMinOf(st), since = S.excusedMode?.since, rOn = ramadanOn(S);
-  for (let i = 0; i < DAYS_AHEAD; i++) {
-    const date = addDays(now, i);
+  // excused now (today flagged, or excused mode on): last night's ʿIshāʾ gets no reminder either
+  const excusedNow = !!getDay(S, dkey(now)).excused || (!!since && dkey(now) >= since);
+  for (let i = excusedNow ? 0 : -1; i < DAYS_AHEAD; i++) {
+    const date = addDays(now, i), slot = i < 0 ? DAYS_AHEAD : i; // yesterday takes the slot after the last day
     const t = timesFor(date, st);
     const day = getDay(S, dkey(date));
     const statusIn = p => statusOf(day, p) || (since && dkey(date) >= since ? "excused" : null);
@@ -154,15 +163,19 @@ export function planNotifications(S, now = new Date()) {
       if (st.prayerAlerts && t[p] > now && !logged) {
         // p / date: what the notification's buttons log (actionTypeFor)
         const log = { p, date: dkey(date) }, more = { log, ...snz, snooze: canSnooze(t[p], end, min) };
-        if (p === "Isha") out.push({ id: 1000 + i * 10 + pi, at: t[p], title: NOTIFY.begunTitle(name), body: NOTIFY.bestBeforeBody(fmt12(ishaBestBefore(date, st))), ...more });
-        else out.push({ id: 1000 + i * 10 + pi, at: t[p], title: NOTIFY.prayerTitle(name), body: NOTIFY.prayerBody(name), ...more });
+        // ʿIshāʾ says when it is best prayed by, unless there is no such time (high latitudes in summer: review A10)
+        const best = p === "Isha" ? ishaBestBefore(date, st) : null;
+        if (best) out.push({ id: 1000 + slot * 10 + pi, at: t[p], title: NOTIFY.begunTitle(name), body: NOTIFY.bestBeforeBody(fmt12(best)), ...more });
+        else if (p === "Isha") out.push({ id: 1000 + slot * 10 + pi, at: t[p], title: NOTIFY.begunTitle(name), body: NOTIFY.prayerBody(name), ...more });
+        else out.push({ id: 1000 + slot * 10 + pi, at: t[p], title: NOTIFY.prayerTitle(name), body: NOTIFY.prayerBody(name), ...more });
       }
       if (st.preQada && !logged) {
         const at = new Date(end.getTime() - st.leadMin * 60000);
         // prayer: which prayer it is about (reminderMap) and what its On time logs (the same for brothers and sisters:
         // no Jamāʿah near the end; on Jumuʿah, Jumuʿah and Prayed Zuhr). Snoozed, its title counts the minutes left
-        // again ("ends in {m} min", filled in on the phone at the tap).
-        if (at > now) out.push({ id: 2000 + i * 10 + pi, at, title: NOTIFY.preTitle(name, st.leadMin), body: NOTIFY.preBody(name), prayer: { p, date: dkey(date) },
+        // again ("ends in {m} min", filled in on the phone at the tap). Never before the prayer begins (a window
+        // shorter than the lead time, at high latitudes in summer).
+        if (at > now && at > t[p]) out.push({ id: 2000 + slot * 10 + pi, at, title: NOTIFY.preTitle(name, st.leadMin), body: NOTIFY.preBody(name), prayer: { p, date: dkey(date) },
           ...snz, snooze: canSnooze(at, end, min), snoozeTitle: NOTIFY.preTitle(name, "{m}") });
       }
       // Make-up nudge: a prayer logged as Missed can still be marked Made up until the next Fajr
@@ -170,10 +183,12 @@ export function planNotifications(S, now = new Date()) {
         const deadline = madeUpDeadline(date, st);
         const nine = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 21, 0);
         const at = new Date(Math.max(nine.getTime(), end.getTime() + 15 * 60000));
+        // pub: what a locked screen shows instead (review B3: "Still time to make up ʿAsr" says a prayer was missed)
         if (at > now && at < new Date(deadline.getTime() - 30 * 60000))
-          out.push({ id: 5000 + i * 10 + pi, at, title: NOTIFY.nudgeTitle(name), body: NOTIFY.nudgeBody(name, fmt12(deadline)) });
+          out.push({ id: 5000 + slot * 10 + pi, at, title: NOTIFY.nudgeTitle(name), body: NOTIFY.nudgeBody(name, fmt12(deadline)), pub: { title: NOTIFY.pubTitle, body: NOTIFY.pubBody } });
       }
     });
+    if (i < 0) continue; // yesterday: only last night's prayer reminders (its check-in and sīrah moment are past)
     const rm = rOn ? ramadanInfo(date) : null;
     if (st.evening) {
       const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 21, 30);
@@ -284,10 +299,25 @@ export function snoozeSlots(S, now = new Date()) {
 
 /**
  * Of the pending notifications, the snoozed reminders a reschedule keeps: their prayer is still unlogged and its window
- * open (the slot's id, day and prayer all match, so an id reused 50 days on can't pass). Everything else is cancelled.
+ * open (the slot's id, day and prayer all match, so an id reused 50 days on can't pass), and their kind of reminder is
+ * still on (review A15: extra.kind "prayer" needs prayerAlerts, "pre" needs preQada; one made before kinds were
+ * recorded needs either). Everything else is cancelled.
  */
-export function snoozesToKeep(pending, slots) {
-  return (pending || []).filter(n => isSnoozeId(n?.id) && slots.some(s => s.id === n.id && s.date === n.extra?.date && s.p === n.extra?.p));
+export function snoozesToKeep(pending, slots, settings = null) {
+  const on = k => !settings || (k === "prayer" ? !!settings.prayerAlerts : k === "pre" ? !!settings.preQada : !!(settings.prayerAlerts || settings.preQada));
+  return (pending || []).filter(n => isSnoozeId(n?.id) && slots.some(s => s.id === n.id && s.date === n.extra?.date && s.p === n.extra?.p) && on(n.extra?.kind));
+}
+
+/**
+ * Review A13: the reminders are planned a week ahead (iOS keeps only the soonest 60, about 4–5 days), so they would
+ * stop without a word if Zad isn't opened. One quiet note after the last one asks to open Zad (id 3990). Null when
+ * there is nothing planned. On Android it goes to the quiet channel (zad_quiet, made natively); on iOS it is passive.
+ */
+export const KEEP_COMING_ID = 3990;
+export function keepComing(list) {
+  const last = (list || []).reduce((m, n) => (!m || n.at > m.at ? n : m), null);
+  if (!last) return null;
+  return { id: KEEP_COMING_ID, at: new Date(+last.at + 10 * 60000), title: NOTIFY.keepTitle, body: NOTIFY.keepBody, quiet: true };
 }
 
 /**
@@ -296,13 +326,25 @@ export function snoozesToKeep(pending, slots) {
  * reminder's length (n.min, snoozeTypes). Jumuʿah (n.jumuah, either reminder, brother or sister): Jumuʿah and
  * Prayed Zuhr, with Snooze while one fits, and the same two once none fits (alt).
  */
+/*
+ * Android channels (review C5): the prayer reminders (both kinds, and their snoozed copies, which copy the JSON) go to
+ * "Prayer reminders" (zad_prayer), made natively in ZadWidgetsPlugin.load() with the settings the user gave the
+ * plugin's old "Default" channel; the keep-coming note goes to a quiet one (zad_quiet). The rest stay on "default".
+ * iOS ignores channelId.
+ */
+export const CHANNEL = { prayer: "zad_prayer", quiet: "zad_quiet" };
+/** What a locked screen shows instead of a reminder's text (iOS: hiddenPreviewsBodyPlaceholder; Android: extra.pub). */
+export const NUDGE_TYPE = "zad-nudge";
 export function pluginNotification(n, typeId, exact) {
   const out = { id: n.id, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true }, isExactNotification: exact, iconColor: "#0F3D2E" };
   const min = SNOOZE_MINS.includes(n.min) ? n.min : SNOOZE.min, st = snoozeTypes(min);
   let alt = null;
   const k = n.log || n.prayer;
-  if (k) out.extra = { p: k.p, date: k.date };
+  // kind: which setting the reminder belongs to (snoozesToKeep); end: its prayer's end, so Android takes it down then (A7)
+  if (k) { out.extra = { p: k.p, date: k.date, kind: n.log ? "prayer" : "pre", ...(Number.isFinite(n.end) ? { end: n.end } : {}) }; out.channelId = CHANNEL.prayer; }
   else if (n.open) out.extra = { open: n.open }; // a tap opens that screen (onAction): the tasbīḥ reminder
+  if (n.pub) { out.extra = { ...(out.extra || {}), pub: n.pub }; if (!k) out.actionTypeId = NUDGE_TYPE; }
+  if (n.quiet) { out.channelId = CHANNEL.quiet; out.interruptionLevel = "passive"; }
   if (k && n.jumuah) {
     out.actionTypeId = n.snooze ? st.js : ACTION_TYPES.j;
     alt = ACTION_TYPES.j;
@@ -375,25 +417,31 @@ async function doSchedule(S) {
   // doesn't get its "has begun" / "ends soon" reminders back (pending.js is loaded lazily, as it loads the app)
   try { await (await import("./pending.js")).mergePendingLogs(S); } catch (e) { console.warn("notify", e); }
   const { LocalNotifications } = await import("@capacitor/local-notifications");
-  let perm = await LocalNotifications.checkPermissions();
-  if (perm.display !== "granted") perm = await LocalNotifications.requestPermissions();
+  // Only check (review C4: this asked on every reschedule on Android 13+). Set-up asks once; after that Settings →
+  // Reminders shows "Notifications are off" and asks on a tap, and so does turning a reminder on.
+  const perm = await LocalNotifications.checkPermissions();
   if (perm.display !== "granted") return;
   const now = new Date(), platform = Capacitor.getPlatform();
   const pending = (await LocalNotifications.getPending()).notifications || [];
-  // A snoozed reminder stays while its prayer is unlogged and open; everything else is planned afresh
-  const slots = snoozeSlots(S, now), keep = new Set(snoozesToKeep(pending, slots).map(n => n.id));
+  // A snoozed reminder stays while its prayer is unlogged and open and its kind is still on; the rest is planned afresh
+  const slots = snoozeSlots(S, now), keep = new Set(snoozesToKeep(pending, slots, S.settings).map(n => n.id));
   const drop = pending.filter(n => !keep.has(n.id));
   if (drop.length) await LocalNotifications.cancel({ notifications: drop.map(n => ({ id: n.id })) });
   let list = planNotifications(S, now);
-  // iOS keeps at most 64 pending notifications; keep the soonest (the rest are scheduled on a later open)
-  if (platform === "ios") list = list.sort((a, b) => a.at - b.at).slice(0, Math.max(0, 60 - keep.size));
+  // iOS keeps at most 64 pending notifications; keep the soonest (the rest are scheduled on a later open), one place
+  // left for the keep-coming note
+  if (platform === "ios") list = list.sort((a, b) => a.at - b.at).slice(0, Math.max(0, 59 - keep.size));
   await shareReminders(list, slots);
   if (!list.length) return;
+  const more = keepComing(list);
+  if (more) list.push(more);
   const typeId = actionTypeFor(S);
   try { await registerActions(LocalNotifications); } catch (e) { console.warn("notify", e); }
   // Exact alarms are off by default on Android 14+. Asking for them on every schedule would open the
-  // "Alarms & reminders" screen each time, so use exact timing only when it's already allowed; otherwise
-  // the reminders are scheduled as inexact alarms and can arrive a few minutes late.
+  // "Alarms & reminders" screen each time, so set-up offers it once (views/onboarding.js) and Settings → Reminders
+  // keeps a row for it; exact timing is used only when it's allowed. Otherwise the plugin's own alarms (the reminders
+  // without buttons) are inexact (setAndAllowWhileIdle: the system may batch them, at worst much later), and the
+  // reminders with buttons, re-armed natively (ReminderSnooze), get a 10-minute window (setWindow, review A9).
   const exact = await exactAlarmsAllowed(LocalNotifications);
   await LocalNotifications.schedule({ notifications: list.map(n => pluginNotification(n, typeId, exact)) });
   // Android: the plugin's buttons always open the app, so the native side re-arms every reminder with buttons (Snooze,
@@ -404,8 +452,11 @@ async function doSchedule(S) {
   }
 }
 
-/** Whether a planned reminder has buttons the Android side re-arms (armSnooze): the two prayer reminders. */
-export const armed = n => !!(n.log || n.prayer);
+/**
+ * Whether the Android side rebuilds a planned reminder (armSnooze): the two prayer reminders (their buttons, and a
+ * lock-screen version without them, B4), and the make-up nudge (its neutral lock-screen version, pub, B3).
+ */
+export const armed = n => !!(n.log || n.prayer || n.pub);
 
 // Once per app run: every type, all snooze lengths (actionTypes), so a new length needs only the reschedule
 let registered = false;
@@ -508,7 +559,7 @@ async function exactAlarmsAllowed(LocalNotifications) {
 
 /** true/false on Android (whether exact alarms are allowed), null elsewhere. */
 export async function exactAlarmStatus() {
-  if (!isNative()) return null;
+  if (!isNative() || Capacitor.getPlatform() !== "android") return null;
   const { LocalNotifications } = await import("@capacitor/local-notifications");
   return exactAlarmsAllowed(LocalNotifications);
 }

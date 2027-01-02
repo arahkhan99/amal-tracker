@@ -127,7 +127,7 @@ document.addEventListener("visibilitychange", () => {
   travelCheck();
 });
 
-/* ---------- travel: prayer times follow where you are (src/travel.js; throttled to once per 30 min) ---------- */
+/* ---------- travel: prayer times follow where you are (src/travel.js; throttled to once per 10 min: TRAVEL_THROTTLE_MS) ---------- */
 function travelCheck() {
   // Not while the store says under 13 (age.js): the place-name lookup would send the phone's position out
   if (!S.profile.onboarded || uploadsBlocked()) return;

@@ -59,7 +59,13 @@ struct ZadProvider: TimelineProvider {
     /// one just after each boundary (a prayer starts or its window ends, sunrise, the middle of the night,
     /// midnight). Every entry recomputes the model from the same snapshot and queue, so the focus prayer
     /// moves on by itself. The app and the log intents reload the timelines whenever the data changes.
+    /// The Control has no timeline (iOS asks its ControlValueProvider again only when something reloads it), so it
+    /// would keep "Log ʿAsr · on time" after ʿAsr ended: each new timeline reloads it, and the timeline is asked for
+    /// again just after the next boundary (below), so with a Zad widget on the phone it follows the prayer times.
     func getTimeline(in context: Context, completion: @escaping (Timeline<ZadEntry>) -> Void) {
+        if #available(iOS 18.0, *) {
+            ControlCenter.shared.reloadAllControls()
+        }
         let snap = SnapshotStore.load()
         let pending = PendingStore.load()
         let stale = WidgetModel.label("stale", snap?.labels ?? [:])
@@ -71,6 +77,7 @@ struct ZadProvider: TimelineProvider {
         }
         var entries = [ZadEntry(date: now, model: model, staleLabel: stale)]
         let horizon = now.addingTimeInterval(ZadProvider.minuteHorizon)
+        let firstBoundary = model.nextChange
         var t = now
         while entries.count < ZadProvider.maxEntries {
             var candidates: [Date] = []
@@ -85,8 +92,11 @@ struct ZadProvider: TimelineProvider {
             t = d
             model = m
         }
-        // Ask again at the horizon (not .atEnd: a short timeline would otherwise reload straight away)
-        completion(Timeline(entries: entries, policy: .after(horizon)))
+        // Ask again at the horizon (not .atEnd: a short timeline would otherwise reload straight away), or just after the
+        // next boundary when that comes first (for the Control, above; about eight more reloads a day, within budget)
+        var reloadAt = horizon
+        if let b = firstBoundary, b.addingTimeInterval(1) < reloadAt { reloadAt = b.addingTimeInterval(1) }
+        completion(Timeline(entries: entries, policy: .after(reloadAt)))
     }
 }
 
@@ -206,7 +216,7 @@ struct LogPrayerIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        ZadActions.log(date: date, prayer: prayer, status: status, src: source)
+        await ZadActions.log(date: date, prayer: prayer, status: status, src: source)
         return .result()
     }
 }
@@ -251,7 +261,7 @@ struct LogNowIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult {
-        ZadActions.logCurrentOnTime(src: "control")
+        await ZadActions.logCurrentOnTime(src: "control")
         return .result()
     }
 }
@@ -676,7 +686,7 @@ struct LargeView: View {
             }
             ForEach(m.prayers) { x in
                 Rectangle().fill(pal.line).frame(height: 1)
-                PrayerRow(m: m, x: x, pal: pal)
+                PrayerRow(m: m, x: x, pal: pal, now: now)
                     .frame(maxHeight: .infinity)
                 // The open prayer's sunnah chips under its row (indented to the name: mark 26 + spacing 10)
                 if !chipsOffList && !m.chips.isEmpty && x.p == m.chipsP {
@@ -697,24 +707,32 @@ struct PrayerRow: View {
     let m: WidgetModel
     let x: WidgetModel.Prayer
     let pal: Pal
+    let now: Date // the timeline entry's moment
 
     /// This row is the prayer whose time is in now (it carries the actions).
     private var open: Bool { x.focus && m.isNow }
 
+    /// No status on this row: Show times only, or an excused day's prayer that isn't logged (state "excused"): the row
+    /// never says "Excused", as on Android (WidgetRenderer.row hideStatus). The open one keeps its Remembrance button.
+    private var hideStatus: Bool { m.showTimesOnly || x.state == "excused" }
+
+    /// Its time hasn't begun (an excused row by its time, as Android's subtitle: it has no "upcoming" state).
+    private var notBegun: Bool { x.state == "upcoming" || (x.state == "excused" && x.time > now) }
+
     private var subtitle: String {
         if m.showTimesOnly { return WidgetModel.fmtTime(x.time) }
         if open { return "\(m.label("until")) \(WidgetModel.fmtTime(x.end ?? m.countdownTo))" }
-        if x.state == "upcoming" { return m.fill("beginsShort", t: x.time) }
+        if notBegun { return m.fill("beginsShort", t: x.time) }
         return WidgetModel.fmtTime(x.time)
     }
 
     var body: some View {
-        let mark = m.showTimesOnly ? (open ? "now" : "upcoming") : x.state
+        let mark = hideStatus ? (open ? "now" : "upcoming") : x.state
         HStack(spacing: 10) {
             RowMark(state: mark, pal: pal)
             VStack(alignment: .leading, spacing: 1) {
                 Text(x.name).font(Z.sans(16, .semibold))
-                    .foregroundColor(x.state == "upcoming" && !m.showTimesOnly ? pal.ink2 : pal.ink)
+                    .foregroundColor(notBegun && !m.showTimesOnly ? pal.ink2 : pal.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Text(subtitle).font(Z.sans(12)).foregroundColor(pal.ink2).lineLimit(1).minimumScaleFactor(0.7)
             }
@@ -749,7 +767,7 @@ struct PrayerRow: View {
             Link(destination: WidgetModel.logLink(x.p, m.date)) {
                 Text(m.statusLabel(x.state)).font(Z.sans(14)).foregroundColor(pal.ink2).lineLimit(1)
             }
-        } else if x.state != "upcoming" && x.state != "now" {
+        } else if !hideStatus && x.state != "upcoming" && x.state != "now" {
             Text(m.statusLabel(x.state)).font(Z.sans(14)).foregroundColor(pal.ink2).lineLimit(1).minimumScaleFactor(0.7)
         }
     }

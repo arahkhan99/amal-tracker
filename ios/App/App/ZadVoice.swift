@@ -50,51 +50,35 @@ enum VoiceLog {
             Decision(ok: false, date: date, prayer: p, status: "", message: msg)
         }
         let prayers = WidgetModel.prayers
-        guard let snap = snap, snap.v >= 1,
-              let i = snap.days.firstIndex(where: { $0.date == WidgetModel.dayKey(now) }) else { return refuse(lab("voiceStale")) }
-        let today = snap.days[i]
-        let yesterday = i > 0 ? snap.days[i - 1] : nil
-        let tomorrow = i + 1 < snap.days.count ? snap.days[i + 1] : nil
+        // The same days as the widgets (WidgetModel.around: version 1, the same time zone, today usable)
+        guard let snap = snap, let ctx = WidgetModel.around(snap, now: now) else { return refuse(lab("voiceStale")) }
+        let today = ctx.today, yesterday = ctx.yesterday
         let nowMs = now.timeIntervalSince1970 * 1000
-        func t(_ d: Snapshot.Day, _ p: String) -> Double { d.times[p] ?? 0 }
+        func t(_ d: Snapshot.Day, _ p: String) -> Double { d.time(p) ?? 0 }
         func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
         func name(_ d: Snapshot.Day, _ p: String) -> String { d.names[p] ?? p }
 
-        // The prayer whose time is in now (times.currentWindow, as WidgetModel.build)
-        var cur: (day: Snapshot.Day, p: String)?
-        if nowMs < t(today, "Fajr") {
-            if let y = yesterday { cur = (y, "Isha") }
-        } else {
-            for k in stride(from: prayers.count - 1, through: 0, by: -1) {
-                let q = prayers[k]
-                if nowMs < t(today, q) { continue }
-                let end: Double?
-                switch q {
-                case "Fajr": end = t(today, "Sunrise")
-                case "Isha": end = tomorrow.map { t($0, "Fajr") }
-                default: end = t(today, prayers[k + 1])
-                }
-                if let end = end, nowMs < end { cur = (today, q) }
-                break
-            }
-        }
+        // The prayer whose time is in now (times.currentWindow: WidgetModel.currentWindow, as the widgets; before Fajr
+        // last night's ʿIshāʾ, or its Maghrib while an ʿIshāʾ after midnight hasn't begun)
+        let cur = WidgetModel.currentWindow(ctx, nowMs: nowMs)
 
-        // "There’s nothing to log right now. Zuhr begins at …": nothing open, and (word for word) an excused day
+        // "There’s nothing to log right now. Zuhr begins at …": nothing open, and (word for word) an excused day.
+        // The next prayer as the widgets have it (WidgetModel.nextPrayer: last night's ʿIshāʾ after midnight too).
         func nothingOpen() -> Decision {
-            if let np = prayers.first(where: { t(today, $0) > nowMs }) {
-                return refuse(fill("voiceNone", name(today, np), WidgetModel.fmtTime(date(t(today, np)))))
-            }
-            if let tm = tomorrow {
-                return refuse(fill("voiceNone", name(tm, "Fajr"), WidgetModel.fmtTime(date(t(tm, "Fajr")))))
-            }
-            return refuse(lab("voiceStale"))
+            guard let n = WidgetModel.nextPrayer(ctx, nowMs: nowMs) else { return refuse(lab("voiceStale")) }
+            return refuse(fill("voiceNone", name(n.day, n.p), WidgetModel.fmtTime(date(t(n.day, n.p)))))
         }
 
         let day: Snapshot.Day
         let p: String
         if let named = prayer, prayers.contains(named) {
             p = named
-            if p == "Isha" && nowMs < t(today, "Fajr") {
+            // Before today's Fajr (src/voice.js voiceTarget, A4): the named prayer open now is last night's (ʿIshāʾ, or
+            // Maghrib while an ʿIshāʾ that begins after midnight hasn't yet); ʿIshāʾ is always last night's then
+            let beforeFajr = nowMs < t(today, "Fajr")
+            if beforeFajr, let c = cur, c.p == p {
+                day = c.day
+            } else if beforeFajr && p == "Isha" {
                 guard let y = yesterday else { return refuse(lab("voiceStale")) }
                 day = y
             } else {
@@ -134,8 +118,8 @@ enum VoiceLog {
 
     /// Decide and, when allowed, queue the log (src "siri") under the queue's lock, exactly as a widget tap does:
     /// then that prayer's reminders are cancelled, the widgets and the quick actions redrawn, and the app (when its
-    /// process is running) told to merge. Returns what to say.
-    static func run(prayer: String?, congregation: Bool, now: Date = Date()) -> String {
+    /// process is running) told to merge. Returns what to say, once the reminders are gone (the intent awaits it).
+    static func run(prayer: String?, congregation: Bool, now: Date = Date()) async -> String {
         let snap = SnapshotStore.load()
         var decision = Decision(ok: false, date: "", prayer: "", status: "", message: "")
         let added = PendingStore.append { pending -> PendingLog? in
@@ -145,7 +129,7 @@ enum VoiceLog {
                               at: (now.timeIntervalSince1970 * 1000).rounded(), src: "siri")
         }
         if added != nil {
-            ZadActions.cancelReminders(date: decision.date, prayer: decision.prayer)
+            await ZadActions.cancelRemindersAndWait(date: decision.date, prayer: decision.prayer)
             DispatchQueue.main.async {
                 NotificationCenter.default.post(name: .zadPendingChanged, object: nil)
                 ZadQuickActions.apply()
@@ -189,7 +173,7 @@ struct LogPrayerVoiceIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Log \(\.$prayer) on time") }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let message = VoiceLog.run(prayer: prayer.rawValue, congregation: false)
+        let message = await VoiceLog.run(prayer: prayer.rawValue, congregation: false)
         return .result(dialog: IntentDialog(stringLiteral: message))
     }
 }
@@ -210,7 +194,7 @@ struct LogPrayerCongregationVoiceIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Log \(\.$prayer) in congregation") }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let message = VoiceLog.run(prayer: prayer.rawValue, congregation: true)
+        let message = await VoiceLog.run(prayer: prayer.rawValue, congregation: true)
         return .result(dialog: IntentDialog(stringLiteral: message))
     }
 }
@@ -226,7 +210,7 @@ struct LogCurrentPrayerVoiceIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let message = VoiceLog.run(prayer: nil, congregation: false)
+        let message = await VoiceLog.run(prayer: nil, congregation: false)
         return .result(dialog: IntentDialog(stringLiteral: message))
     }
 }
@@ -242,7 +226,7 @@ struct LogCurrentPrayerCongregationVoiceIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let message = VoiceLog.run(prayer: nil, congregation: true)
+        let message = await VoiceLog.run(prayer: nil, congregation: true)
         return .result(dialog: IntentDialog(stringLiteral: message))
     }
 }

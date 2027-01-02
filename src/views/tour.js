@@ -34,7 +34,7 @@ const dots = (n, of) => `<span class="tour-dots" role="img" aria-label="${esc(G.
 function nowPrayer() {
   const now = NOW(), cw = currentWindow(now, S.settings), nx = nextPrayer(now, S.settings);
   const p = cw?.p || nx.p;
-  return { p, at: cw ? timesFor(cw.date, S.settings)[p] : nx.time, key: cw ? dkey(cw.date) : todayKey(), date: cw ? cw.date : nx.time };
+  return { p, at: cw ? timesFor(cw.date, S.settings)[p] : nx.time, key: cw ? dkey(cw.date) : todayKey(), date: cw ? cw.date : nx.date || nx.time };
 }
 
 /* The swipes on a prayer row (src/row-swipe.js), as a short loop in Today's own colours: the row slides right over a
@@ -107,7 +107,7 @@ function finishNative(n, of, ios) {
   const nm = pName(p, key), sister = store.genderOf(S) === "f";
   // the reminder's own words (notify.js planNotifications): ʿIshāʾ's says when it is best prayed by
   const ti = p === "Isha" ? NOTIFY.begunTitle(nm) : NOTIFY.prayerTitle(nm);
-  const bd = p === "Isha" ? NOTIFY.bestBeforeBody(fmt12(ishaBestBefore(date, S.settings))) : NOTIFY.prayerBody(nm);
+  const bb = p === "Isha" ? ishaBestBefore(date, S.settings) : null, bd = bb ? NOTIFY.bestBeforeBody(fmt12(bb)) : NOTIFY.prayerBody(nm);
   const A_ = NOTIFY_ACTION, min = snoozeMinOf(S.settings), snz = A_.snooze(min); // the chosen snooze length
   const acts = sister ? [A_.ontime, snz] : [A_.congregation, A_.ontime, snz];
   const left = $("#v-home .zt-hero .zt-cd")?.textContent || "";

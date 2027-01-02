@@ -6,6 +6,10 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.service.notification.StatusBarNotification;
+import com.capacitorjs.plugins.localnotifications.LocalNotification;
+import com.capacitorjs.plugins.localnotifications.LocalNotificationManager;
+import com.capacitorjs.plugins.localnotifications.NotificationStorage;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -34,6 +38,12 @@ public final class ReminderCanceller {
     private ReminderCanceller() {}
 
     static void cancel(Context c, String date, String prayer) {
+        cancelMapped(c, date, prayer);
+        removeShowing(c, date, prayer);
+    }
+
+    /** The reminders the map lists for the prayer: their alarms, the plugin's records and any of them showing. */
+    private static void cancelMapped(Context c, String date, String prayer) {
         try {
             String raw = c.getSharedPreferences(WidgetStore.PREFS, Context.MODE_PRIVATE).getString(KEY, null);
             if (raw == null) return;
@@ -64,6 +74,32 @@ public final class ReminderCanceller {
             write(c, map.toString());
         } catch (Exception e) {
             // Never let a reminder problem stop the log itself; the app's reschedule catches up on open
+        }
+    }
+
+    /**
+     * The prayer's reminders already showing (native review A7, Jan 2027): the map only lists the reminders still to come at the
+     * app's last reschedule, so one that had fired before it ("ʿAsr has begun", then the app opened) would stay with
+     * working buttons after a log from a widget. The plugin keeps a fired reminder's record (its JSON, with extra.date
+     * and extra.p: src/notify.js pluginNotification) until it is dismissed or cancelled, so each showing notification is
+     * matched by its record; a match is taken away and its record forgotten as the plugin's dismiss does.
+     */
+    private static void removeShowing(Context c, String date, String prayer) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            NotificationStorage storage = new NotificationStorage(c);
+            for (StatusBarNotification sbn : nm.getActiveNotifications()) {
+                String key = Integer.toString(sbn.getId());
+                LocalNotification n = storage.getSavedNotification(key);
+                if (n == null || n.getSource() == null) continue;
+                JSONObject extra = new JSONObject(n.getSource()).optJSONObject("extra");
+                if (extra == null || !date.equals(extra.optString("date")) || !prayer.equals(extra.optString("p"))) continue;
+                nm.cancel(sbn.getId());
+                if (LocalNotificationManager.Companion.isSafeToForget(n)) storage.deleteNotification(key);
+            }
+        } catch (Exception e) {
+            // as above: the app's reschedule and its own clean-up on open catch up
         }
     }
 

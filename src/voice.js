@@ -15,13 +15,15 @@
  *   would log, the reply is the "nothing open" one ("There’s nothing to log right now. Maghrib begins at …"); otherwise
  *   it is what any other day would say (not begun, ended, already logged). Privacy audit 24 Dec 2026, C1.
  * - Sisters log On time only (store.genderOf "f"), so "in congregation" is logged as On time for them.
+ * - Jumuʿah (Friday's Zuhr shown as Jumuʿah: strings.prayerName's rule) is logged in congregation, for anyone it shows
+ *   for, as the app's one tap (today.isJumuahRow) and ZadVoice.swift (owner, 1 Jan 2027).
  * No DOM here (tests import it).
  */
 import * as store from "./store.js";
 import { canLog } from "./logging.js";
 import { timesFor, currentWindow, nextPrayer } from "./times.js";
 import { PRAYERS, dkey, addDays, fmt12 } from "./util.js";
-import { prayerName, VOICE } from "./strings.js";
+import { prayerName, PRAYER_NAME, VOICE } from "./strings.js";
 
 /** Whether day `key` is excused (flagged, or covered by excused mode), as widgets.js reads it. */
 const excusedOn = (S, key) => !!S.days?.[key]?.excused || (!!S.excusedMode?.since && key >= S.excusedMode.since);
@@ -33,8 +35,14 @@ const excusedOn = (S, key) => !!S.days?.[key]?.excused || (!!S.excusedMode?.sinc
 export function voiceTarget(S, prayer = null, now = new Date()) {
   const settings = S?.settings || {};
   if (prayer != null && PRAYERS.includes(prayer)) {
-    const day = prayer === "Isha" && now < timesFor(now, settings).Fajr ? addDays(now, -1) : now;
-    return { p: prayer, date: day };
+    // Before today's Fajr: the named prayer open now is last night's (ʿIshāʾ, or Maghrib while an ʿIshāʾ that begins
+    // after midnight hasn't yet, review A4); ʿIshāʾ is always last night's then
+    if (now < timesFor(now, settings).Fajr) {
+      const cur = currentWindow(now, settings);
+      if (cur && cur.p === prayer) return { p: prayer, date: cur.date };
+      if (prayer === "Isha") return { p: prayer, date: addDays(now, -1) };
+    }
+    return { p: prayer, date: now };
   }
   const cur = currentWindow(now, settings);
   return cur ? { p: cur.p, date: cur.date } : null;
@@ -52,7 +60,8 @@ export function voiceDecision(S, { prayer = null, congregation = false } = {}, n
   const named = prayer != null && PRAYERS.includes(prayer) ? prayer : null;
   const t = voiceTarget(S, named, now);
   // "There’s nothing to log right now. Zuhr begins at …" (also an excused day's reply, word for word)
-  const nothing = () => { const nx = nextPrayer(now, settings), nd = nx.tomorrow ? addDays(now, 1) : now; return VOICE.none(prayerName(nx.p, { date: nd, jumuah }), fmt12(nx.time)); };
+  // nx.date: the day that prayer belongs to (times.nextPrayer), else today or tomorrow's Fajr
+  const nothing = () => { const nx = nextPrayer(now, settings), nd = nx.date || (nx.tomorrow ? addDays(now, 1) : now); return VOICE.none(prayerName(nx.p, { date: nd, jumuah }), fmt12(nx.time)); };
   if (!t) return { ok: false, reason: "none", message: nothing() };
   const { p, date: day } = t, key = dkey(day), name = prayerName(p, { date: day, jumuah });
   if (!canLog(S, key, p, now)) return { ok: false, reason: "notStarted", p, date: key, message: VOICE.notYet(name, fmt12(timesFor(day, settings)[p])) };
@@ -62,6 +71,7 @@ export function voiceDecision(S, { prayer = null, congregation = false } = {}, n
   if (!open && !logged) return { ok: false, reason: "ended", p, date: key, message: VOICE.ended(name) };
   if (logged) return { ok: false, reason: "already", p, date: key, message: VOICE.already(name) };
   if (excused) return { ok: false, reason: "excused", p, date: key, message: nothing() }; // the "nothing open" words
-  const status = congregation && store.genderOf(S) !== "f" ? "congregation" : "ontime";
+  const isJumuah = name === PRAYER_NAME.Jumuah; // Jumuʿah is prayed in congregation
+  const status = isJumuah || (congregation && store.genderOf(S) !== "f") ? "congregation" : "ontime";
   return { ok: true, date: key, p, status, name, message: VOICE.logged(name, status === "congregation" ? VOICE.congregation : VOICE.onTime) };
 }

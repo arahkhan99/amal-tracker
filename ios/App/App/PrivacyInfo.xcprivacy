@@ -3,12 +3,19 @@
 <!--
   Zad privacy manifest. Matches docs/privacy-answers.md: no tracking, no ads, no analytics.
   Data leaves the phone only with optional cloud backup (Firebase Auth + Firestore, linked to the
-  Google account) and the city-name lookup (coordinates, not linked). Location is coarse only: the app
+  Google account) and the city-name lookup (coordinates). CoarseLocation is marked linked because the
+  backup, which holds the saved place, is. Location is coarse only: the app
   rounds every coordinate to 2 decimal places (within about 785 m) before saving or sending it.
   Every type below is used only for app functionality. SensitiveInfo = the prayer/qada logs reveal religious practice.
   Required-reason APIs: UserDefaults CA92.1 (as Capacitor's privacy-manifest guide asks of every app;
-  Capacitor's own manifests are empty) and file timestamps C617.1 (@capacitor/filesystem and the
+  Capacitor's own manifests are empty) and 1C8F.1 (the App Group group.com.zad.app shared with the widget
+  extension: the widget snapshot, the one-tap queues and the reminder map, ZadWidgetsPlugin.swift and the
+  widget code compiled into the app for Siri), and file timestamps C617.1 (@capacitor/filesystem and the
   ion-ios-filesystem library read file metadata). Firebase and GoogleSignIn ship their own manifests.
+  The widget extension has its own manifest (ZadWidget/PrivacyInfo.xcprivacy).
+  TODO (when Crashlytics is linked on iOS): add NSPrivacyCollectedDataTypeCrashData, linked false, tracking false,
+  purpose AppFunctionality (opt-in crash reports, src/crash.js; it never sets a user id). Not before: this manifest
+  feeds Xcode's privacy report and must match the App Store label, which declares crash data only once it is linked.
 -->
 <plist version="1.0">
 <dict>
@@ -102,6 +109,20 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
+		<!-- TODO: add when Crashlytics is linked on iOS (see the comment at the top), not before:
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCrashData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		-->
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
@@ -111,6 +132,7 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+				<string>1C8F.1</string>
 			</array>
 		</dict>
 		<dict>

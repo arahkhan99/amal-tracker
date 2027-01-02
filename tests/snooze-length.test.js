@@ -61,8 +61,8 @@ describe("the snooze length setting (settings.snoozeMin)", () => {
 
   it("every length has its own types, its button titled with it ('Snooze 15 min')", () => {
     const types = Object.fromEntries(actionTypes().map(t => [t.id, t.actions]));
-    // 4 without Snooze (m, f, pre, Jumuʿah) and 4 per length (with the Jumuʿah one)
-    expect(actionTypes()).toHaveLength(4 + 4 * SNOOZE_MINS.length);
+    // 4 without Snooze (m, f, pre, Jumuʿah), the make-up nudge's (no buttons: its hidden-preview text) and 4 per length
+    expect(actionTypes()).toHaveLength(5 + 4 * SNOOZE_MINS.length);
     expect(new Set(actionTypes().map(t => t.id)).size).toBe(actionTypes().length);
     for (const m of SNOOZE_MINS) {
       const t = snoozeTypes(m), snz = `Snooze ${m} min`;
@@ -101,7 +101,7 @@ describe("the snooze length setting (settings.snoozeMin)", () => {
       const p = pluginNotification(pre, actionTypeFor(S), true);
       expect(p.actionTypeId).toBe(m <= 25 ? snoozeTypes(m).pres : ACTION_TYPES.pre);
       if (m <= 25) expect(p.extra.snooze.ms).toBe(m * MIN);
-      else expect(p.extra).toEqual({ p: "Asr", date: KEY });
+      else expect(p.extra).toMatchObject({ p: "Asr", date: KEY });
     }
   });
 
@@ -131,7 +131,7 @@ describe("the before-it-ends reminder's On time", () => {
       expect(types[withSnz.actionTypeId]).toEqual(["ontime", "snooze"]);
       const without = pluginNotification({ ...pre, snooze: false }, actionTypeFor(S), true);
       expect(types[without.actionTypeId]).toEqual(["ontime"]);
-      expect(without.extra).toEqual({ p: "Asr", date: KEY });
+      expect(without.extra).toMatchObject({ p: "Asr", date: KEY });
     }
   });
 

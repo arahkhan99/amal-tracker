@@ -172,6 +172,9 @@ export function applyPendingLogs(S, logs, { seen = [], now = new Date() } = {}) 
     const day = S.days[key];
     const cur = day?.prayers?.[p] || null, curAt = day?.at?.[p] || 0;
     const rec = { id: e.id, date: key, prayer: p, kind: "status", at: e.at, value: e.status, prev: cur, prevAt: curAt || undefined, prevFirst: day?.first };
+    // An excused day (flagged, or excused mode from its start) takes no log of an unlogged prayer: a reminder still
+    // showing from before the mode began keeps its buttons (review A7)
+    if (!cur && (store.isExcusedDay(S, key) || (S.excusedMode?.since && key >= S.excusedMode.since))) { refuse(e, "excused"); continue; }
     if (cur === e.status) rec.noop = true; // already logged the same: nothing to change, nothing to undo
     else if (cur && curAt > e.at) { refuse(e, "newer"); continue; } // changed in the app after the tap
     else {

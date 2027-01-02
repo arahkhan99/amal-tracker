@@ -665,6 +665,10 @@ export const NOTIFY = {
   durudTitle: "Friday durūd",
   // the tasbīḥ counter's daily reminder (settings.tasbih.remind, notify.js tasbihReminders)
   tasbihTitle: "Tasbīḥ", tasbihBody: "A few minutes of dhikr. Tap to open the counter.",
+  // what a locked screen shows instead of a reminder's words (the make-up nudge; iOS: every reminder with previews hidden)
+  pubTitle: "Zad", pubBody: "A reminder from Zad",
+  // after the last planned reminder (notify.js keepComing): they are planned a week ahead
+  keepTitle: "Reminders paused", keepBody: "Open Zad to keep your reminders coming.",
   // the reminders' Snooze button; its length is chosen in Settings → Reminders (settings.snoozeMin, notify.js)
   snoozeAction: m => `Snooze ${m} min`,
   // The log buttons outside the app (31 Dec 2026): the reminders and their snoozed copies, the Now notification and
@@ -780,6 +784,12 @@ export const SETTINGS = {
   exactOff: "Off · reminders can be a few minutes late. Tap to allow",
   exactOn: "Reminders will arrive on time",
   exactStillOff: "Still off · you can allow it under Alarms & reminders",
+  // Reminders page: notifications not allowed for Zad (review C4: asked once; this row asks again on a tap)
+  notifOffTitle: "Notifications are off", notifOffSub: "Tap to allow reminders",
+  // Prayer times: how Fajr and ʿIshāʾ are set where the twilight stays all night in summer (times.js HIGH_LAT_RULES)
+  highLat: "High latitudes", highLatLead: "For Fajr and ʿIshāʾ when the sky doesn't get fully dark in summer.",
+  highLatOpts: { nearest: "Nearest day", auto: "Automatic", middle: "Middle of the night", seventh: "One-seventh of the night", angle: "Twilight angle" },
+  highLatSubs: { nearest: "Times of the nearest day they occur", auto: "Chosen by latitude" },
   whyZad: "Why Zad",
 };
 
@@ -990,6 +1000,8 @@ export const SETUP_X = {
   remYes: "Remind me at prayer times", remFoot: "Your phone will ask next.",
   remExample: "An example. Sisters see Prayed on time.", remExampleShort: "An example.", remCong: "In congregation", remOnTime: "Prayed on time",
   remDenied: "Notifications are off for Zad. You can turn them on later in Settings.",
+  // Android 14+ (review A9): offered once, right after reminders are allowed
+  alarmsTitle: "On the minute?", alarmsLead: "Allow Alarms & reminders so reminders aren't late.", alarmsYes: "Allow",
   readyTitle: n => n ? `You're all set, ${n}` : "You're all set",
   readyLead: "You can change any of this in Settings.",
   readyTimes: l => `Prayer times for ${l}`, readyAsr: m => `${m} ʿAsr`,

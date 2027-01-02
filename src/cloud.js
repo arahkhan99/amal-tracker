@@ -120,12 +120,12 @@ export async function initCloud() {
       else backgroundSync();
     }
     render();
-    if (u) refreshHijri();
+    refreshHijri(); // signed out too: the committee months are public (A19); signed in it also learns the editors
   });
   // The user's own change: 3 s after the last one (later while backing off after errors)
   onCommit(() => { if (cloud.user && !paused()) planSync(Math.max(SYNC_TIMING.debounce, retryAt - Date.now()), true); });
   // Back online: one try soon, even while backing off (the errors were likely the missing connection)
-  window.addEventListener("online", () => { if (cloud.user) { if (!paused()) planSync(jitter()); refreshHijri(); } });
+  window.addEventListener("online", () => { if (cloud.user && !paused()) planSync(jitter()); refreshHijri(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) backgroundSync(); });
 }
 
@@ -588,19 +588,21 @@ async function doSync({ full = false } = {}) {
 
 /* ---------- Hijri moon-sighting committees ----------
  *   hijriCommittees/{id}                   { name, editors: [uid] }   read by anyone signed in, written in the Firebase console only
- *   hijriCommittees/{id}/months/{YYYY-MM}  { startDate, updatedBy, updatedAt, note }   written by the committee's editors
- * Everything fetched is cached (hijri-committees.js) so the date works offline and when signed out. */
+ *   hijriCommittees/{id}/months/{YYYY-MM}  { startDate, updatedBy, updatedAt, note }   public read (review A19: signed-out
+ *                                          users follow a committee too), written by the committee's editors
+ * Everything fetched is cached (hijri-committees.js) so the date works offline. */
 export const hijriEditors = {}; // committee id -> true when the signed-in user is one of its editors
 
-/** Fetch a committee's months (and whether this user can edit them) and cache them. Quiet on failure: the cache stays. */
+/** Fetch a committee's months (and, signed in, whether this user can edit them) and cache them. Quiet on failure: the cache stays. */
 export async function refreshHijriCommittee(id) {
-  if (!id || !cloud.user) return false;
+  if (!id || !cloud.available) return false;
   try {
     const { fs, db } = await firebase();
-    const [top, months] = await Promise.all([fs.getDoc(fs.doc(db, "hijriCommittees", id)), fs.getDocs(fs.collection(db, "hijriCommittees", id, "months"))]);
+    const user = cloud.user; // the committee document (its editors) is for signed-in users only
+    const [top, months] = await Promise.all([user ? fs.getDoc(fs.doc(db, "hijriCommittees", id)) : null, fs.getDocs(fs.collection(db, "hijriCommittees", id, "months"))]);
     const calc = n => calcParts(n, CALENDARS.umalqura);
     storeCommittee(id, months.docs.map(d => { const v = d.data(); return { id: d.id, startDate: v.startDate, note: v.note, updatedAt: v.updatedAt?.toMillis?.() || 0 }; }), calc);
-    hijriEditors[id] = !!(top.exists() && Array.isArray(top.data().editors) && top.data().editors.includes(cloud.user.uid));
+    hijriEditors[id] = !!(user && top?.exists() && Array.isArray(top.data().editors) && top.data().editors.includes(user.uid));
     render();
     reschedule(S); // a committee's decision can move Ramadan by a day: its suḥūr and ifṭār reminders move with it
     return true;

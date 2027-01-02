@@ -70,6 +70,8 @@ public final class WidgetUpdater {
         boolean ongoing = WidgetModel.flag(json, "ongoingNow");
         try { NowNotification.update(c, now); } catch (Exception e) { /* never let the notification break the widgets */ }
         try { ZadTileService.requestUpdate(c); } catch (Exception e) { Log.w(TAG, "tile update failed", e); }
+        // The time-zone notice goes once the snapshot is this zone's again (the app wrote a new one, or the phone went back)
+        TimeZoneNotice.clearIfCurrent(c, json);
         // The tasbīḥ widget and the counting notification (src/tasbih-widget.js): their day turns at Fajr, a boundary here
         boolean tasbih = false;
         try { TasbihUpdater.update(c); tasbih = TasbihUpdater.active(c); } catch (Exception e) { Log.w(TAG, "tasbih update failed", e); }
@@ -140,7 +142,10 @@ public final class WidgetUpdater {
             try { am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, pi); return; }
             catch (SecurityException e) { /* permission revoked meanwhile: fall back below */ }
         }
-        // Smallest window the system allows (it stretches shorter ones to its minimum on Android 12+)
+        // No exact alarms: the smallest window the system allows, from the boundary. Android 12+ stretches any window
+        // to 10 min for an app without exact alarms, and no inexact alarm can do better, so a redraw can come up to
+        // 10 min after a boundary. A tap on a button left on the widget then logs nothing (LogActionReceiver.queue
+        // works out at tap time what is open) and just redraws. Exact alarms (offered in set-up) avoid the wait.
         am.setWindow(AlarmManager.RTC, at, 60_000, pi);
     }
 

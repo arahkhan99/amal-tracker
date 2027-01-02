@@ -112,7 +112,9 @@ final class TasbihModel {
                     d.steps.add(x);
                 }
                 if (d.id.isEmpty() || d.steps.isEmpty()) continue;
-                if (!d.free) { boolean ok = true; for (Step x : d.steps) if (x.target <= 0) ok = false; if (!ok) continue; }
+                // A step without a positive target: the whole tasbīḥ counts freely on its first step (as the app sends it
+                // and iOS reads it), not dropped
+                if (!d.free) for (Step x : d.steps) if (x.target <= 0) d.free = true;
                 s.defs.add(d);
             }
             if (s.defs.isEmpty()) return null;
@@ -166,7 +168,14 @@ final class TasbihModel {
         String id = e.optString("id", ""), def = e.optString("def", "");
         if (id.isEmpty() || id.length() > 100 || def.isEmpty() || def.length() > 40 || e.optLong("at", 0) <= 0) return false;
         String kind = e.optString("kind", "");
-        if ("tbsel".equals(kind)) return true;
+        if ("tbsel".equals(kind)) {
+            // step: null (none) or a whole number 0..9, as validTbEntry (src/tasbih-widget.js)
+            Object step = e.opt("step");
+            if (step == null || step == JSONObject.NULL) return true;
+            if (!(step instanceof Number)) return false;
+            double v = ((Number) step).doubleValue();
+            return v == Math.floor(v) && v >= 0 && v < 10;
+        }
         if (!"tb".equals(kind)) return false;
         int delta = e.optInt("delta", 0);
         String unit = e.optString("unit", "");

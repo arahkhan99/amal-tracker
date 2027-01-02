@@ -34,10 +34,11 @@ public final class WidgetStore {
     static final String KEY_TB_STOPPED = "tasbihStopped";
     /**
      * The most entries the tasbīḥ queue holds (src/tasbih-widget.js TB_QUEUE_MAX, iOS TasbihQueue.maxEntries: keep them
-     * the same). About 1.6 MB of JSON when full (ten sets of 1,000 without opening Zad). Once full a tap is refused, and
-     * the widget and notification say "Open Zad to keep counting": a counted tap is never dropped.
+     * the same). About 320 KB of JSON when full (two sets of 1,000 without opening Zad), kept small because every tap
+     * rewrites it. Once full a tap is refused, and the widget and notification say "Open Zad to keep counting": a
+     * counted tap is never dropped.
      */
-    static final int MAX_TB = 10000;
+    static final int MAX_TB = 2000;
     /** A runaway queue (the app never opened for months) keeps its newest entries. */
     static final int MAX_PENDING = 500;
     private static final Object LOCK = new Object();

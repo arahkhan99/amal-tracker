@@ -1,7 +1,9 @@
-import { Coordinates, CalculationMethod, PrayerTimes, Madhab } from "adhan";
+import { Coordinates, CalculationMethod, PrayerTimes, Madhab, HighLatitudeRule, PolarCircleResolution } from "adhan";
 import { PRAYERS, addDays, dkey, MON } from "./util.js";
 import { ASR_LABEL } from "./strings.js";
 import { asrMethod, middleOfNight } from "./rules/madhhab.js";
+import { hijriLabel, hijriParts, calcParts } from "./hijri.js";
+import { dayNum } from "./hijri-committees.js";
 
 export const METHODS = {
   NorthAmerica: "ISNA (North America)",
@@ -24,21 +26,109 @@ export const ASR = ASR_LABEL;
 /** Used until the user shares a location. */
 export const FALLBACK_LOCATION = { lat: 41.8781, lng: -87.6298, label: "Chicago, IL" };
 
-/**
- * Best guess of where the user is before they set a location (e.g. from the phone's time zone).
- * Returns { lat, lng, label, method, guessed: true }. Placeholder until the fixes agent fills it in.
+/*
+ * High latitudes (review A2, 1 Jan 2027). Above about 48° in summer the twilight never goes at the method's angle, so
+ * an angle-based Fajr and ʿIshāʾ don't exist (London at 18° from late May to late July; Oslo from mid April to late
+ * August). Until now adhan's default filled them in with the middle of the night, so ʿIshāʾ and Fajr met (London
+ * 21 June: both 01:02). settings.highLat chooses the rule (Settings → Prayer times → High latitudes, shown above
+ * HIGH_LAT_FROM):
+ *   "nearest"  Nearest day (aqrab al-ayyām): the Fajr / ʿIshāʾ clock time of the nearest day on which the method's
+ *              angle is reached (nearestDayTimes). The owner's choice of default (1 Jan 2027).
+ *   "auto"     adhan's HighLatitudeRule.recommended: one-seventh of the night above 48°, else the middle of the night.
+ *   "middle"   the middle of the night (adhan's default, what Zad did before).
+ *   "seventh"  one-seventh of the night.
+ *   "angle"    twilight angle (a portion of the night in proportion to the angle).
+ * Inside the polar circles (no sunrise or sunset at all) every rule takes sunrise and sunset from the nearest day
+ * that has them (PolarCircleResolution.AqrabYaum), so no time is ever missing (review A5).
+ * The Moonsighting Committee method has its own seasonal rule for high latitudes; the setting doesn't change it.
  */
-export function defaultLocation() {
-  return { ...FALLBACK_LOCATION, method: "NorthAmerica", guessed: true };
-}
+export const HIGH_LAT_RULES = ["nearest", "auto", "middle", "seventh", "angle"];
+/** The default high-latitude rule: one constant (the owner confirms it). */
+export const HIGH_LAT_DEFAULT = "nearest";
+/** Settings shows the High latitudes choice only for a location further from the equator than this (degrees). */
+export const HIGH_LAT_FROM = 45;
+/** The rule in use: settings.highLat when it's one of HIGH_LAT_RULES, else the default. */
+export const highLatOf = settings => (HIGH_LAT_RULES.includes(settings?.highLat) ? settings.highLat : HIGH_LAT_DEFAULT);
 
-function params(settings) {
+function params(settings, coords) {
   const make = CalculationMethod[settings.method] || CalculationMethod.NorthAmerica;
   const p = make();
   // settings.asr wins; without it the madhhab decides (Hanafi default → the later ʿAsr)
   const asr = settings.asr || asrMethod(settings.madhhab);
   p.madhab = asr === "hanafi" ? Madhab.Hanafi : Madhab.Shafi;
+  const rule = highLatOf(settings);
+  // "nearest" starts from the middle of the night too; nearestDayTimes then replaces what the angle can't give
+  p.highLatitudeRule = rule === "seventh" ? HighLatitudeRule.SeventhOfTheNight : rule === "angle" ? HighLatitudeRule.TwilightAngle
+    : rule === "auto" ? HighLatitudeRule.recommended(coords) : HighLatitudeRule.MiddleOfTheNight;
+  p.polarCircleResolution = PolarCircleResolution.AqrabYaum;
   return p;
+}
+
+/* ---------- Nearest day (aqrab al-ayyām) ----------
+ * Whether the sun gets `angle` degrees below the horizon during a night is decided at its lowest point (the lower
+ * culmination, about solar midnight), where its altitude is |latitude + declination| - 90. So the angle is reached
+ * when |latitude + declination| <= 90 - angle. The declination comes from the standard low-precision solar
+ * position (about 0.01°, far finer than a day's change near the limit).
+ */
+const RAD = Math.PI / 180;
+/** The sun's declination in degrees at epoch ms `t`. */
+export function sunDeclination(t) {
+  const n = t / 864e5 - 10957.5; // days since J2000.0 (1 Jan 2000, 12:00 UT)
+  const L = 280.460 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * RAD;
+  const lambda = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD, eps = (23.439 - 4e-7 * n) * RAD;
+  return Math.asin(Math.sin(eps) * Math.sin(lambda)) / RAD;
+}
+/** Whether, in the night that follows the local calendar day `date`, the sun gets `angle` degrees below the horizon. */
+export function angleReached(date, angle, lat, lng) {
+  const midnight = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate() + 1) - (lng / 15) * 36e5; // solar midnight
+  return Math.abs(lat + sunDeclination(midnight)) <= 90 - angle;
+}
+/** The nearest day (offset in days, the earlier one first at the same distance) whose night passes `ok`, or null. */
+function nearestNight(date, ok) {
+  for (let k = 1; k <= 183; k++) for (const s of [-k, k]) if (ok(addDays(date, s))) return s;
+  return null;
+}
+/**
+ * "nearest": where the method's angle isn't reached, Fajr and ʿIshāʾ take the clock time (solar, as adhan's own
+ * AqrabYaum does) of the nearest day on which it is. ʿIshāʾ of `date` belongs to the night after it, Fajr of `date`
+ * to the night before it. A time that wouldn't fit the day's order (ʿIshāʾ not after Maghrib, Fajr not before
+ * sunrise) keeps adhan's middle-of-the-night value.
+ */
+function nearestDayTimes(t, date, coords, p) {
+  if (p.method === "MoonsightingCommittee") return t;
+  const { latitude: lat, longitude: lng } = coords;
+  const shifted = (d, pick) => { const x = new PrayerTimes(coords, addDays(date, d), p)[pick]; return new Date(x.getTime() - d * 864e5); };
+  if (!(p.ishaInterval > 0) && !angleReached(date, p.ishaAngle, lat, lng)) {
+    const d = nearestNight(date, x => angleReached(x, p.ishaAngle, lat, lng));
+    const isha = d == null ? null : shifted(d, "isha");
+    if (isha && isha > t.Maghrib) t.Isha = isha;
+  }
+  if (!angleReached(addDays(date, -1), p.fajrAngle, lat, lng)) {
+    // Fajr of day x needs the night before x: look for x whose previous night reaches the angle
+    const d = nearestNight(date, x => angleReached(addDays(x, -1), p.fajrAngle, lat, lng));
+    const fajr = d == null ? null : shifted(d, "fajr");
+    if (fajr && fajr < t.Sunrise) t.Fajr = fajr;
+  }
+  return t;
+}
+
+const valid = d => d instanceof Date && !isNaN(d.getTime());
+const allValid = t => ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"].every(k => valid(t[k]));
+function compute(date, settings, loc) {
+  const coords = new Coordinates(loc.lat, loc.lng), p = params(settings, coords);
+  const run = () => {
+    const pt = new PrayerTimes(coords, date, p);
+    return { Fajr: pt.fajr, Sunrise: pt.sunrise, Dhuhr: pt.dhuhr, Asr: pt.asr, Maghrib: pt.maghrib, Isha: pt.isha };
+  };
+  let t = run();
+  // Review A5: AqrabYaum finds no day with a sunrise within half a year only very near the poles; then take the
+  // nearest latitude that has one (AqrabBalad), so a time is never Invalid Date ("NaN:NaN", widgets with no times)
+  if (!allValid(t)) { p.polarCircleResolution = PolarCircleResolution.AqrabBalad; t = run(); }
+  if (highLatOf(settings) === "nearest" && allValid(t)) t = nearestDayTimes(t, date, coords, p);
+  // Umm al-Qura: ʿIshāʾ is 120 minutes after Maghrib on the nights of Ramadan (90 otherwise), by the Umm al-Qura
+  // calendar itself. The night after `date` is the next Hijri day's (the first night is the eve of 1 Ramadan).
+  if (settings.method === "UmmAlQura" && valid(t.Maghrib) && calcParts(dayNum(dkey(date)) + 1)?.m === 9) t.Isha = new Date(t.Maghrib.getTime() + 120 * 60000);
+  return t;
 }
 
 /*
@@ -51,11 +141,10 @@ const MEMO_MAX = 48;
 /** Prayer start times (plus sunrise) for a local calendar date. */
 export function timesFor(date, settings) {
   const loc = settings.location || FALLBACK_LOCATION;
-  const id = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}|${loc.lat}|${loc.lng}|${settings.method}|${settings.asr}|${settings.madhhab}`;
+  const id = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}|${loc.lat}|${loc.lng}|${settings.method}|${settings.asr}|${settings.madhhab}|${highLatOf(settings)}`;
   let t = memo.get(id);
   if (!t) {
-    const pt = new PrayerTimes(new Coordinates(loc.lat, loc.lng), date, params(settings));
-    t = { Fajr: pt.fajr, Sunrise: pt.sunrise, Dhuhr: pt.dhuhr, Asr: pt.asr, Maghrib: pt.maghrib, Isha: pt.isha };
+    t = compute(date, settings, loc);
     if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
     memo.set(id, t);
   }
@@ -77,12 +166,18 @@ export function windowEnd(date, p, settings, t = timesFor(date, settings)) {
 
 /**
  * The prayer whose window contains `now`, as {p, date, end}. Before today's
- * Fajr that is last night's Isha (dated yesterday). Between sunrise and Dhuhr
- * nothing is due, so it returns null.
+ * Fajr that is last night's Isha (dated yesterday), or last night's Maghrib while
+ * that ʿIshāʾ hasn't begun (high latitudes in summer: it can begin after midnight, review A4).
+ * Between sunrise and Dhuhr nothing is due, so it returns null.
+ * The widgets mirror this (src/widgets.js widgetModel, WidgetModel.java, WidgetModel.swift).
  */
 export function currentWindow(now, settings) {
   const t = timesFor(now, settings);
-  if (now < t.Fajr) return { p: "Isha", date: addDays(now, -1), end: t.Fajr };
+  if (now < t.Fajr) {
+    const yd = addDays(now, -1), y = timesFor(yd, settings);
+    if (now < y.Isha) return now >= y.Maghrib ? { p: "Maghrib", date: yd, end: y.Isha } : null;
+    return { p: "Isha", date: yd, end: t.Fajr };
+  }
   for (let i = PRAYERS.length - 1; i >= 0; i--) {
     const p = PRAYERS[i];
     if (now >= t[p]) {
@@ -93,21 +188,50 @@ export function currentWindow(now, settings) {
   return null;
 }
 
+/**
+ * The next prayer to begin: { p, time, tomorrow, date } (date: local midnight of the day the prayer belongs to).
+ * Before today's Fajr that can be last night's ʿIshāʾ when it begins after midnight (date = yesterday, review A4).
+ */
 export function nextPrayer(now, settings) {
   const t = timesFor(now, settings);
+  if (now < t.Fajr) {
+    const yd = addDays(now, -1), y = timesFor(yd, settings);
+    if (y.Isha > now) return { p: "Isha", time: y.Isha, tomorrow: false, date: yd };
+  }
   const p = PRAYERS.find(x => t[x] > now);
-  if (p) return { p, time: t[p], tomorrow: false };
-  return { p: "Fajr", time: timesFor(addDays(now, 1), settings).Fajr, tomorrow: true };
+  if (p) return { p, time: t[p], tomorrow: false, date: addDays(now, 0) };
+  const td = addDays(now, 1);
+  return { p: "Fajr", time: timesFor(td, settings).Fajr, tomorrow: true, date: td };
 }
+
+/* ---------- The Hijri day begins at Maghrib ----------
+ * The owner (1 Jan 2027): the Hijri date shown changes at Maghrib, not midnight. hijriDayDate gives the Gregorian
+ * day whose Hijri date is in progress at `now` (tomorrow's from today's Maghrib on), for what's SHOWN now: Home,
+ * the calendar's today, the widgets' snapshot, notifications. Date-keyed logic keeps the Hijri of a Gregorian day
+ * (hijri.js hijriParts / hijriLabel of a key or Date), unchanged: a fast is the Hijri date of its daytime.
+ */
+export const HIJRI_DAY_AT_MAGHRIB = true;
+/** Local midnight of the day whose Hijri date is in progress at `now`. */
+export function hijriDayDate(now, settings) {
+  if (!HIJRI_DAY_AT_MAGHRIB) return addDays(now, 0);
+  const m = timesFor(now, settings).Maghrib;
+  return addDays(now, valid(m) && now >= m ? 1 : 0);
+}
+/** {y, m, d, source} of the Hijri date in progress at `now` (st: the Hijri settings, as hijriParts). */
+export const hijriNow = (now, settings, st) => hijriParts(hijriDayDate(now, settings), st);
+/** "1 Ramadan 1448" in progress at `now` (from the evening before, after Maghrib). */
+export const hijriNowLabel = (now, settings, st) => hijriLabel(hijriDayDate(now, settings), st);
 
 /* ---------- ʿIshāʾ "best before" and Made up deadline ---------- */
 
 /**
  * ʿIshāʾ "best before": the middle of the night, counted from Maghrib to the next Fajr
  * (docs/madhhab-rules.md). `date` is the calendar day the ʿIshāʾ belongs to.
+ * Null when that isn't after ʿIshāʾ begins (high latitudes in summer; review A10): there is no "best before" then.
  */
 export function ishaBestBefore(date, settings) {
-  return middleOfNight(timesFor(date, settings).Maghrib, timesFor(addDays(date, 1), settings).Fajr);
+  const t = timesFor(date, settings), best = middleOfNight(t.Maghrib, timesFor(addDays(date, 1), settings).Fajr);
+  return valid(best) && best > t.Isha ? best : null;
 }
 
 /**
@@ -127,7 +251,8 @@ export function canStillMakeUp(date, p, now, settings) {
 /** Prayers of `date` whose start time has passed at `now` (all five for past days, none for future days). */
 export function startedPrayers(date, now, settings) {
   const k = dkey(date), today = dkey(now);
-  if (k < today) return PRAYERS.slice();
+  // yesterday is checked too: its ʿIshāʾ can begin after midnight (high latitudes in summer, review A4)
+  if (k < dkey(addDays(now, -1))) return PRAYERS.slice();
   if (k > today) return [];
   const t = timesFor(date, settings);
   return PRAYERS.filter(p => t[p] <= now);

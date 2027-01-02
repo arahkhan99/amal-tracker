@@ -38,11 +38,36 @@ struct Snapshot: Decodable {
             value = (c?.id.isEmpty == false && c?.label.isEmpty == false) ? c : nil
         }
     }
+    /// days[].times (epoch ms by "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"), read leniently (A5, 1 Jan 2027):
+    /// a time that is missing, null, not a number, not finite or not above 0 is left out, and a `times` that isn't an
+    /// object reads as none. It never fails the snapshot's decode: a single null (a polar day's NaN, as older snapshots
+    /// wrote it) used to make every widget, the Control and Siri say "Open Zad". src/widgets.js now leaves such times out.
+    struct Times: Decodable {
+        let byKey: [String: Double]
+        init(from decoder: Decoder) throws {
+            let raw = (try? decoder.singleValueContainer().decode([String: LossyDouble].self)) ?? [:]
+            var out: [String: Double] = [:]
+            for (k, v) in raw {
+                if let x = v.value, x.isFinite, x > 0 { out[k] = x }
+            }
+            byKey = out
+        }
+        subscript(_ key: String) -> Double? { byKey[key] }
+        var values: [Double] { Array(byKey.values) }
+    }
+    /// One number that never fails to decode (nil when it is null or not a number).
+    struct LossyDouble: Decodable {
+        let value: Double?
+        init(from decoder: Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(Double.self)
+        }
+    }
     struct Day: Decodable {
         let date: String
         let hijri: String?
         let names: [String: String]
-        let times: [String: Double]
+        /// Nil when `times` is missing or null (see Times; Day.time and Day.usable read it).
+        let times: Times?
         let ishaBest: Double?
         let status: [String: String?]?
         let sunnah: [String: Bool?]?
@@ -75,6 +100,18 @@ struct Snapshot: Decodable {
     let showTimesOnly: Bool?
     let lockDots: Bool?
     let sunnahOn: Bool?
+    /// The phone's IANA time zone when the app built the snapshot ("Europe/London"; missing in an older one). Another
+    /// zone now (the phone has travelled): the times are the old place's, so the model is nil ("Open Zad to update").
+    /// tzOffset (minutes east of UTC) is in the snapshot too; the widgets don't read it.
+    let tz: String?
+}
+
+extension Snapshot.Day {
+    /// A prayer's (or "Sunrise"'s) time in epoch ms; nil when the snapshot has none usable (Snapshot.Times).
+    func time(_ p: String) -> Double? { times?[p] }
+    /// All six times are there (the JS <-> native contract): only then can the day be used. An unusable today makes
+    /// the model nil (stale); an unusable yesterday or tomorrow is treated as absent (WidgetModel.around).
+    var usable: Bool { ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"].allSatisfy { time($0) != nil } }
 }
 
 enum SnapshotStore {
@@ -83,6 +120,9 @@ enum SnapshotStore {
     static let key = "snapshot"
 
     static func load() -> Snapshot? {
+        // The phone's time zone as it is now, not as this process first read it (Foundation caches the system zone
+        // until reset): the snapshot's tz check (WidgetModel.around) and the day keys then see a change of zone
+        NSTimeZone.resetSystemTimeZone()
         guard let json = UserDefaults(suiteName: appGroup)?.string(forKey: key),
               let data = json.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode(Snapshot.self, from: data)
@@ -139,8 +179,9 @@ struct PendingLog {
 enum PendingStore {
     static let key = "pendingLogs"
     static let lockName = "pendingLogs.lock"
-    /// Oldest entries are dropped beyond this (the app hasn't been opened for a very long time).
-    static let maxEntries = 300
+    /// Oldest entries are dropped beyond this (the app hasn't been opened for a very long time). The same as Android
+    /// (WidgetStore.MAX_PENDING).
+    static let maxEntries = 500
 
     private static var defaults: UserDefaults? { UserDefaults(suiteName: SnapshotStore.appGroup) }
 
@@ -290,11 +331,14 @@ struct WidgetModel {
         "jamaah": "Jamāʿah", "jumuah": "Jumuʿah", "prayedZuhr": "Prayed Zuhr",
         "begins": "{p} begins {t}", "beginsShort": "Begins {t}", "remembrance": "Remembrance at prayer time",
         "remembranceShort": "Remembrance", "notLogged": "Not logged", "madeup": "Made up", "missed": "Missed",
-        "excused": "Excused", "logOnTime": "Log {p} · on time", "logTile": "Log {p}", "nothingOpen": "No prayer to log",
+        "excused": "Excused", "logOnTime": "Log {p} · on time", "logTile": "Log {p}", "nothingOpen": "Nothing to log now",
+        "ends": "{p} · ends {t}", "nextAt": "Next {p} {t}",
         "in": "in",
         "sunnahWord": "Sunnah", "chipOff": "{p} sunnah, {t}: tap when prayed", "chipOn": "{p} sunnah, {t}: prayed, tap to clear",
         "witrOff": "Witr: tap when prayed", "witrOn": "Witr: prayed, tap to clear",
-    ]
+        "logAny": "Log a prayer", "logAnyShort": "Log prayer",
+        "tzTitle": "Time zone changed", "tzBody": "Open Zad to update prayer times.",
+    ] // = src/widgets.js WIDGET_LABELS ("in" is iPhone only; Siri's voice* words: ZadVoice.swift VoiceLog.defaults)
 
     static func label(_ key: String, _ labels: [String: String]) -> String {
         labels[key] ?? defaultLabels[key] ?? key
@@ -339,11 +383,12 @@ struct WidgetModel {
         return f.string(from: d)
     }
 
-    /// True when the phone shows 24-hour times (its region, or the 24-Hour Time switch).
-    static let uses24h: Bool = {
-        let fmt = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: Locale.current) ?? ""
+    /// True when the phone shows 24-hour times (its region, or the 24-Hour Time switch). Read each time it is asked
+    /// (it was read once per process, so a widget kept its old 12/24-hour format after the switch was changed).
+    static var uses24h: Bool {
+        let fmt = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: Locale.autoupdatingCurrent) ?? ""
         return !fmt.contains("a")
-    }()
+    }
 
     /// "16:05" or "4:05 PM", following the phone's 12/24-hour setting.
     static func fmtTime(_ d: Date) -> String {
@@ -417,23 +462,80 @@ struct WidgetModel {
     static let todayURL = URL(string: "zad://today")!
     static func openURL(_ view: String) -> URL { URL(string: "zad://open?v=\(view)")! }
 
-    /// Nil when there is no snapshot or it doesn't cover today.
+    /// src/widgets.js SNAPSHOT_VERSION: any other version is not read (JS `snap.v !== SNAPSHOT_VERSION`).
+    static let snapshotVersion = 1
+
+    /// The snapshot's days around `now`: today (the day whose date is the phone's date) and the days before and after.
+    struct Around {
+        let today: Snapshot.Day
+        let yesterday: Snapshot.Day?
+        let tomorrow: Snapshot.Day?
+    }
+
+    /// Nil (the widgets then say "Open Zad to update", Siri "Open Zad once…") when there is no snapshot, it isn't
+    /// version 1, it was built in another time zone (snap.tz), or today is missing or not usable (Day.usable). An
+    /// unusable yesterday or tomorrow is left out. Shared by the widgets, the Control, the quick actions and Siri.
+    static func around(_ snap: Snapshot?, now: Date) -> Around? {
+        guard let snap = snap, snap.v == snapshotVersion else { return nil }
+        if let tz = snap.tz, !tz.isEmpty, tz != TimeZone.current.identifier { return nil }
+        let key = dayKey(now)
+        guard let i = snap.days.firstIndex(where: { $0.date == key }), snap.days[i].usable else { return nil }
+        let y: Snapshot.Day? = i > 0 && snap.days[i - 1].usable ? snap.days[i - 1] : nil
+        let tm: Snapshot.Day? = i + 1 < snap.days.count && snap.days[i + 1].usable ? snap.days[i + 1] : nil
+        return Around(today: snap.days[i], yesterday: y, tomorrow: tm)
+    }
+
+    /// The prayer whose time is in at `nowMs` (times.currentWindow; src/widgets.js widgetModel `cur`), with when its
+    /// time ends (epoch ms). Before today's Fajr it is last night's: ʿIshāʾ, or, while last night's ʿIshāʾ hasn't
+    /// begun yet (it can begin after midnight at high latitudes in summer; A4, 1 Jan 2027), last night's Maghrib.
+    static func currentWindow(_ a: Around, nowMs: Double) -> (day: Snapshot.Day, p: String, end: Double)? {
+        let today = a.today
+        func t(_ d: Snapshot.Day, _ p: String) -> Double { d.time(p) ?? 0 }
+        if nowMs < t(today, "Fajr") {
+            guard let y = a.yesterday else { return nil }
+            // (after midnight it is always past last night's Maghrib, so no check of that: as src/widgets.js)
+            if nowMs < t(y, "Isha") { return (y, "Maghrib", t(y, "Isha")) }
+            return (y, "Isha", t(today, "Fajr"))
+        }
+        for k in stride(from: prayers.count - 1, through: 0, by: -1) {
+            let p = prayers[k]
+            if nowMs < t(today, p) { continue }
+            let end: Double?
+            switch p {
+            case "Fajr": end = t(today, "Sunrise")
+            case "Isha": end = a.tomorrow.map { t($0, "Fajr") }
+            default: end = t(today, prayers[k + 1])
+            }
+            if let end = end, nowMs < end { return (today, p, end) }
+            return nil
+        }
+        return nil
+    }
+
+    /// The next prayer to begin after `nowMs` (src/widgets.js widgetModel `next`): last night's ʿIshāʾ when it begins
+    /// after midnight and hasn't yet (A4), else the first of today's five still to come, else tomorrow's Fajr.
+    static func nextPrayer(_ a: Around, nowMs: Double) -> (day: Snapshot.Day, p: String)? {
+        func t(_ d: Snapshot.Day, _ p: String) -> Double { d.time(p) ?? 0 }
+        if nowMs < t(a.today, "Fajr"), let y = a.yesterday, t(y, "Isha") > nowMs { return (y, "Isha") }
+        if let np = prayers.first(where: { t(a.today, $0) > nowMs }) { return (a.today, np) }
+        if let tm = a.tomorrow { return (tm, "Fajr") }
+        return nil
+    }
+
+    /// Nil when there is no snapshot or it doesn't cover today (WidgetModel.around).
     /// `pending` is the queue of widget taps the app hasn't merged yet; it is laid over the snapshot.
     /// `respectTimesOnly: false` works out the actions even when Show times only is on (the Control and the
     /// intents' own checks use it). `forceTimesOnly: true` builds the Show times only picture whatever the setting
     /// (the lock screen on an excused day: buildLock).
     static func build(_ snap: Snapshot?, pending: [PendingLog] = [], now: Date, respectTimesOnly: Bool = true,
                       forceTimesOnly: Bool = false) -> WidgetModel? {
-        guard let snap = snap, snap.v >= 1 else { return nil }
+        guard let snap = snap, let ctx = around(snap, now: now) else { return nil }
         let todayKey = dayKey(now)
-        guard let i = snap.days.firstIndex(where: { $0.date == todayKey }) else { return nil }
-        let today = snap.days[i]
-        let yesterday = i > 0 ? snap.days[i - 1] : nil
-        let tomorrow = i + 1 < snap.days.count ? snap.days[i + 1] : nil
+        let today = ctx.today, yesterday = ctx.yesterday, tomorrow = ctx.tomorrow
         let labels = defaultLabels.merging(snap.labels ?? [:]) { _, new in new }
         let timesOnly = forceTimesOnly || (respectTimesOnly && snap.showTimesOnly == true)
         let nowMs = now.timeIntervalSince1970 * 1000
-        func t(_ d: Snapshot.Day, _ p: String) -> Double { d.times[p] ?? 0 }
+        func t(_ d: Snapshot.Day, _ p: String) -> Double { d.time(p) ?? 0 }
         func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
         // Each day's own flag (the snapshot's top-level `excused` was the day it was built, so after midnight a
         // snapshot not rebuilt yet would wrongly mark the new day excused)
@@ -471,24 +573,8 @@ struct WidgetModel {
             return e.status
         }
 
-        // The prayer whose time is in now (times.currentWindow)
-        var cur: (day: Snapshot.Day, p: String, end: Double)?
-        if nowMs < t(today, "Fajr") {
-            if let y = yesterday { cur = (y, "Isha", t(today, "Fajr")) }
-        } else {
-            for k in stride(from: prayers.count - 1, through: 0, by: -1) {
-                let p = prayers[k]
-                if nowMs < t(today, p) { continue }
-                let end: Double?
-                switch p {
-                case "Fajr": end = t(today, "Sunrise")
-                case "Isha": end = tomorrow.map { t($0, "Fajr") }
-                default: end = t(today, prayers[k + 1])
-                }
-                if let end = end, nowMs < end { cur = (today, p, end) }
-                break
-            }
-        }
+        // The prayer whose time is in now (times.currentWindow; last night's Maghrib or ʿIshāʾ before Fajr)
+        let cur = currentWindow(ctx, nowMs: nowMs)
 
         // What the current prayer offers. Logged (in the app, or by a tap still in the queue): nothing, so the widget
         // shows the next prayer at once (src/widgets.js widgetModel).
@@ -504,10 +590,8 @@ struct WidgetModel {
             }
         }
 
-        // The next prayer to start
-        var next: (day: Snapshot.Day, p: String)?
-        if let np = prayers.first(where: { t(today, $0) > nowMs }) { next = (today, np) }
-        else if let tm = tomorrow { next = (tm, "Fajr") }
+        // The next prayer to start (last night's ʿIshāʾ when it begins after midnight)
+        let next = nextPrayer(ctx, nowMs: nowMs)
 
         let isNow: Bool, action: Action, focusP: String, focusDay: Snapshot.Day, countdownTo: Double
         let countdownLabel: String, link: URL
@@ -529,8 +613,8 @@ struct WidgetModel {
             countdownTo = t(n.day, n.p)
             countdownLabel = label("until", labels) + " " + (n.day.names[n.p] ?? n.p)
             link = WidgetModel.todayURL
-            // From the last prayer start (or sunrise) before now
-            let starts = (yesterday.map { [t($0, "Isha")] } ?? []) + (prayers + ["Sunrise"]).map { t(today, $0) }
+            // From the last prayer start (or sunrise) before now (last night's Maghrib too: ʿIshāʾ after midnight)
+            let starts = (yesterday.map { [t($0, "Maghrib"), t($0, "Isha")] } ?? []) + (prayers + ["Sunrise"]).map { t(today, $0) }
             windowStart = starts.filter { $0 <= nowMs }.max() ?? (nowMs - 3_600_000)
         } else {
             return nil
@@ -544,7 +628,7 @@ struct WidgetModel {
             let start = t(today, p)
             var endMs: Double?
             switch p {
-            case "Fajr": endMs = today.times["Sunrise"]
+            case "Fajr": endMs = today.time("Sunrise")
             case "Isha": endMs = tomorrow.map { t($0, "Fajr") }
             default: endMs = t(today, prayers[k + 1])
             }
@@ -593,14 +677,19 @@ struct WidgetModel {
 
         // Next boundary: any prayer start, sunrise, middle of the night, or midnight
         var bounds: [Double] = []
-        for d in snap.days { bounds += Array(d.times.values); bounds.append(d.ishaBest ?? 0) }
+        for d in snap.days { bounds += d.times?.values ?? []; bounds.append(d.ishaBest ?? 0) }
         if let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) {
             bounds.append(midnight.timeIntervalSince1970 * 1000)
         }
         let nextChange = bounds.filter { $0 > nowMs }.min().map(date)
 
+        // The Hijri date changes at Maghrib (owner, 1 Jan 2027): from today's Maghrib, tomorrow's (nextChange already
+        // has every Maghrib)
+        var hijri = today.hijri ?? ""
+        if nowMs >= t(today, "Maghrib"), let h = tomorrow?.hijri, !h.isEmpty { hijri = h }
+
         return WidgetModel(
-            date: todayKey, hijri: today.hijri ?? "", isNow: isNow, action: action,
+            date: todayKey, hijri: hijri, isNow: isNow, action: action,
             focusP: focusP, focusName: focusDay.names[focusP] ?? focusP, focusDate: focusDay.date,
             focusTime: date(t(focusDay, focusP)), countdownTo: date(countdownTo), countdownLabel: countdownLabel,
             windowStart: date(windowStart), logURL: link, prayers: list,
@@ -626,7 +715,7 @@ struct WidgetModel {
 
     /// Whether prayer `p` of the snapshot's day `date` has begun at `now` (the rule for ticking a chip).
     static func begun(_ snap: Snapshot?, date: String, prayer: String, now: Date) -> Bool {
-        guard let d = snap?.days.first(where: { $0.date == date }), let t = d.times[prayer], t > 0 else { return false }
+        guard let d = snap?.days.first(where: { $0.date == date }), let t = d.time(prayer), t > 0 else { return false }
         return t <= now.timeIntervalSince1970 * 1000
     }
 

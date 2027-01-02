@@ -13,9 +13,9 @@ import * as store from "../store.js";
 import * as feat from "../features.js";
 import { PRAYERS, esc, MON, fmt12 } from "../util.js";
 import { currentPosition, cityName, notificationsGranted, requestNotifications } from "../platform.js";
-import { FALLBACK_LOCATION, METHOD_SHORT, timesFor, nextPrayer, currentWindow } from "../times.js";
+import { FALLBACK_LOCATION, METHOD_SHORT, timesFor, nextPrayer, currentWindow, hijriNowLabel } from "../times.js";
 import { cloud, signIn } from "../cloud.js";
-import { hijriLabel } from "../hijri.js";
+import { exactAlarmStatus, askForExactAlarms } from "../notify.js";
 import { madhhabOptions, madhhabOf } from "../rules/madhhab.js";
 import { loginBodyHtml, loginButtonsHtml, consentTicked, signInError } from "./consent.js";
 import { setCrashReporting, crashSupported } from "../crash.js";
@@ -269,8 +269,10 @@ function applyOwe() {
 
 /* ---------- 6. reminders ---------- */
 function sReminders() {
+  if (alarmsOffer) return frame(head(X.alarmsTitle, X.alarmsLead),
+    { top: stepTop("reminders"), btns: `${btn(esc(X.alarmsYes), "A.obAlarms(true)")}${btn(esc(COMMON.notNow), "A.obAlarms(false)", "txt")}` });
   const now = NOW(), t = timesFor(now, S.settings), cw = currentWindow(now, S.settings), nx = nextPrayer(now, S.settings);
-  const p = cw?.p || nx.p, at = cw ? t[cw.p] : nx.time, nm = prayerName(p), sister = store.genderOf(S) === "f";
+  const p = cw?.p || nx.p, at = cw ? timesFor(cw.date, S.settings)[cw.p] : nx.time, nm = prayerName(p), sister = store.genderOf(S) === "f"; // cw may be last night's
   const acts = sister ? [X.remOnTime] : [X.remCong, X.remOnTime];
   return frame(`${head(X.remTitle, X.remLead)}
     <div class="ob-card ob-notif" aria-hidden="true"><div class="h">${logo(16)}<b>${esc(APP.name)}</b><span>${esc(X.now)}</span></div><b class="ti">${esc(nm)} · ${fmt12(at)}</b><p>${esc(X.notifBody(nm))}</p>
@@ -278,13 +280,22 @@ function sReminders() {
     <p class="ob-note c">${esc(store.genderOf(S) ? X.remExampleShort : X.remExample)}</p>`,
     { top: stepTop("reminders"), btns: `${btn(`${svg("bell", "xs")}${esc(X.remYes)}`, "A.obRemind(true)")}${btn(esc(COMMON.notNow), "A.obRemind(false)", "txt")}<p class="ob-foot">${esc(X.remFoot)}</p>` });
 }
+/* Android 14+ has exact alarms off by default, so a reminder can come late: offered once, right after reminders are
+   allowed (review A9). Settings → Reminders keeps the "Alarms & reminders" row for later. */
+let alarmsOffer = false;
 A.obRemind = async yes => {
   if (yes) {
     const ok = await requestNotifications();
     S.settings.prayerAlerts = ok;
     if (!ok) toast(X.remDenied);
     commit();
+    if (ok && (await exactAlarmStatus()) === false) { alarmsOffer = true; drawn = ""; commit(); return; }
   }
+  A.obNext();
+};
+A.obAlarms = async yes => {
+  alarmsOffer = false;
+  if (yes) await askForExactAlarms();
   A.obNext();
 };
 
@@ -475,7 +486,7 @@ function renderLock(force = false) {
   const now = NOW(), nx = nextPrayer(now, S.settings);
   const mins = Math.max(0, Math.round((nx.time - now) / 60000));
   const longDay = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][now.getDay()];
-  const hj = hijriLabel(now).replace(/ \d{4}$/, "");
+  const hj = hijriNowLabel(now, S.settings).replace(/ \d{4}$/, ""); // the Hijri day begins at Maghrib (times.js)
   el.innerHTML = `<svg class="pattern" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><rect width="100%" height="100%" fill="url(#st)"/></svg>
     <div class="lock-in">${logo(64)}<p class="lock-date">${esc(longDay)} ${now.getDate()} ${esc(MON[now.getMonth()])}${hj ? ` · ${esc(hj)}` : ""}</p>
     <h1>${greetH1((S.profile.name || "").trim())}</h1>

@@ -189,7 +189,8 @@ export function nowFocus(S, now = new Date()) {
   const cur = currentWindow(now, S.settings);
   if (cur && !store.prayerStatus(S, dkey(cur.date), cur.p)) return { kind: "open", p: cur.p, key: dkey(cur.date), cur };
   const nx = nextPrayer(now, S.settings);
-  return { kind: "next", p: nx.p, key: nx.tomorrow ? dkey(addDays(now, 1)) : dkey(now), time: nx.time, tomorrow: !!nx.tomorrow, after: cur ? cur.p : null };
+  // nx.date: the prayer's own day (yesterday for an ʿIshāʾ that begins after midnight, review A4)
+  return { kind: "next", p: nx.p, key: dkey(nx.date), time: nx.time, tomorrow: !!nx.tomorrow, after: cur ? cur.p : null };
 }
 
 /* ---------- the merged Today page: rows, the highlighted row, the tap cycle ---------- */
@@ -238,7 +239,7 @@ export function todayFocus(S, now = new Date()) {
   const ck = cur ? dkey(cur.date) : null;
   if (cur && (store.isExcusedDay(S, ck) || !store.prayerStatus(S, ck, cur.p))) return { kind: "now", p: cur.p, key: ck, cur };
   const nx = nextPrayer(now, S.settings);
-  return { kind: "next", p: nx.p, key: nx.tomorrow ? dkey(addDays(now, 1)) : dkey(now), time: nx.time, tomorrow: !!nx.tomorrow };
+  return { kind: "next", p: nx.p, key: dkey(nx.date), time: nx.time, tomorrow: !!nx.tomorrow };
 }
 
 /**

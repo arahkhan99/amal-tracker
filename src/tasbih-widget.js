@@ -60,11 +60,12 @@ export const TB_SNAPSHOT_VERSION = 1;
 export const TB_DAYS = 8;
 /**
  * The most entries the native tasbīḥ queue holds (Android WidgetStore.MAX_TB, iOS TasbihQueue.maxEntries: keep the
- * three the same). About 160 bytes each, so a full queue is about 1.6 MB of JSON: ten sets of 1,000, or a hundred
- * Tasbīḥ Fāṭimah, without opening Zad, and still small enough for an iPhone widget's memory and a write on every tap.
- * When full, a tap is refused and the widget says labels.full; nothing already counted is ever dropped.
+ * three the same). About 160 bytes each, so a full queue is about 320 KB of JSON: two sets of 1,000, or twenty
+ * Tasbīḥ Fāṭimah, without opening Zad (the app merges the queue whenever it opens). 10,000 until 1 Jan 2027: 1.6 MB
+ * rewritten on every tap was too much for an iPhone widget (review D). When full, a tap is refused and the widget
+ * says labels.full; nothing already counted is ever dropped.
  */
-export const TB_QUEUE_MAX = 10000;
+export const TB_QUEUE_MAX = 2000;
 export const TB_SOURCES = ["widget", "ongoing"];
 
 /** English words for the tasbīḥ widgets and notification ({t} a target, {r} a round, {a}/{b} numbers, {name} a name). */
@@ -108,9 +109,12 @@ function dayEnd(S, key) {
 export function buildTasbihSnapshot(S, now = new Date(), { session = null, merged = [], visible = true } = {}) {
   if (!visible) return null;
   const st = settingsOf(S), l = lastOf(S), hidden = st.hideName;
+  // A step without a whole target above 0 can't be counted to an end: the whole tasbīḥ is then sent as free (it counts
+  // on its first step), the same on all three platforms (review E: Java dropped it, Swift counted freely, JS gave NaN)
+  const okTarget = s => Number.isInteger(s.target) && s.target > 0;
   const defs = allDefs(S).map(d => ({
-    id: d.id, name: hidden ? GENERIC_NAME : d.name, free: !!d.free,
-    steps: d.steps.map(s => ({ unit: s.unit, name: hidden ? null : s.name, target: s.target || null, rounds: s.rounds || 1 })),
+    id: d.id, name: hidden ? GENERIC_NAME : d.name, free: !!d.free || !d.steps.every(okTarget),
+    steps: d.steps.map(s => ({ unit: s.unit, name: hidden ? null : s.name, target: okTarget(s) ? s.target : null, rounds: s.rounds || 1 })),
   }));
   const k0 = dayKey(S, now), days = [];
   for (let i = 0, k = k0; i < TB_DAYS; i++, k = dkey(addDays(parseKey(k), 1))) {
