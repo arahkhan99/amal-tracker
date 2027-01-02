@@ -44,8 +44,17 @@ export const WEIGHTS = {
     sunnah: { each: 1, cap: 10 },          // sunnah muʾakkadah, ghayr, nafl, Ḍuḥā, Tahajjud, ...
     deeds: { each: 1, cap: 10 },           // Good Deeds ticked done
     makeups: { each: 1, cap: 5 },          // make-up prayers and fasts completed that day
+    fast: null,                            // Ramadan fasts: not counted until the scholar approves FAST_PROPOSAL
   },
 };
+/**
+ * Ramadan fasts (docs/plan/ramadan.md §9, a PROPOSAL awaiting the scholar): a fast kept 5, outside the sunnah and
+ * good-deeds caps (a farḍ, like a prayer); not fasting with hayḍ / nifās 5 (as excused prayers: obeying Allah by not
+ * fasting); illness, travel or another reason 0 (never negative; the make-up fast earns the usual 1 later).
+ * Tarāwīḥ needs nothing new: it is a sunnah chip (1, inside the sunnah cap). Once approved, a new weights version sets
+ * fast: FAST_PROPOSAL (so the whole history is counted again the same way).
+ */
+export const FAST_PROPOSAL = { fasted: 5, hayd: 5, illness: 0, travel: 0, other: 0 };
 export const CURRENT = "v1";
 export const weightsFor = version => WEIGHTS[version] || WEIGHTS[CURRENT];
 
@@ -124,6 +133,11 @@ export function dayProvisions(day, { w = WEIGHTS[CURRENT], homeFull = false, mak
     nafl = logged.filter(id => NAFL_ADDON_IDS.includes(id));
     const sun = logged.length - nafl.length;
     if (sun) parts.push({ id: "sunnah", kind: "sunnah", count: sun, n: Math.min(sun * w.sunnah.each, w.sunnah.cap) });
+    // a Ramadan fast (day.fast, store.setFast), only in a weights version that counts fasts (FAST_PROPOSAL)
+    if (w.fast && (day.fast === "fasted" || day.fast === "notFasting")) {
+      const k = day.fast === "fasted" ? "fasted" : ["illness", "travel", "hayd"].includes(day.fastWhy) ? day.fastWhy : "other";
+      parts.push({ id: "fast", kind: "fast", status: k, n: Math.max(0, w.fast[k] || 0) });
+    }
   }
   // good deeds, the nafl add-on, the readings (a day with only a reading may have no day record) and the tasbīḥ sets, one cap
   const rd = countedReads(day, reads);

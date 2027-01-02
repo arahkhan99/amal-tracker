@@ -10,6 +10,7 @@
  *     start: the first page still to read (1 = from the beginning, or the reader's page then); days: "in N days"
  *     (the end moves later by the excused days in the plan, the goal pauses), endKey: "by a date" (fixed).
  *     ramadan: true for "Start on 1 Ramaḍān, finish by Eid" (ramadanRange); until startKey it is scheduled.
+ *     times: 2 or 3 for the Ramadan preset's "twice" / "three times" by Eid (khatmPages; absent = once).
  *
  * What was read, per day in the day log (day.quran; it syncs with the day, and mergeQuranDay joins two copies):
  *   { pages: ["indopak15:12", …],   distinct mushaf pages read in the reader (src/quran-track.js debounce)
@@ -154,6 +155,17 @@ export function khatmGoal({ mushaf = "indopak15", total = pagesIn(mushaf), start
   return g;
 }
 
+/** The Ramadan preset's choice: finish the Qurʾān once, twice or three times (g.times; 1 when absent). */
+export const KHATM_TIMES = [1, 2, 3];
+export const timesOf = g => (KHATM_TIMES.includes(g?.times) ? g.times : 1);
+/** Pages a "Finish the Qurʾān" plan asks for: from its start page to the end, plus the whole mushaf again for each extra khatm. */
+export function khatmPages(g) {
+  const total = g.total || pagesIn(g.mushaf);
+  return Math.max(1, total - (g.start || 1) + 1) + (timesOf(g) - 1) * total;
+}
+/** A day's pages spread over the five prayers ("4 pages after each prayer"). */
+export const perPrayer = daily => Math.ceil(Math.max(0, daily) / 5);
+
 const excused = (S, key) => store.isExcusedDay(S, key);
 const keysFrom = (a, b) => { const out = []; for (let d = parseKey(a); dkey(d) <= b; d = addDays(d, 1)) out.push(dkey(d)); return out; };
 
@@ -167,7 +179,7 @@ const keysFrom = (a, b) => { const out = []; for (let d = parseKey(a); dkey(d) <
  */
 export function planStatus(S, g, now = new Date()) {
   const today = dkey(now);
-  const total = g.total || pagesIn(g.mushaf), toRead = Math.max(1, total - (g.start || 1) + 1);
+  const total = g.total || pagesIn(g.mushaf), toRead = khatmPages(g);
   // a plan that starts later (a Ramaḍān plan before 1 Ramaḍān): scheduled, nothing to read yet, nothing counted
   if (g.startKey > today) {
     const endKey = g.endKey || dkey(addDays(parseKey(g.startKey), Math.max(1, g.days || 30) - 1));
@@ -274,8 +286,13 @@ export function ramadanRange(now, hijriParts) {
     return end ? { startKey: dkey(start), endKey: end } : null;
   } catch (e) { return null; }
 }
-/** A "Finish the Qurʾān" plan over Ramaḍān (ramadanRange): scheduled until 1 Ramaḍān, then a plan by a date. */
-export function ramadanGoal({ mushaf = "indopak15", total = pagesIn(mushaf), start = 1, range }) {
+/**
+ * A "Finish the Qurʾān" plan over Ramaḍān (ramadanRange): scheduled until 1 Ramaḍān, then a plan by a date.
+ * times: the Ramadan preset's 1, 2 or 3 khatms by Eid (kept on the goal only when more than one).
+ */
+export function ramadanGoal({ mushaf = "indopak15", total = pagesIn(mushaf), start = 1, range, times = 1 }) {
   if (!range) return null;
-  return { type: "khatm", mushaf, total, start: Math.min(total, Math.max(1, Math.round(start) || 1)), startKey: range.startKey, endKey: range.endKey, ramadan: true };
+  const g = { type: "khatm", mushaf, total, start: Math.min(total, Math.max(1, Math.round(start) || 1)), startKey: range.startKey, endKey: range.endKey, ramadan: true };
+  if (KHATM_TIMES.includes(times) && times > 1) g.times = times;
+  return g;
 }

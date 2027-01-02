@@ -336,7 +336,8 @@ const QUNITS = ["pages", "juz", "min"];
 function quranSpec(q) {
   if (!isObj(q)) return null;
   if (q.type === "khatm") {
-    const toRead = Math.max(1, (Number(q.total) || 610) - (Number(q.start) || 1) + 1);
+    // as quran-goal.khatmPages: the Ramadan preset's extra khatms (q.times 2 or 3) each add the whole mushaf
+    const toRead = Math.max(1, (Number(q.total) || 610) - (Number(q.start) || 1) + 1) + ([2, 3].includes(q.times) ? (q.times - 1) * (Number(q.total) || 610) : 0);
     const days = q.days > 0 ? q.days : isKey(q.endKey) && isKey(q.startKey) ? Math.max(1, Math.round((parseKey(q.endKey) - parseKey(q.startKey)) / 864e5) + 1) : 30;
     return { n: Math.max(1, Math.ceil(toRead / days)), per: "day", un: "pages", plan: true, ...(isKey(q.startKey) ? { pl: { sk: q.startKey, tr: toRead } } : {}) };
   }

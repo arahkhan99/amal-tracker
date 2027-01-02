@@ -28,6 +28,7 @@ import { isNative } from "./platform.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { currentHijri, calcParts, CALENDARS } from "./hijri.js";
 import { storeCommittee, putMonth, monthId } from "./hijri-committees.js";
+import { reschedule } from "./notify.js";
 import { CONSENT } from "./strings.js";
 import { hash, hashDays, joinDays, packBatches, byteSize, newRev, tooBig, yearDocs, trimTools } from "./cloud-docs.js";
 export { hash, hashDays, joinDays, packBatches, byteSize, tooBig, yearDocs, trimTools, TOOL_DAYS, DOC_WARN_BYTES, DOC_MAX_BYTES } from "./cloud-docs.js";
@@ -597,6 +598,7 @@ export async function refreshHijriCommittee(id) {
     storeCommittee(id, months.docs.map(d => { const v = d.data(); return { id: d.id, startDate: v.startDate, note: v.note, updatedAt: v.updatedAt?.toMillis?.() || 0 }; }), calc);
     hijriEditors[id] = !!(top.exists() && Array.isArray(top.data().editors) && top.data().editors.includes(cloud.user.uid));
     render();
+    reschedule(S); // a committee's decision can move Ramadan by a day: its suḥūr and ifṭār reminders move with it
     return true;
   } catch (e) { console.warn("hijri committee", e); return false; }
 }

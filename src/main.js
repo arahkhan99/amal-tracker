@@ -35,6 +35,7 @@ import "./views/community.js";
 import "./views/qada.js";
 import "./views/progress.js";
 import "./views/settings.js";
+import { initRamadan } from "./views/ramadan.js";
 // The Qibla page (#qibla), from the Now card and Settings → Qibla finder
 import "./views/qibla-page.js";
 // Tools: registers the #v-tools renderer and the Home cards
@@ -128,6 +129,8 @@ function travelCheck() {
 // Crash reports (Android app only for now, opt-in per phone: set-up step or Settings → Send crash reports; not asked = off). Keys: app version, view, platform, theme. Nothing personal.
 initCrash({ enabled: crashSupported() && crashChoice() === true, app_version: APP_VERSION, view: UI.view, theme: S.settings.appearance || "system" });
 onRender(() => { crashView(UI.view); crashTheme(S.settings.appearance || "system"); });
+// Ramadan (views/ramadan.js): this app run's preview, if one was chosen, and the record of a Ramadan just ended
+initRamadan();
 // If excused mode is on, flag every day from its start to today
 if (syncExcusedMode(S, todayKey())) commit();
 // A link to a place (#read, #calendar …; old names redirect: #tracker → calendar, #tools → Read) opens there

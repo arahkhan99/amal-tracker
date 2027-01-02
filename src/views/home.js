@@ -34,6 +34,8 @@ import { READ, NAFL, SUNNAH_NAME, MEASURE } from "../strings.js";
 import { ROW_SWIPE } from "../strings.js";
 import { swipeAct } from "../gestures.js";
 import { backupCard } from "./backup-card.js";
+// Ramadan (views/ramadan.js): the card above the list, the daily card's row, the Eid greeting; nothing outside Ramadan
+import { ramadanLead, ramadanRest, ramadanCountdown, eidGreeting } from "./ramadan.js";
 
 const { APP, COMMON, STATUS, HOME, TIMES, LOG, DEEDS, EXCUSED, SUNNAH_UI, TIER, WEEK_UI } = T;
 export { STATUS };
@@ -826,9 +828,10 @@ let hijri = { k: "", v: "" };
 const hijriToday = now => { const k = dkey(now) + "|" + JSON.stringify(currentHijri()); if (hijri.k !== k) hijri = { k, v: hijriLabel(now) }; return hijri.v; };
 function topBar(now) {
   const cal = `<button type="button" class="zt-ib" aria-label="${esc(TODAY.calendar)}" onclick="A.calOpen()">${ic("cal", "i")}</button>`;
-  const name = (S.profile?.name || "").trim(), hj = hijriToday(now);
-  // with a name: "As-salāmu ʿalaykum," then the name on its own line, a little larger and heavier (css/today.css)
-  const hi = name ? `<span class="zt-hi1">${esc(HOME.greetingLine1)}</span> <span class="zt-hin">${esc(name)}</span>` : esc(HOME.greeting);
+  const name = (S.profile?.name || "").trim(), hj = hijriToday(now), eid = eidGreeting(now);
+  // with a name: "As-salāmu ʿalaykum," then the name on its own line, a little larger and heavier (css/today.css);
+  // on Eid day "Eid Mubārak," (views/ramadan.js)
+  const hi = name ? `<span class="zt-hi1">${esc(eid ? `${eid},` : HOME.greetingLine1)}</span> <span class="zt-hin">${esc(name)}</span>` : esc(eid || HOME.greeting);
   // one left column (greeting, name, date) so the three lines sit tight together; the icons centre on that block
   // the date · Hijri line sits between the hero and the list (listDate, in leadHTML), keeping the band calm
   return `<div class="zt-hd-l"><b class="zt-hi${name ? " two" : ""}">${hi}</b></div>${avatarBtn(cal + pvChip())}`;
@@ -843,9 +846,12 @@ function listDate(now) {
 /** Witr on ʿIshāʾ's row once ʿIshāʾ is logged (the hero has moved on to Fajr): a small ring toggle, as in the hero. */
 function witrRow(st) {
   if (st.p !== "Isha" || !store.isPrayed(st.status) || store.isExcusedDay(S, st.key)) return "";
+  // Ramadan nights: Tarāwīḥ (prayed after ʿIshāʾ, so it stays on the row once ʿIshāʾ is logged; rules/madhhab.js)
+  const tw = sunnahOn() ? store.sunnahChips(S, st.key, "Isha").find(c => c.id === "tarawih") : null;
+  const tr = tw ? `<button type="button" class="zt-chip zt-wr${tw.done ? " d" : ""}" data-chip="tarawih" data-key="${st.key}" data-f="tarawih-${st.key}" aria-pressed="${tw.done}"><span class="rg">${tw.done ? ic("check", "") : ""}</span><span>${esc(tw.label)}</span></button>` : "";
   const w = witrShown(st.key);
-  if (!w) return "";
-  return `<button type="button" class="zt-chip zt-wr${w.done ? " d" : ""}" data-witr="1" data-key="${st.key}" data-f="witr-${st.key}" aria-pressed="${w.done}" aria-label="${esc(TODAY.witrRowAria(w.done))}"><span class="rg">${w.done ? ic("check", "") : ""}</span><span>${esc(T.WITR_UI.name)}</span></button>`;
+  if (!w) return tr;
+  return `${tr}<button type="button" class="zt-chip zt-wr${w.done ? " d" : ""}" data-witr="1" data-key="${st.key}" data-f="witr-${st.key}" aria-pressed="${w.done}" aria-label="${esc(TODAY.witrRowAria(w.done))}"><span class="rg">${w.done ? ic("check", "") : ""}</span><span>${esc(T.WITR_UI.name)}</span></button>`;
 }
 /** One prayer row (today.rowState): name, time and mark; the whole row is the tap target once its prayer has begun. */
 function rowHTML(st, now) {
@@ -902,6 +908,7 @@ function leadHTML(now, key) {
   const yu = yesterdayUnlogged(now);
   if (yu.length) parts.push(`<button type="button" class="zt-guide zt-yu" data-f="catch" onclick="A.catchSheet()">${ic("history", "i")}<span>${esc(TODAY.yesterday(yu.length))} · <b>${esc(LOG.review)}</b></span></button>`);
   parts.push(yesterdayMakeups(now));
+  parts.push(ramadanLead(now, key)); // Ramadan: suḥūr and ifṭār, today's fast ("" outside Ramadan)
   parts.push(listDate(now)); // last, so it sits directly above Fajr
   return parts.join("");
 }
@@ -922,6 +929,7 @@ function restHTML(now, key, lean) {
     ? pill("madeup", esc(TODAY.makeups), esc(TODAY.makeupsClear), "A.mkSeeAll()", "mkline")
     : pill("madeup", esc(TODAY.makeups), wrapParts(TODAY.makeupsLeft(mk.prayers, mk.fasts)), "A.mkPick('today')", "mkline"));
   if (pills.length) parts.push(`<div class="zt-pills${pills.length === 1 ? " one" : ""}">${pills.join("")}</div>`);
+  parts.push(ramadanRest(now)); // the Ramadan card of the day (reviewed text only; "" until approved)
   if (!isOn(S, "deeds")) parts.push(naflRow(key)); // with Good deeds on, the nafl are in its sheet
   const pvo = pvOffer(); // the one-time provisions offer
   if (pvo) parts.push(`<div class="zt-pv">${pvo}</div>`);
@@ -981,6 +989,9 @@ function tickOnly(m, now) {
   if (!el || !el.isConnected) return false;
   const txt = countdown(m.focus, now);
   if (el.textContent !== txt) { el.textContent = txt; if (lastDraw.hero) lastDraw.hero._h = null; } // drawn fresh next time
+  // Ramadan's "Ifṭār in 2 h 14 min" ticks with it (its phases turn at Fajr and Maghrib, which redraw the page anyway)
+  const rc = lastDraw.rcd;
+  if (rc?.isConnected) { const t = ramadanCountdown(now); if (rc.textContent !== t) { rc.textContent = t; if (lastDraw.lead) lastDraw.lead._h = null; } }
   return true;
 }
 
@@ -999,7 +1010,7 @@ function renderHome(why) {
   m.rows.forEach((r, i) => setHTML(f.slots[i], m.states[i] ? rowHTML(m.states[i], now) : sunriseRow(r.key)));
   setHTML(f.rest, restHTML(now, m.key, navTabs(S).length < 2));
   lastSig = m.sig;
-  lastDraw = { hero: f.hero, cd: f.hero.querySelector(".zt-cd") };
+  lastDraw = { hero: f.hero, cd: f.hero.querySelector(".zt-cd"), lead: f.lead, rcd: f.lead.querySelector(".zt-ram-cd") };
   if (toTop) { toTop = false; const pg = page(); if (pg && pg.scrollTop) pg.scrollTop = 0; }
   refreshLive();
 }

@@ -1,5 +1,5 @@
 // The tasbīḥ counter's daily reminder (1 Jan 2027): settings.tasbih.remind "HH:MM", planned by src/notify.js
-// (tasbihReminders, ids 8000+) with the other reminders; a tap opens the counter (extra.open).
+// (tasbihReminders, ids 8500+) with the other reminders; a tap opens the counter (extra.open).
 import { describe, it, expect } from "vitest";
 import * as store from "../src/store.js";
 import * as tb from "../src/tasbih.js";
@@ -36,7 +36,7 @@ describe("the tasbīḥ reminder", () => {
     expect(m[0]).toMatchObject({ id: TASBIH_REMINDER_BASE + 1 });
     expect(planNotifications(S, NOW).filter(n => n.open === "tasbih")).toHaveLength(6);
     const p = pluginNotification(l[0], "zad-prayer-m", false);
-    expect(p).toMatchObject({ id: 8000, title: "Tasbīḥ", extra: { open: "tasbih" } });
+    expect(p).toMatchObject({ id: 8500, title: "Tasbīḥ", extra: { open: "tasbih" } });
     expect(p.actionTypeId).toBeUndefined();
   });
   it("none today once a set is done today; none while the Adhkār tool is hidden", () => {

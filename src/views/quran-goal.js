@@ -15,9 +15,10 @@ import { esc, dkey, parseKey, addDays, DOW, MON3, fmt12 } from "../util.js";
 import { QGOAL as Q, COMMON, GOALS } from "../strings.js";
 import { goalsOn } from "../goals.js";
 import { openSetGoal } from "./goals.js";
-import { goalOf, goalStatus, setGoal, khatmGoal, planStatus, pagesIn, mushafOf, manualEntries, dayReading, addManual, editManual, removeManual, eidEve, ramadanRange, ramadanGoal, UNITS } from "../quran-goal.js";
+import { goalOf, goalStatus, setGoal, khatmGoal, planStatus, pagesIn, mushafOf, manualEntries, dayReading, addManual, editManual, removeManual, eidEve, ramadanRange, ramadanGoal, UNITS, KHATM_TIMES, timesOf, perPrayer } from "../quran-goal.js";
 import { setReadDone, isReadDone } from "../reading.js";
-import { hijriParts } from "../hijri.js";
+// the Ramadan dates through src/ramadan.js (the hidden Ramadan preview moves them too; otherwise the same hijriParts)
+import { ramadanHijri as hijriParts } from "../ramadan.js";
 import { mushafName, quranPage, quranHasStarted } from "./tools/quran.js";
 
 const shortDay = key => { const d = parseKey(key); return `${DOW[d.getDay()]} ${d.getDate()} ${MON3[d.getMonth()]}`; };
@@ -136,12 +137,12 @@ A.qgClear = () => {
 };
 
 /* ---------- the planner ---------- */
-let P = { mode: "days", days: 30, custom: false, endKey: "", from: "here" };
+let P = { mode: "days", days: 30, custom: false, endKey: "", from: "here", times: 1 };
 A.qgPlan = (draft = null) => {
   const now = NOW(), g = goalOf(S);
   if (draft) P = { ...P, ...draft };
-  else if (g?.type === "khatm") P = { mode: g.ramadan ? "ramadan" : g.endKey ? "date" : "days", days: g.days || 30, custom: !!g.days && ![30, 60, 90].includes(g.days), endKey: g.ramadan ? "" : g.endKey || "", from: g.start > 1 ? "here" : "start" };
-  else P = { mode: "days", days: 30, custom: false, endKey: "", from: "here" };
+  else if (g?.type === "khatm") P = { mode: g.ramadan ? "ramadan" : g.endKey ? "date" : "days", days: g.days || 30, custom: !!g.days && ![30, 60, 90].includes(g.days), endKey: g.ramadan ? "" : g.endKey || "", from: g.start > 1 ? "here" : "start", times: timesOf(g) };
+  else P = { mode: "days", days: 30, custom: false, endKey: "", from: "here", times: 1 };
   const id = mushafOf(S), total = pagesIn(id), here = quranHasStarted() ? quranPage(id) : 1;
   const eid = eidEve(now, hijriParts);
   if (P.mode === "date" && !P.endKey) P.endKey = eid || dkey(addDays(now, 29));
@@ -152,8 +153,10 @@ A.qgPlan = (draft = null) => {
     ${P.custom ? `<div class="z-field"><label for="qgDays">${esc(Q.customDays)}</label><input id="qgDays" type="number" inputmode="numeric" min="1" max="1000" value="${P.days}" onchange="A.qgPlan({days:Math.max(1,Math.min(1000,parseInt(this.value)||30))})"></div>` : ""}`;
   const dateBody = `${eid ? `<div class="qg-chips"><button type="button" class="${P.endKey === eid ? "on" : ""}" aria-pressed="${P.endKey === eid}" onclick="A.qgPlan({endKey:'${eid}'})">${esc(Q.eid(shortDay(eid)))}</button></div>` : ""}
     <div class="z-field"><label for="qgDate">${esc(Q.date)}</label><input id="qgDate" type="date" min="${dkey(now)}" value="${P.endKey}" onchange="A.qgPlan({endKey:this.value||'${dkey(addDays(now, 29))}'})"></div>`;
+  // the Ramadan preset: once, twice or three times by Eid (quran-goal.KHATM_TIMES)
+  const times = `<p class="qg-lab" id="qgT">${esc(Q.timesLabel)}</p><div class="qg-chips" role="radiogroup" aria-labelledby="qgT">${KHATM_TIMES.map(n => `<button type="button" role="radio" class="${P.times === n ? "on" : ""}" aria-checked="${P.times === n}" data-f="qg-t${n}" onclick="A.qgPlan({times:${n}})">${esc(Q.timesN(n))}</button>`).join("")}</div>`;
   const ramBody = ram
-    ? `<div class="qg-ram" data-f="qg-ram"><b>${esc(Q.ramadanTitle)}</b><span>${esc(Q.ramadanStart(shortDay(ram.startKey)))}</span><span>${esc(Q.ramadanEnd(shortDay(ram.endKey)))}</span></div>`
+    ? `<div class="qg-ram" data-f="qg-ram"><b>${esc(Q.ramadanTitle)}</b><span>${esc(Q.ramadanStart(shortDay(ram.startKey)))}</span><span>${esc(Q.ramadanEnd(shortDay(ram.endKey)))}</span></div>${times}`
     : `<p class="z-note">${esc(Q.ramadanNone)}</p>`;
   const fromRows = [...(here > 1 ? [["here", Q.fromHere(here)]] : []), ["start", Q.fromStart]];
   if (here <= 1) P.from = "start";
@@ -161,14 +164,14 @@ A.qgPlan = (draft = null) => {
     <div class="qg-seg" role="radiogroup" aria-label="${esc(Q.planTitle)}">${radio(P.mode === "days", Q.inDays, "A.qgPlan({mode:'days'})", "qg-m-days")}${radio(P.mode === "date", Q.byDate, "A.qgPlan({mode:'date'})", "qg-m-date")}${radio(P.mode === "ramadan", Q.ramadan, "A.qgPlan({mode:'ramadan',from:'start'})", "qg-m-ram")}</div>
     ${P.mode === "days" ? daysBody : P.mode === "date" ? dateBody : ramBody}
     <p class="qg-lab" id="qgF">${esc(Q.from)}</p><div class="qg-opts" role="radiogroup" aria-labelledby="qgF">${fromRows.map(([k, l]) => `<button type="button" role="radio" aria-checked="${P.from === k}" class="qg-opt${P.from === k ? " on" : ""}" onclick="A.qgPlan({from:'${k}'})"><span class="qg-rd" aria-hidden="true"></span>${esc(l)}</button>`).join("")}</div>
-    ${ps ? `<div class="qg-sum" role="status"><b>${esc(Q.planSum(ps.daily || ps.base, shortDay(ps.finishKey)))}</b><small>${esc(Q.pagesLeft(ps.toRead))}</small></div>` : ""}
+    ${ps ? `<div class="qg-sum" role="status"><b>${esc(Q.planSum(ps.daily || ps.base, shortDay(ps.finishKey)))}</b><small>${P.mode === "ramadan" ? `${esc(Q.perPrayer(perPrayer(ps.daily || ps.base)))} · ` : ""}${esc(Q.pagesLeft(ps.toRead))}</small></div>` : ""}
     <p class="z-fine">${esc(Q.planNote)}</p>
     <div class="z-shfoot"><button class="z-gbtn" onclick="A.qgSet({per:'day'})">${esc(COMMON.back)}</button><button class="z-pbtn" data-f="qg-psave" ${plan ? "" : "disabled"} onclick="A.qgPlanSave()">${esc(Q.savePlan)}</button></div></div>`);
 };
-/** The plan the sheet shows: in N days, by a date, or over Ramaḍān (null when Ramaḍān can't be worked out). */
+/** The plan the sheet shows: in N days, by a date, or over Ramadan (null when Ramadan can't be worked out). */
 function draftPlan(now, id, total, here, ram = P.mode === "ramadan" ? ramadanRange(now, hijriParts) : null) {
   const start = P.from === "here" ? here : 1;
-  if (P.mode === "ramadan") return ramadanGoal({ mushaf: id, total, start, range: ram });
+  if (P.mode === "ramadan") return ramadanGoal({ mushaf: id, total, start, range: ram, times: P.times || 1 });
   return khatmGoal({ mushaf: id, total, start, days: P.days, endKey: P.mode === "date" ? P.endKey : "" }, now);
 }
 A.qgPlanSave = () => {

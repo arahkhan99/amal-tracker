@@ -1,0 +1,183 @@
+// Ramadan on screen (src/views/ramadan.js): Today's card by phase, the fast's buttons and Undo, the calendar's Fast
+// line, Make-ups, Settings' season, Eid, the content gate and the hidden preview. Chicago (the test machine's zone).
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import * as store from "../src/store.js";
+import { dkey } from "../src/util.js";
+
+const S = store.defaultState(new Date(2027, 0, 1));
+S.profile.onboarded = true;
+S.createdKey = "2027-01-01";
+const clock = { now: new Date(2027, 1, 19, 12, 0) };
+const sheets = [], toasts = [];
+const A = {};
+vi.mock("../src/app.js", () => ({
+  S, UI: { view: "home" }, A, $: () => null, $$: () => [], NOW: () => clock.now, todayKey: () => dkey(clock.now),
+  onRender() {}, onCommit() {}, commit() {}, render() {}, go() {}, toast: (m, o) => toasts.push([m, o]), touched() {}, revision: () => 1, avatarBtn: () => "",
+  glossBtn: () => "", openSheet: h => sheets.push(h), closeSheet() {},
+}));
+vi.mock("../src/platform.js", () => ({ isNative: () => false, pageUrl: p => p }));
+vi.mock("../src/cloud.js", () => ({ cloud: { available: false, user: null } }));
+vi.mock("@capacitor/core", () => ({ Capacitor: { getPlatform: () => "web", isNativePlatform: () => false } }));
+globalThis.addEventListener ||= () => {};
+globalThis.document ||= { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: { dataset: {} } };
+const mem = {};
+globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+globalThis.sessionStorage = { getItem: k => (k in mem ? mem["s:" + k] ?? null : mem["s:" + k] ?? null), setItem: (k, v) => { mem["s:" + k] = String(v); } };
+
+const V = await import("../src/views/ramadan.js");
+const RM = await import("../src/ramadan.js");
+const { setHijriSource } = await import("../src/hijri.js");
+
+beforeEach(() => {
+  S.days = {}; S.qada.fasts = 0; S.settings.ramadan = {};
+  S.settings.location = { lat: 41.88, lng: -87.63, label: "Chicago", source: "city" };
+  S.settings.excusedDays = true;
+  setHijriSource(() => ({ method: "umalqura" }));
+  RM.setPreviewShift(0);
+  clock.now = new Date(2027, 1, 19, 12, 0); // day 12, midday
+  sheets.length = 0; toasts.length = 0;
+});
+
+describe("Today's card", () => {
+  it("day 12 at midday: the day, both times with ifṭār due and its countdown, the two buttons", () => {
+    const h = V.ramadanLead();
+    expect(h).toContain("Ramadan · Day 12");
+    expect(h).toMatch(/zt-ram-t"><small>Suḥūr ends/);
+    expect(h).toMatch(/zt-ram-t due"><small>Ifṭār<\/small><b>[^<]+<small>PM<\/small><\/b><em class="zt-ram-cd">in \d/);
+    expect(h).toContain("Fasting today");
+    expect(h).toContain("Not fasting");
+    expect(h).not.toContain("Preview");
+  });
+  it("after Maghrib the Hijri day has turned: Night 13, tomorrow's suḥūr, and the question", () => {
+    clock.now = new Date(2027, 1, 19, 19, 0);
+    const h = V.ramadanLead();
+    expect(h).toContain("Ramadan · Night 13");
+    expect(h).toMatch(/zt-ram-t due"><small>Suḥūr ends/);
+    expect(h).toContain("Did you complete today&#39;s fast?");
+    expect(h).toContain("Yes, fasted");
+  });
+  it("an odd night of the last ten says so; Eid eve has no suḥūr and says Eid is tomorrow", () => {
+    clock.now = new Date(2027, 2, 1, 20, 0); // day 22 evening: night 23
+    expect(V.ramadanLead()).toContain("An odd night of the last ten");
+    clock.now = new Date(2027, 2, 8, 20, 0); // day 29 evening
+    const h = V.ramadanLead();
+    expect(h).toContain("Eid is tomorrow");
+    expect(h).not.toContain("Suḥūr ends");
+  });
+  it("outside Ramadan, or with Ramadan mode Off: nothing", () => {
+    clock.now = new Date(2027, 0, 10, 12);
+    expect(V.ramadanLead()).toBe("");
+    clock.now = new Date(2027, 1, 19, 12);
+    S.settings.ramadan = { mode: "off" };
+    expect(V.ramadanLead()).toBe("");
+    expect(V.ramadanRest()).toBe("");
+  });
+  it("Eid day: the greeting and the month's summary", () => {
+    store.setFast(S, "2027-02-10", "fasted"); store.setFast(S, "2027-02-11", "notFasting", "travel");
+    clock.now = new Date(2027, 2, 9, 9);
+    expect(V.eidGreeting()).toBe("Eid Mubārak");
+    const h = V.ramadanLead();
+    expect(h).toContain("Eid Mubārak");
+    expect(h).toContain("1 of 29 fasts kept · 1 to make up");
+    clock.now = new Date(2027, 2, 10, 9);
+    expect(V.eidGreeting()).toBe("");
+    expect(V.ramadanLead()).toBe("");
+  });
+  it("the reviewed cards stay hidden while the content isn't approved", () => {
+    expect(V.ramadanRest()).toBe("");
+    clock.now = new Date(2027, 2, 6, 10); // day 27: Ṣadaqat al-Fiṭr time
+    expect(V.ramadanLead()).not.toContain("Ṣadaqat");
+  });
+});
+
+describe("logging the fast", () => {
+  it("Fasting today, with Undo", () => {
+    A.rmFast("fasted");
+    expect(S.days["2027-02-19"].fast).toBe("fasted");
+    const [msg, opts] = toasts.at(-1);
+    expect(msg).toBe("Fast logged. Alhamdulillah.");
+    opts.undo();
+    expect(S.days["2027-02-19"].fast).toBeUndefined();
+    expect(V.ramadanLead()).toContain("Fasting today");
+  });
+  it("Not fasting → the reasons; a reason adds a make-up fast; the card then says so with Change", () => {
+    A.rmFastSheet("2027-02-19", true);
+    const sh = sheets.at(-1);
+    for (const w of ["Illness", "Travelling", "Hayd or nifās", "Another reason"]) expect(sh).toContain(w);
+    expect(sh).not.toContain("Fasting today"); // the reasons only
+    A.rmWhy("travel");
+    expect(S.qada.fasts).toBe(1);
+    expect(toasts.at(-1)[0]).toBe("Added to your make-up fasts");
+    expect(V.ramadanLead()).toContain("Not fasting · Travelling");
+    toasts.at(-1)[1].undo();
+    expect(S.qada.fasts).toBe(0);
+  });
+  it("the hayd reason is offered only while excused days are on", () => {
+    S.settings.excusedDays = false;
+    A.rmFastSheet("2027-02-19");
+    expect(sheets.at(-1)).not.toContain("Hayd or nifās");
+  });
+  it("the calendar's day sheet has a Fast line on Ramadan days only", () => {
+    store.setFast(S, "2027-02-18", "notFasting", "illness");
+    expect(V.fastDayLine("2027-02-18", "")).toContain("Not fasting · Illness");
+    expect(V.fastDayLine("2027-02-17", "")).toContain("Not logged");
+    expect(V.fastDayLine("2027-01-10", "")).toBe("");
+  });
+});
+
+describe("the Qurʾān planner's Ramadan preset, offered once", () => {
+  it("from the last week of Shaʿbān to day 3, until hidden", () => {
+    clock.now = new Date(2027, 1, 2, 12); // 25 Shaʿbān
+    expect(V.ramadanRest()).toContain("Plan your Qurʾān for Ramadan");
+    clock.now = new Date(2027, 1, 12, 12); // day 5
+    expect(V.ramadanRest()).toBe("");
+    clock.now = new Date(2027, 1, 9, 12); // day 2
+    expect(V.ramadanRest()).toContain("Plan your Qurʾān for Ramadan");
+    A.rmHide("plan-1448");
+    expect(V.ramadanRest()).toBe("");
+  });
+});
+
+describe("Make-ups", () => {
+  it("'2 from Ramadan 1448' under Fasts in Ramadan and Shawwāl; the card once after Ramadan, until hidden", () => {
+    store.setFast(S, "2027-02-10", "notFasting", "illness");
+    store.setFast(S, "2027-02-12", "notFasting", "other");
+    expect(V.fastsFromRamadan()).toBe("2 from Ramadan 1448");
+    expect(V.makeupsRamadanCard()).toBe(""); // still Ramadan
+    clock.now = new Date(2027, 2, 15, 12);
+    expect(V.makeupsRamadanCard()).toContain("You have 2 fasts to make up from Ramadan.");
+    A.rmHide("mk-1448");
+    expect(V.makeupsRamadanCard()).toBe("");
+    clock.now = new Date(2027, 4, 1, 12); // Dhu al-Qaʿdah
+    expect(V.fastsFromRamadan()).toBe("");
+  });
+});
+
+describe("Settings and the preview", () => {
+  it("Settings shows Ramadan from the middle of Shaʿbān until Eid", () => {
+    expect(V.ramadanSettingsShown(new Date(2027, 0, 10))).toBe(false);
+    expect(V.ramadanSettingsShown(new Date(2027, 1, 1))).toBe(true);
+    expect(V.ramadanSettingsShown(new Date(2027, 2, 12))).toBe(false);
+    A.rmSet("suhoorAlert");
+    expect(RM.ramadanSettings(S).suhoorAlert).toBe(true);
+    A.rmSet("mode");
+    expect(RM.ramadanOn(S)).toBe(false);
+  });
+  it("five taps on the version unlock the preview; a day makes any date Ramadan for this run", () => {
+    clock.now = new Date(2027, 0, 5, 12);
+    expect(V.previewUnlocked()).toBe(false);
+    for (let i = 0; i < 5; i++) A.rmVersionTap();
+    expect(V.previewUnlocked()).toBe(true);
+    expect(V.ramadanSettingsShown()).toBe(false);
+    A.rmPreview(12);
+    expect(V.previewValue()).toBe("Day 12");
+    expect(V.ramadanLead()).toContain("Ramadan · Day 12");
+    expect(V.ramadanLead()).toContain("Preview");
+    expect(V.ramadanSettingsShown()).toBe(true);
+    A.rmPreview("eid");
+    expect(V.eidGreeting()).toBe("Eid Mubārak");
+    A.rmPreview(null);
+    expect(V.ramadanLead()).toBe("");
+    expect(V.previewValue()).toBe("Off");
+  });
+});
