@@ -1,0 +1,15 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "users", "fieldPath": "state", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "savedAt", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "updatedAt", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "rev", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "n", "indexes": [] },
+    { "collectionGroup": "years", "fieldPath": "days", "indexes": [] },
+    { "collectionGroup": "years", "fieldPath": "savedAt", "indexes": [] },
+    { "collectionGroup": "meta", "fieldPath": "rev", "indexes": [] },
+    { "collectionGroup": "meta", "fieldPath": "n", "indexes": [] },
+    { "collectionGroup": "meta", "fieldPath": "savedAt", "indexes": [] }
+  ]
+}

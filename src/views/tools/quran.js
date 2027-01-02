@@ -118,8 +118,9 @@ const beatOff = () => { clearInterval(beat); beat = 0; };
 function trackStart() {
   if (TR) return;
   TR = createTracker({
-    onPages: keys => { if (counting() && addAutoPages(S, todayKey(), keys)) persist(); },
-    onSec: sec => { if (counting()) { addAutoSec(S, todayKey(), devId(), sec); persist(); } },
+    // reader progress syncs quietly (at most every 5 min and on hide, cloud.js QUIET_MS); closing the reader syncs it
+    onPages: keys => { if (counting() && addAutoPages(S, todayKey(), keys)) persist(true); },
+    onSec: sec => { if (counting()) { addAutoSec(S, todayKey(), devId(), sec); persist(true); } },
   });
   for (const ev of ACT) document.addEventListener(ev, onAct, { passive: true, capture: true });
   $("#screen")?.addEventListener("scroll", onAct, { passive: true });
@@ -128,6 +129,7 @@ function trackStart() {
 function trackStop() {
   if (!TR) return;
   TR.stop(); TR = null; beatOff();
+  persist(); // the reading so far goes up with the next sync (3 s), not the quiet one
   for (const ev of ACT) document.removeEventListener(ev, onAct, { capture: true });
   $("#screen")?.removeEventListener("scroll", onAct);
 }
@@ -205,7 +207,7 @@ export function quranAfter() {
     // read today (the Qurʾān goal): a page counts after 20 s on screen, or on turning on after 10 s; a spread counts both
     trackStart();
     TR.show(ns.map(p => id + ":" + p));
-    persist();
+    persist(true); // the page: reader progress (a quiet sync)
   }
   if (!sessionStorage.getItem("tlQHint")) setTimeout(() => { try { sessionStorage.setItem("tlQHint", "1"); } catch { /* ignore */ } $("#qhint")?.classList.add("gone"); }, 3500);
   if (st.trans && el) Promise.all(ns.map(p => getPageTranslation("pickthall", id, p))).then(lists => {

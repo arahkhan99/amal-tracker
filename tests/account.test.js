@@ -55,7 +55,10 @@ vi.mock("firebase/auth", () => {
 });
 vi.mock("firebase/firestore", () => {
   const ref = (...parts) => ({ path: parts.slice(1).join("/") });
+  // cloud.js reads from the server only (getDocFromServer / getDocsFromServer): the same fake
+  const serverReads = { async getDocFromServer(r) { return this.getDoc(r); }, async getDocsFromServer(c) { return this.getDocs(c); } };
   return {
+    ...serverReads,
     initializeFirestore: () => ({}),
     doc: ref,
     collection: ref,
@@ -180,7 +183,9 @@ describe("deleteAccount", () => {
 
   it("deletes every year doc, then the main doc, then the sign-in, and resets cloud state", async () => {
     await deleteAccount();
-    expect(h.log).toEqual(["delete users/u1/years/2025", "delete users/u1/years/2026", "delete users/u1", "deleteUser u1"]);
+    // the years and the change-check head in parallel, then the main document, then the sign-in
+    expect(h.log.slice(0, 3).sort()).toEqual(["delete users/u1/meta/head", "delete users/u1/years/2025", "delete users/u1/years/2026"]);
+    expect(h.log.slice(3)).toEqual(["delete users/u1", "deleteUser u1"]);
     expect([...h.docs.keys()]).toEqual(["users/other", "users/other/years/2026"]);
     expect(cloud.user).toBeNull();
     expect(cloud.lastSync).toBe(0);
@@ -192,8 +197,8 @@ describe("deleteAccount", () => {
     h.docs.set("feedback/f2", { uid: "other", message: "b" });
     h.docs.set("feedback/f3", { uid: "u1", message: "c" });
     await deleteAccount();
-    expect(h.log.slice(0, 4).sort()).toEqual(["delete feedback/f1", "delete feedback/f3", "delete users/u1/years/2025", "delete users/u1/years/2026"]);
-    expect(h.log.slice(4)).toEqual(["delete users/u1", "deleteUser u1"]);
+    expect(h.log.slice(0, 5).sort()).toEqual(["delete feedback/f1", "delete feedback/f3", "delete users/u1/meta/head", "delete users/u1/years/2025", "delete users/u1/years/2026"]);
+    expect(h.log.slice(5)).toEqual(["delete users/u1", "deleteUser u1"]);
     expect([...h.docs.keys()]).toEqual(["users/other", "users/other/years/2026", "feedback/f2"]);
   });
 
@@ -343,7 +348,7 @@ describe("explicit consent before any upload (privacy audit A1/A2)", () => {
     expect(main.profile.consent.version).toBe(TERMS_VERSION);
     expect(main.profile.dataConsent).toMatchObject({ version: DATA_CONSENT_VERSION, scope: "cloud-backup-sensitive" });
     expect(needsAnyConsent()).toBe(false);
-    expect(h.pulls).toBe(1); // one sync
+    expect(h.pulls).toBe(2); // one sync: the change-check head, then the main document
   });
 
   it("a newer consent brought in from the cloud (agreed on a newer app) is kept, not downgraded", async () => {
@@ -425,7 +430,7 @@ describe("explicit consent before any upload (privacy audit A1/A2)", () => {
       h.pulls = 0; h.log = [];
       await agreeConsent();
       await vi.advanceTimersByTimeAsync(10000); // no debounced second sync after it
-      expect(h.pulls).toBe(1);
+      expect(h.pulls).toBe(2); // one sync (head + main)
       expect(h.log.filter(l => l === "set users/u6")).toHaveLength(1);
     } finally { vi.useRealTimers(); h.commitHooks.length = 0; h.A = {}; }
   });

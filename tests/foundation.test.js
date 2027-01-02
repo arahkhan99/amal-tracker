@@ -128,7 +128,8 @@ describe("statuses and make-ups", () => {
     store.setPrayer(S, K, "Fajr", "missed", NOW);
     store.setPrayer(S, K, "Fajr", "missed", NOW);
     expect(S.qada.Fajr).toBe(1);
-    expect(S.days[K].at.Fajr).toBe(NOW.getTime());
+    // when it was logged (also its merge stamp, which never goes back: each change in the same ms is one later)
+    expect(S.days[K].at.Fajr).toBe(NOW.getTime() + 2);
   });
 
   it("Hanafi: missed ʿIshāʾ marks Witr missed (owed), undone when ʿIshāʾ is made up", () => {
@@ -317,7 +318,7 @@ describe("migration", () => {
     store.setWitr(b, K, "done", NOW);
     b.days[K].u = 99999999999999;
     const m = store.mergeStates(a, b);
-    expect(m.days[K].sunnah["fajr-b2"]).toBe(true);
+    expect(m.days[K].sunnah["fajr-b2"]).toBeTruthy(); // its value is when it was ticked (the merge stamp)
     expect(m.days[K].witr).toBe("done");
   });
 });

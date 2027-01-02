@@ -40,8 +40,9 @@ export function committeeData(id) { return load()[id] || { months: {}, offset: n
  * `docs` is [{ id: "1448-05", startDate, note?, updatedAt? }]. Bad rows are ignored.
  * `calc(dayNum)` gives the calculated {y, m, d}; it is used to work out the cached offset.
  */
-export function storeCommittee(id, docs, calc, now = Date.now()) {
-  const months = {};
+export function storeCommittee(id, docs, calc, now = Date.now(), { merge = false } = {}) {
+  // merge: only the newest months were read (cloud.refreshHijriCommittee); the ones cached before stay
+  const months = merge ? { ...(committeeData(id)?.months || {}) } : {};
   for (const d of docs || []) if (/^\d{4}-\d{2}$/.test(d.id) && validKey(d.startDate)) months[d.id] = { startDate: d.startDate, note: d.note || "", updatedAt: d.updatedAt || 0 };
   load()[id] = { months, offset: latestOffset(months, calc), fetchedAt: now };
   save();

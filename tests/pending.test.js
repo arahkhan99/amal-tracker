@@ -117,7 +117,7 @@ describe("applyPendingLogs", () => {
     expect(r1.changed).toBe(true);
     expect(S.days[KEY].prayers.Asr).toBeUndefined();
     expect(S.days[KEY].first).toBeUndefined(); // the log that stamped it is gone
-    expect(S.days[KEY].at?.Asr).toBeUndefined();
+    expect(S.days[KEY].at.Asr).toBe(-(at + 5000)); // cleared at the Undo's time: a tombstone, so a sync keeps the Undo
   });
 
   it("undo of a log merged in an earlier session (the widget still shows Undo)", () => {
@@ -133,7 +133,7 @@ describe("applyPendingLogs", () => {
     store.setPrayer(S, KEY, "Asr", "ontime", new Date(tap - 60000));
     applyPendingLogs(S, [entry({ at: tap, status: "congregation" }), entry({ status: "undo", at: tap + 1000 })]);
     expect(S.days[KEY].prayers.Asr).toBe("ontime");
-    expect(S.days[KEY].at.Asr).toBe(tap - 60000);
+    expect(S.days[KEY].at.Asr).toBe(tap + 1000); // the Undo's time (also the merge stamp), not the earlier log's
 
     const S2 = fresh();
     const r = applyPendingLogs(S2, [entry({ at: tap })]);

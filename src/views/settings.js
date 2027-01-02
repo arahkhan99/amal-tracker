@@ -41,6 +41,8 @@ import { goalSummary } from "./quran-goal.js";
 import { QGOAL } from "../strings.js";
 import { bandHead, bandCover } from "../band.js";
 import { navRegister, locOf } from "../nav.js";
+import { csvRows, csvText } from "../export-csv.js";
+import "./sync-choice.js"; // A.syncChoice: the first-sync question (cloud.js), A.syncNotice
 
 /* Settings-only labels (strings.js SETTINGS_X). */
 const X = SETTINGS_X;
@@ -435,20 +437,9 @@ A.nameSheet = () => openSheet(`<h3>${esc(T.yourName)}</h3><p>${esc(T.nameLead)}<
   <div class="cta"><button class="btn ghost" onclick="A.closeSheet()">${esc(COMMON.cancel)}</button><button class="btn primary" onclick="A.saveName()">${esc(COMMON.save)}</button></div>`);
 A.saveName = () => { S.profile.name = $("#nameIn").value.trim(); closeSheet(); commit(); };
 
-const csvCell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+// the rows (every log, the make-ups owed, the goals): src/export-csv.js
 A.exportCsv = async () => {
-  const rows = [X.csvHead];
-  const deedName = id => S.amalList.find(a => a.id === id)?.name || DEED_NAME[id] || id;
-  for (const key of Object.keys(S.days).sort()) {
-    const d = S.days[key];
-    for (const p of PRAYERS) { const s = store.prayerStatus(S, key, p); rows.push([key, X.csvPrayer, prayerName(p), s ? STATUS[s] : T.csvNotLogged, ""]); }
-    if (d.witr) rows.push([key, X.csvWitr, "Witr", WITR_STATUS[d.witr] || d.witr, ""]);
-    if (d.excused) rows.push([key, X.csvExcused, "", "", ""]);
-    for (const [id, v] of Object.entries(d.amal || {})) rows.push([key, X.csvDeed, deedName(id), v.done ? T.csvDone : "", v.detail || ""]);
-    if (d.note) rows.push([key, X.csvNote, "", "", d.note]);
-  }
-  for (const [ym, v] of Object.entries(S.qada.monthLog)) rows.push([ym, T.csvMadeUp, X.csvPrayers, v.prayers, ""], [ym, T.csvMadeUp, X.csvFasts, v.fasts, ""]);
-  try { await saveFile(`${X.csvFile}-${new Date().toISOString().slice(0, 10)}.csv`, rows.map(r => r.map(csvCell).join(",")).join("\n"), "text/csv"); }
+  try { await saveFile(`${X.csvFile}-${new Date().toISOString().slice(0, 10)}.csv`, csvText(csvRows(S)), "text/csv"); }
   catch (e) { toast(T.exportCancelled); }
 };
 A.backup = async () => {
@@ -488,7 +479,8 @@ function ago(t) {
   return m < 1 ? T.ago.justNow : m < 60 ? T.ago.min(m) : m < 1440 ? T.ago.h(Math.round(m / 60)) : T.ago.days(Math.round(m / 1440));
 }
 function cloudStatus() {
-  if (!cloud.user) return T.cloudOff;
+  if (!cloud.user) return cloud.note || T.cloudOff;
+  if (cloud.choice?.uid === cloud.user.uid) return CONSENT.pausedStatus(cloud.user.email); // the first-sync question is open
   if (cloud.deletePending === cloud.user.uid) return T.cloudPaused(cloud.user.email);
   if (cloud.consentNeeded) return CONSENT.pausedStatus(cloud.user.email);
   if (cloud.syncing) return T.cloudSyncing(cloud.user.email);
@@ -497,6 +489,7 @@ function cloudStatus() {
 A.cloudSheet = () => {
   if (!cloud.user) { openSheet(signInSheetHtml()); return; } // c1: consent block, unticked box, Google + Apple
   if (cloud.consentNeeded) { A.consentSheet(); return; } // c3: signed in, sync paused until Continue
+  if (cloud.choice?.uid === cloud.user.uid) { A.syncChoice(); return; } // the first-sync question, still unanswered
   if (cloud.deletePending === cloud.user.uid) {
     openSheet(`<h3>${esc(T.cloud)}</h3><p>${esc(T.deletePausedBody(cloud.user.email))}</p>
     <div class="cta"><button class="btn danger" onclick="A.deleteSheet()">${esc(T.deleteGo)}</button></div>
@@ -510,7 +503,11 @@ A.cloudSheet = () => {
 };
 A.cloudSignIn = async (provider = "google") => {
   if (!consentTicked()) { toast(CONSENT.tickFirst); return; } // the box must be ticked: consent before any upload
-  try { await signIn({ provider, consent: true }); closeSheet(); toast(cloud.error || T.signedInToast); }
+  try {
+    await signIn({ provider, consent: true });
+    if (cloud.choice) return; // the first-sync question is open in the sheet (views/sync-choice.js)
+    closeSheet(); toast(cloud.error || T.signedInToast);
+  }
   catch (e) { console.warn("sign-in", e); toast(signInError(e)); }
 };
 A.cloudSync = async () => { await sync({ full: true }); closeSheet(); toast(cloud.error || T.syncedToast); };

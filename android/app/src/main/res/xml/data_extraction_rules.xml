@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android backup rules for Android 12 and newer (android:dataExtractionRules). Android 7-11 use backup_rules.xml.
+  Zad has its own backup, with the user's explicit consent: sign-in cloud backup (src/cloud.js) and the file export.
+  Privacy audit, Jan 2027.
+
+  What the app keeps on the phone:
+  - app_webview/ (root): the WebView's localStorage and IndexedDB, i.e. the whole tracker (prayers, settings,
+    excused days), this phone's crash-report answer ("zad-crash-reports") and the Firebase web sign-in.
+  - shared_prefs/zad_widgets.xml: the widgets' snapshot (today's prayers) and their one-tap queues (WidgetStore).
+  - Stored only for this phone, rebuilt by the app: NOTIFICATION_STORE and ACTION_TYPE_STORE* (reminders;
+    src/notify.js reschedule() runs on every open), PluginPermStates (Capacitor's "don't ask again" cache: restored on a phone where the
+    permission was never asked, it reports "denied" and the app stops asking), CapWebViewSettings.
+  - Firebase state: com.google.firebase.crashlytics.xml (the crash-report on/off flag and Crashlytics' install id),
+    com.crashlytics.prefs.xml, FirebaseHeartBeat*; files/.crashlytics.v3/ (crash reports waiting to be sent),
+    files/datastore/firebaseSessions/, files/PersistedInstallation.*.json (the Firebase installation id), and
+    databases/com.google.android.datatransport.events (uploads waiting to be sent). Some of these file names contain
+    the Firebase app id, so they can't be listed one by one: files/ and databases/ hold nothing else, so whole domains
+    are left out below. Revisit if Zad ever stores its own files with Capacitor's Directory.Data.
+
+  Cloud backup (Google Drive): nothing. The tracker is religious and health data and may only leave the phone with the
+  user's consent, and the rest is tied to this phone. Trade-off: a user who never signed in to Zad's backup and never
+  exported a file does not get the tracker back from Google's automatic restore on a new phone.
+
+  Device-to-device transfer (cable or Wi-Fi, no Google servers): the tracker and the widgets' queues only, so a
+  phone-to-phone move keeps the tracker. Nothing of Crashlytics or Firebase goes, nor the caches above. Note: the
+  crash-report answer lives in the same localStorage as the tracker and can't be left out here; src/ has to treat an
+  answer from another phone as "not asked".
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <!-- An include list: everything not named here stays behind -->
+        <include domain="root" path="app_webview/" />
+        <include domain="sharedpref" path="zad_widgets.xml" />
+    </device-transfer>
+</data-extraction-rules>

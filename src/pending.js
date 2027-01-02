@@ -114,9 +114,10 @@ export function applyPendingLogs(S, logs, { seen = [], now = new Date() } = {}) 
         if (target.kind === "status") {
           // Only if it still holds what the tap logged (an in-app change since wins)
           if ((day?.prayers?.[p] || null) === target.value) {
+            // day.at[p] is also the prayer's merge stamp, so it stays the Undo's time (never the earlier log's: the
+            // cloud's copy of the tap would then win the next sync and the Undo would come undone)
             store.setPrayer(S, key, p, target.prev || null, at, { auto: true });
             const d = S.days[key];
-            if (target.prev && target.prevAt > 0) (d.at ||= {})[p] = target.prevAt;
             restoreFirst(d, target);
             changed = true;
           }
@@ -200,12 +201,21 @@ export function saveSeen(seen, storage = globalThis.localStorage) {
  */
 export async function applyEntriesNow(S, entries, deps = {}) {
   const { storage = globalThis.localStorage, now = new Date() } = deps;
-  const res = applyPendingLogs(S, entries, { seen: loadSeen(storage), now });
-  saveSeen(res.seen, storage);
+  const mem = memOf(storage);
+  const res = applyPendingLogs(S, entries, { seen: mem.seen || loadSeen(storage), now });
+  mem.seen = res.seen;
   if (res.changed) (deps.commit || (await import("./app.js")).commit)();
+  if (!store.saveStatus.failed) saveSeen(res.seen, storage); // only once the state holding them is saved
   await refreshAfter(deps);
   return res;
 }
+/**
+ * The merged ids of this app session. They are saved (SEEN_KEY) only after the state holding those logs was saved
+ * (review finding 14): an app killed in between, or a full storage, then merges them again from the queue next time,
+ * instead of skipping logs the saved state doesn't have. In memory they still keep this session from merging twice.
+ */
+const MEM = new WeakMap(), NO_STORAGE = {};
+const memOf = st => { const k = st && typeof st === "object" ? st : NO_STORAGE; let m = MEM.get(k); if (!m) MEM.set(k, (m = { seen: null, tb: null })); return m; };
 
 async function refreshAfter(deps) {
   try { await (deps.refresh || (await import("./widget-bridge.js")).refreshWidgets)(); } catch (e) { console.warn("pending", e); }
@@ -245,14 +255,18 @@ async function doMerge(S, deps) {
   const logs = Array.isArray(got.logs) ? got.logs : [], tb = Array.isArray(got.tasbih) ? got.tasbih : [];
   if (!logs.length && !tb.length) return { processed: [], applied: [], refused: [], changed: false };
   const storage = deps.storage ?? globalThis.localStorage, now = deps.now || new Date();
-  const res = applyPendingLogs(S, logs, { seen: loadSeen(storage), now });
-  saveSeen(res.seen, storage);
+  const mem = memOf(storage);
+  const res = applyPendingLogs(S, logs, { seen: mem.seen || loadSeen(storage), now });
   // The tasbīḥ +1 / Undo / ⇄ from the widgets and the notification (src/tasbih-widget.js): their own queue
-  const tbRes = applyTasbihQueue(S, tb, { seen: loadTbSeen(storage), now });
-  saveTbSeen(tbRes.seen, storage);
+  const tbRes = applyTasbihQueue(S, tb, { seen: mem.tb || loadTbSeen(storage), now });
+  mem.seen = res.seen; mem.tb = tbRes.seen;
   res.tasbih = tbRes;
   setMergedIds(tbRes.processed); // the next snapshot says these are in its counts (the native side drops them)
   if (res.changed || tbRes.changed) (deps.commit || (await import("./app.js")).commit)();
+  // Saved as merged, and cleared from the queue, only once the state holding them is saved (mem, above)
+  if (store.saveStatus.failed) { setMergedIds([]); return res; }
+  saveSeen(res.seen, storage);
+  saveTbSeen(tbRes.seen, storage);
   // The new snapshot first, so the widgets never briefly lose a log between the queue clearing and the redraw
   await refreshAfter(deps);
   // (entries without an id are dropped by the native side on any clear; clearPending clears both queues)

@@ -1011,6 +1011,8 @@ export const SETTINGS_X = {
   yourBar: "Your bottom bar", newTag: "NEW", sunnahOn: "On", sunnahOff: "Off",
   csvHead: ["date", "type", "item", "status", "detail"], csvPrayer: "prayer", csvWitr: "witr", csvDeed: "good deed", csvNote: "note", csvExcused: "Excused day",
   csvPrayers: "prayers", csvFasts: "fasts", csvFile: "zad",
+  csvSunnah: "sunnah", csvReading: "reading", csvTasbih: "tasbīḥ", csvGoal: "goal", csvGoalNow: "goal target", csvRemember: "remembrance",
+  csvOwed: "make-ups owed", csvPart: (a, b) => `${a} · ${b}`,
   jumuahLabel: "Jumuʿah", fri: "Fri", dayLabel: "Day", extra2: "extra 2 after",
   sunnahMuakkadahLine: "Emphasised. The Prophet ﷺ kept to these regularly. Always shown.",
   ghayrLine: "Non-emphasised. Rewarded, not kept to every time. Lighter, outlined chips.",
@@ -1864,4 +1866,26 @@ export const GOALS = {
   makeDaily: "Make this a daily goal",
   readerOffer: n => `You read ${n} ${n === 1 ? "page" : "pages"} today`,
   makeGoal: "Make it a goal",
+};
+
+/* ---------- cloud sync: the first sync of an account on this phone, save problems (src/cloud.js, src/app.js) ---------- */
+const n0 = n => Number(n || 0).toLocaleString("en-US");
+export const SYNC_CHOICE = {
+  // this phone and the backup both have make-ups, and they differ
+  firstTitle: "Which make-ups?",
+  firstBody: (backup, here) => `Your backup has ${n0(backup)} make-ups left; this phone has ${n0(here)}.`,
+  useBackup: "Use the backup", keepPhone: "Keep this phone's",
+  firstNote: "Days logged on either are kept.",
+  // this phone holds another account's data
+  switchTitle: "Another account's data",
+  switchBody: "This phone has data from another account.",
+  fresh: "Start fresh from this account", add: "Add this phone's data", cancel: "Cancel",
+  freshNote: "Start fresh replaces this phone's data with this account's backup.",
+};
+export const CLOUD_NOTE = {
+  deleted: "This account's backup was deleted. Signed out · data kept on this phone",
+};
+export const SAVE_WARN = {
+  text: "Couldn't save on this phone: storage is full.",
+  backup: "Back up",
 };

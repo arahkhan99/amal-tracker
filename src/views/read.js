@@ -406,7 +406,7 @@ A.readTick = id => {
     const s = JSON.parse(snap);
     store.restoreTools(S, s.tools); // notes what the Undo removes, so the next sync can't bring it back
     for (const [k, d] of Object.entries(s.days)) {
-      if (d) { S.days[k] = d; d.u = Date.now(); } else if (S.days[k]) S.days[k] = { prayers: {}, amal: {}, note: "", u: Date.now() };
+      if (d || S.days[k]) store.restoreDay(S, k, d); // stamped, so the next sync keeps the Undo
     }
     commit();
   } });

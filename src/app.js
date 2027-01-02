@@ -6,7 +6,7 @@ import { setStatusBar } from "./platform.js";
 import { navTabs, isOn } from "./features.js";
 import { resolveView, routeName, tabFor, landing, tabOf, tabToReset, viewsOfTab, OVER_PAGES } from "./routes.js";
 import { resetChapters } from "./views/chapters.js";
-import { NAV } from "./strings.js";
+import { NAV, SAVE_WARN } from "./strings.js";
 import { applyScales } from "./appearance.js";
 import { syncBand } from "./band.js";
 import { spring, SPRING_BAR, barIndex, REDUCED_FADE } from "./gestures.js";
@@ -35,19 +35,45 @@ export function onCommit(fn) { commitHooks.push(fn); }
 /**
  * A change saved without a redraw (tool counters, reading position): only tell the listeners (cloud sync).
  * Only for S.tools / reader prefs: anything that changes the log, settings or make-ups goes through commit().
+ * opts.quiet: reader progress (the Qurʾān reader's page and minutes): cloud.js syncs it at most every 5 minutes and when
+ * the app goes to the background, instead of 3 s after each change.
  */
-export function touched() { for (const h of commitHooks) h(); }
+export function touched(opts) { for (const h of commitHooks) h(opts); }
 
 // Bumped by commit() and applyState() (not touched()), so a view can reuse work done for the same state
 // (views/provisions.js keeps the provisions count until the log or settings change).
 let rev = 0;
 export const revision = () => rev;
 
+/* ---------- saving (review finding 7) ----------
+ * Every save reports here (store.saveStatus.listener): while the phone refuses saves (storage full or blocked) a short
+ * warning stays on screen with Back up; the data is still in memory and the next save tries again. Reader and tasbīḥ
+ * saves are coalesced (store.saveSoon); they are written at once when the app goes to the background or closes. */
+store.saveStatus.listener = ok => saveWarning(!ok);
+const saveNow = () => store.save(S);
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", () => { if (document.hidden) store.flushSave(); });
+if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("pagehide", () => store.flushSave());
+/** The warning under the header while saves fail, with a Back up button (Settings' file backup). */
+function saveWarning(on) {
+  if (typeof document === "undefined" || !document.getElementById) return;
+  const el = document.getElementById("savewarn");
+  if (!on) { el?.remove(); return; }
+  if (el) return;
+  const box = document.createElement("div");
+  box.id = "savewarn"; box.className = "savewarn"; box.setAttribute("role", "alert");
+  box.append(SAVE_WARN.text, " ");
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = SAVE_WARN.backup;
+  b.onclick = () => A.backup?.();
+  box.append(b);
+  (document.getElementById("phone") || document.body).append(box);
+}
+
 /** Persist, refresh reminders and redraw. */
 export function commit() {
   rev++;
-  S.updatedAt = Date.now();
-  store.save(S);
+  S.updatedAt = store.nextStamp(S.updatedAt);
+  saveNow();
   reschedule(S);
   render();
   for (const h of commitHooks) h();
@@ -65,7 +91,7 @@ export function applyState(next) {
   rev++;
   for (const k of Object.keys(S)) delete S[k];
   Object.assign(S, next);
-  store.save(S);
+  saveNow();
   reschedule(S);
   render();
 }

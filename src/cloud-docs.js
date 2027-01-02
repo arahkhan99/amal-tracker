@@ -88,7 +88,9 @@ export function yearDocs(days) {
     if (!split || fits(json)) out.push({ id, json, days: part, count: keys.length });
     else split(keys);
   };
-  for (const [y, keys] of groups(Object.keys(days).sort(), k => k.slice(0, 4))) {
+  // Only real day keys: the rules (firestore.rules) refuse a year id that isn't yyyy / yyyy-2 / yyyy-mm, and one bad
+  // key (a hand-edited backup) would then fail every commit, the main document's too
+  for (const [y, keys] of groups(Object.keys(days).filter(k => /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(k)).sort(), k => k.slice(0, 4))) {
     emit(y, keys, ks => {
       for (const [id, half] of groups(ks, k => (k.slice(5, 7) <= "06" ? y : `${y}-2`))) {
         emit(id, half, hs => { for (const [mid, mk] of groups(hs, k => k.slice(0, 7))) emit(mid, mk, null); });
