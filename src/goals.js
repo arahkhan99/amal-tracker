@@ -11,8 +11,8 @@
  *   read     a reading done (day.reads: store.DAY_READS — al-Mulk, al-Kahf, the Manzil, Yā-Sīn, Hizb, the forty durūd)
  *   adhkar   the morning and evening adhkār (day.amal.morning / .evening, which Read's tick writes too)
  *   deed     any good deed of the list (day.amal[id])
- *   durud    the durūd count of the day (the salawāt count, or the Tasbīḥ counter's durūd: the higher, never both)
- *   tasbih   a Tasbīḥ counter unit (src/tasbih.js countsFor: day.tb)
+ *   durud    the durūd count of the day (the salawāt count, or the Tasbīh counter's durūd: the higher, never both)
+ *   tasbih   a Tasbīh counter unit (src/tasbih.js countsFor: day.tb)
  *   makeup   make-up prayers or fasts done that day (qada.dayLog)
  *   fast     a fast (you add it; a make-up fast that day counts too)
  *   mutalaah study pages or minutes (you add it)
@@ -49,9 +49,9 @@ const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
    ================================================================================================= */
 const LVL_OK = { cong: s => s === "congregation", ontime: s => s === "congregation" || s === "ontime", prayed: store.isPrayed };
 /**
- * Tasbīḥ said as a whole set (Tasbīḥ Fāṭimah: 33 + 33 + 34, in order): a goal counts sets, keyed by the set's last unit
- * (the tasbīḥ set-done screen makes it so), { [unit]: { per, name } }: per, that unit's count in one set (34); name, the
- * set's own ("Tasbīḥ Fāṭimah", not its last step's). Tasbīḥ Fāṭimah is fixed (tasbih.js: no chosen amount), so the
+ * Tasbīh said as a whole set (Tasbīh Fātimah: 33 + 33 + 34, in order): a goal counts sets, keyed by the set's last unit
+ * (the tasbīh set-done screen makes it so), { [unit]: { per, name } }: per, that unit's count in one set (34); name, the
+ * set's own ("Tasbīh Fātimah", not its last step's). Tasbīh Fātimah is fixed (tasbih.js: no chosen amount), so the
  * defaults are right here.
  */
 export const TB_SETS = Object.fromEntries(TB_PRESETS.filter(p => p.counts === "set" && p.steps.length > 1).map(p => {
@@ -59,7 +59,7 @@ export const TB_SETS = Object.fromEntries(TB_PRESETS.filter(p => p.counts === "s
   return [last.unit, { per: last.target * (last.rounds || 1), name: p.name }];
 }));
 /**
- * Tasbīḥ units a goal can count: [{ unit, name, target, sets? }] (the presets' steps at their chosen amounts, then the
+ * Tasbīh units a goal can count: [{ unit, name, target, sets? }] (the presets' steps at their chosen amounts, then the
  * person's own). A set (TB_SETS) is one item, by its own name, counted in sets (target 1); the other presets' steps by
  * their names ("Third kalimah", "Durūd", "Istighfār"), the person's own by theirs.
  */
@@ -72,7 +72,7 @@ export function tasbihUnits(S) {
   }
   return out;
 }
-/** A day's tasbīḥ amount for `unit`: whole sets for a set (TB_SETS), else the unit's count. */
+/** A day's tasbīh amount for `unit`: whole sets for a set (TB_SETS), else the unit's count. */
 const tbAmount = (counts, unit) => { const c = counts[unit] || 0, set = TB_SETS[unit]; return set ? Math.floor(c / set.per) : c; };
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const salawatN = day => parseInt(day?.amal?.salawat?.done ? day.amal.salawat.detail : "", 10) || 0;
@@ -334,7 +334,7 @@ export function yearView(S, g, year, now) {
 /**
  * The Good deeds sheet items (today.deedGroups ids) a goal counts the same deed as: ticking one ticks the other, so
  * "Good deeds · n of m" counts the deed once and leaves the goal out. [] for goals no deed stands for (prayers, sunnah,
- * witr, tasbīḥ, make-ups, fasts, muṭālaʿah, custom).
+ * witr, tasbīh, make-ups, fasts, mutālaʿah, custom).
  */
 export function goalDeedIds(g) {
   const p = g?.p || {};
@@ -389,7 +389,7 @@ export function todayGoals(S, now) {
 /* =================================================================================================
    Names and lines (strings.js GOALS)
    ================================================================================================= */
-// a unit no longer offered on its own (Tasbīḥ Fāṭimah's first two steps, from before sets) keeps its step's name
+// a unit no longer offered on its own (Tasbīh Fātimah's first two steps, from before sets) keeps its step's name
 const TB_NAME = (S, unit) => tasbihUnits(S).find(u => u.unit === unit)?.name || TB_PRESETS.flatMap(p => p.steps).find(s => s.unit === unit)?.name || G.tasbih;
 /** The goal's name: "Fajr in congregation", "Qurʾān", "Istighfār", or a custom goal's own. */
 export function goalName(S, g) {
@@ -450,7 +450,7 @@ export function progressText(S, it, { stretch = true } = {}) {
   if (isBinary(g)) return isDone(res.state) ? G.done : G.notYet;
   return `${G.ofN(res.v, res.n, u)}${res.s && stretch ? ` · ${res.v >= res.s ? G.stretchReached(res.s) : G.stretchN(res.s)}` : ""}`;
 }
-/** Where it was set, for the Progress list ("set in the reader", "set in Tasbīḥ", "from your prayer log"). */
+/** Where it was set, for the Progress list ("set in the reader", "set in Tasbīh", "from your prayer log"). */
 export function setWhere(g, { auto = true } = {}) {
   if (g.from && G.from[g.from]) return G.from[g.from];
   if (isManual(g)) return G.from.manual;
@@ -463,13 +463,13 @@ export function setWhere(g, { auto = true } = {}) {
 /** Whether goals show at all: they live in Progress (a chapter of its own). */
 export const goalsOn = S => isOn(S, "progress") && progressOn(S);
 /**
- * Whether something in the app counts durūd (the durūd count goal's sources): the Tasbīḥ counter (the Adhkār tool), the
+ * Whether something in the app counts durūd (the durūd count goal's sources): the Tasbīh counter (the Adhkār tool), the
  * forty durūd reader, or Good deeds' Durūd / Salawāt count.
  */
 export const durudCountOn = S => toolVisible(S, "adhkar") || toolVisible(S, "durud") || (isOn(S, "deeds") && (S.amalList || []).some(a => a.id === "salawat"));
 /**
  * The templates, grouped: [{ group, items: [{ id, spec, icon }] }]. spec is a draft for the set-goal sheet. Only what
- * the person's features show (sunnah, good deeds, Make-ups, the readers, the Tasbīḥ counter: the Adhkār tool).
+ * the person's features show (sunnah, good deeds, Make-ups, the readers, the Tasbīh counter: the Adhkār tool).
  */
 export function templates(S) {
   const sister = store.genderOf(S) === "f", sunnahOn = isOn(S, "sunnah"), deedsOn = isOn(S, "deeds");
@@ -567,7 +567,7 @@ export function smallStart(S, now) {
       if (!have(spec) && !quranGoalOf(S)) out.push({ id: "quran", icon: "book", w: pages.length, text: G.sg.quran(lo, hi), ask: G.sg.perDay(n, G.unit.pages), spec });
     }
   }
-  // Tasbīḥ units and the durūd count
+  // Tasbīh units and the durūd count
   for (const u of toolVisible(S, "adhkar") ? tasbihUnits(S) : []) {
     const vals = keys.map(k => tbAmount(countsFor(S, k), u.unit)).filter(v => v > 0);
     if (vals.length < 3) continue;

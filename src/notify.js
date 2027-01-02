@@ -135,7 +135,7 @@ export const canSnooze = (at, end, min = SNOOZE.min) => +at + min * 60000 <= +en
  * day never shows a log button.
  * Ids: 1000+ prayer time, 2000+ before-window-ends, 3000+ evening check-in, 4000+ Friday seerah, 5000+ make-up nudge,
  * 6000-6999 reserved for snoozed reminders (made on the phone, never planned here: snoozeId), 7000+ personal goals,
- * 8500+ the tasbīḥ reminder (tasbihReminders).
+ * 8500+ the tasbīh reminder (tasbihReminders).
  * 8000-8399 Ramadan (ramadanReminders). On iOS the soonest 60 are kept, so the nearer days always win.
  * 3990 "Open Zad to keep your reminders coming" (keepComing, added by the schedule after the last one).
  * The plan starts with yesterday (review A1): rescheduled between midnight and Fajr, last night's ʿIshāʾ still has its
@@ -214,12 +214,12 @@ export function planNotifications(S, now = new Date()) {
 
 /*
  * Ramadan (src/ramadan.js; Settings → Ramadan, settings.ramadan): ids 8000+ (6000-6999 are the snoozed reminders).
- *   8000 + i  suḥūr ends: 30 min before it ends on a fast day       suhoorAlert (off by default); it ends at Fajr, or at
- *             Fajr less the suḥūr margin (settings.ramadan.suhoorMargin, ramadan.js suhoorEnd)
- *   8100 + i  ifṭār: at Maghrib on a fast day                        iftarAlert (on)
+ *   8000 + i  suhūr ends: 30 min before it ends on a fast day       suhoorAlert (off by default); it ends at Fajr, or at
+ *             Fajr less the suhūr margin (settings.ramadan.suhoorMargin, ramadan.js suhoorEnd)
+ *   8100 + i  iftār: at Maghrib on a fast day                        iftarAlert (on)
  *   8200 + i  an odd night of the last ten: 30 min after ʿIshāʾ       oddNights (on)
- *   8300      Ṣadaqat al-Fiṭr: day 27 at 10:00, once                  only with its reviewed text (src/ramadan-content.js)
- * No suḥūr or ifṭār reminder on an excused day (hayḍ / nifās: no fast to keep); the odd nights stay (duʿāʾ and dhikr
+ *   8300      Sadaqat al-Fitr: day 27 at 10:00, once                  only with its reviewed text (src/ramadan-content.js)
+ * No suhūr or iftār reminder on an excused day (hayd / nifās: no fast to keep); the odd nights stay (duʿāʾ and dhikr
  * are open to her). The titles and bodies never say why. Plain words only; a reviewed line replaces the body once the
  * scholar approves it. Ramadan mode Off: none. A committee's decision reschedules (cloud.refreshHijriCommittee).
  */
@@ -227,7 +227,7 @@ export const RAMADAN_IDS = { suhoor: 8000, iftar: 8100, odd: 8200, fitr: 8300 };
 function ramadanReminders(S, date, i, t, rm, now, excused) {
   const r = ramadanSettings(S), out = [];
   if (rm.day && !excused) {
-    // suḥūr ends at Fajr, or earlier by the suḥūr margin (Fajr and its own reminders never move)
+    // suhūr ends at Fajr, or earlier by the suhūr margin (Fajr and its own reminders never move)
     const end = suhoorEnd(t.Fajr, S), sAt = new Date(end.getTime() - 30 * 60000);
     if (r.suhoorAlert && sAt > now) out.push({ id: RAMADAN_IDS.suhoor + i, at: sAt, title: RAMADAN.nSuhoorTitle(fmt12(end)), body: line("suhoorBody") || (r.suhoorMargin ? RAMADAN.nSuhoorBodyMargin : RAMADAN.nSuhoorBody) });
     if (r.iftarAlert && t.Maghrib > now) out.push({ id: RAMADAN_IDS.iftar + i, at: t.Maghrib, title: RAMADAN.nIftarTitle, body: line("iftarBody") || RAMADAN.nIftarBody });
@@ -244,8 +244,8 @@ function ramadanReminders(S, date, i, t, rm, now, excused) {
 }
 
 /**
- * The tasbīḥ counter's daily reminder (1 Jan 2027, opt-in: settings.tasbih.remind "HH:MM", set in the counter's
- * settings): one "Tasbīḥ" notification a day at that time, ids 8500+ (a day each). None while the Adhkār tool is
+ * The tasbīh counter's daily reminder (1 Jan 2027, opt-in: settings.tasbih.remind "HH:MM", set in the counter's
+ * settings): one "Tasbīh" notification a day at that time, ids 8500+ (a day each). None while the Adhkār tool is
  * hidden, and none today once a set is done today (the reschedule after each commit takes it away). Excused days
  * too (dhikr). A tap opens the counter (extra.open, onAction).
  */
@@ -344,7 +344,7 @@ export function pluginNotification(n, typeId, exact) {
   const k = n.log || n.prayer;
   // kind: which setting the reminder belongs to (snoozesToKeep); end: its prayer's end, so Android takes it down then (A7)
   if (k) { out.extra = { p: k.p, date: k.date, kind: n.log ? "prayer" : "pre", ...(Number.isFinite(n.end) ? { end: n.end } : {}) }; out.channelId = CHANNEL.prayer; }
-  else if (n.open) out.extra = { open: n.open }; // a tap opens that screen (onAction): the tasbīḥ reminder
+  else if (n.open) out.extra = { open: n.open }; // a tap opens that screen (onAction): the tasbīh reminder
   if (n.pub) { out.extra = { ...(out.extra || {}), pub: n.pub }; if (!k) out.actionTypeId = NUDGE_TYPE; }
   if (n.quiet) { out.channelId = CHANNEL.quiet; out.interruptionLevel = "passive"; }
   if (k && n.jumuah) {
@@ -518,7 +518,7 @@ async function onAction(a) {
     return;
   }
   if (!lastS?.profile?.onboarded) return;
-  // the tasbīḥ reminder: a tap opens the counter where it was left (views/tools/tasbih.js A.tbOpen)
+  // the tasbīh reminder: a tap opens the counter where it was left (views/tools/tasbih.js A.tbOpen)
   if (a?.actionId === "tap" && a.notification?.extra?.open === "tasbih") {
     const { lastOf } = await import("./tasbih.js");
     setTimeout(() => { try { globalThis.A?.tbOpen?.(lastOf(lastS).id); } catch (e) { console.warn("notify", e); } }, 300);

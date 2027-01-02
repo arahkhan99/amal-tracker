@@ -13,8 +13,8 @@ import com.zad.app.ZadWidgetsPlugin;
 import org.json.JSONObject;
 
 /**
- * The tasbīḥ +1 / Undo / ⇄ from the tasbīḥ widget, and +1 / Undo / Stop from the counting notification
- * (src/tasbih-widget.js). Each tap appends an entry to the tasbīḥ queue (WidgetStore.appendTb: worked out under the
+ * The tasbīh +1 / Undo / ⇄ from the tasbīh widget, and +1 / Undo / Stop from the counting notification
+ * (src/tasbih-widget.js). Each tap appends an entry to the tasbīh queue (WidgetStore.appendTb: worked out under the
  * lock from the snapshot and the queue as they are, both read inside it, TasbihModel; refused when the queue is full,
  * the widget then saying "Open Zad to keep counting"), redraws the widget and the notification at once, and,
  * when Zad is running, has it merge straight away (ZadWidgetsPlugin.pendingChanged); otherwise the app merges on its

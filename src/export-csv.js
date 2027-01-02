@@ -4,7 +4,7 @@
  *
  * Each day, oldest first: the five prayers (Not logged too), Witr, the sunnah prayers that count (store.sunnahDone),
  * remembrance at prayer time (store.remembered), an excused day, the good deeds, the readings (day.reads), the Qurʾān
- * goal's reading (pages, minutes), the tasbīḥ counts (day.tb) and the goals' numbers entered by hand (day.g), then the
+ * goal's reading (pages, minutes), the tasbīh counts (day.tb) and the goals' numbers entered by hand (day.g), then the
  * note. After the days: the make-ups made up each month, then, dated today, the make-ups owed (every balance, 0 too)
  * and the goals running now with their current target. Numbers stay numbers (status column); units go in detail.
  */
@@ -44,7 +44,7 @@ function sunnahName(item, key, L) {
   return item.prayer ? L.part(L.prayerName(item.prayer, { date: parseKey(key), jumuah: !!item.jumuah }), chip) : chip;
 }
 
-/** A tasbīḥ unit's name: "Tasbīḥ Fāṭimah · Subḥānallāh", "Istighfār", a custom tasbīḥ's own (deleted ones too). */
+/** A tasbīh unit's name: "Tasbīh Fātimah · Subhānallāh", "Istighfār", a custom tasbīh's own (deleted ones too). */
 function tasbihName(S, unit, L) {
   for (const p of PRESETS) {
     const s = p.steps.find(x => x.unit === unit);

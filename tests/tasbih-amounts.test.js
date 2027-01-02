@@ -263,7 +263,7 @@ describe("the views", () => {
     for (const t of ["33", "100", "300", "500", "1,000"]) expect(h).toContain(`>${t}</button>`);
     expect(h).toMatch(/aria-checked="true" class="on" onclick="A.tbAmtPick\(100\)"/);
     expect(h).toContain('id="tb-amt"');
-    expect(h).toMatch(/Default 100. Today(&#39;|')s count is kept./);
+    expect(h).toMatch(/Default 100. Today’s count is kept./);
     expect(h).not.toContain("Reset to 100");
     A.tbAmtPick(300);
     expect(sheet.html).toMatch(/aria-checked="true" class="on" onclick="A.tbAmtPick\(300\)"/);
@@ -281,7 +281,7 @@ describe("the views", () => {
     A.tbAmtReset();
     expect(tb.amountOf(AS, "three.durud")).toBe(100);
     expect(AS.settings.tasbih.amounts).toEqual({});
-    A.tbAmount("fatimah.subhan"); // no sheet for Tasbīḥ Fāṭimah
+    A.tbAmount("fatimah.subhan"); // no sheet for Tasbīh Fātimah
     expect(sheet.html).toContain("Counter");
   });
   it("the list shows the changed shape; the counter shows Durūd 120 of 300", () => {

@@ -790,7 +790,7 @@ export async function refreshHijriCommittee(id) {
     storeCommittee(id, months.docs.map(d => { const v = d.data(); return { id: d.id, startDate: v.startDate, note: v.note, updatedAt: v.updatedAt?.toMillis?.() || 0 }; }), calc, Date.now(), { merge: true });
     hijriEditors[id] = !!(user && top?.exists() && Array.isArray(top.data().editors) && top.data().editors.includes(user.uid));
     render();
-    reschedule(S); // a committee's decision can move Ramadan by a day: its suḥūr and ifṭār reminders move with it
+    reschedule(S); // a committee's decision can move Ramadan by a day: its suhūr and iftār reminders move with it
     return true;
   } catch (e) { console.warn("hijri committee", e); return false; }
 }

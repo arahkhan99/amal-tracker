@@ -50,7 +50,7 @@ describe("snapshot.goals", () => {
     S.settings.showTimesOnly = false;
     S.settings.tasbih = { ...(S.settings.tasbih || {}), hideName: true };
     const it = buildGoalsSnapshot(S, NOWD).days[0].items.find(x => x.id === "gi");
-    expect(it.name).toBe("Tasbīḥ");
+    expect(it.name).toBe("Tasbīh");
   });
   it("paused, excused and not-its-day goals are left out; goals off: null", () => {
     const S = withGoals();

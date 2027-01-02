@@ -1,12 +1,12 @@
 /*
- * Tasbīḥ counter views (31 Dec 2026), built to the owner's chosen mockups (design-review/mockups2/redesign/
+ * Tasbīh counter views (31 Dec 2026), built to the owner's chosen mockups (design-review/mockups2/redesign/
  * tasbih-layouts and tasbih-beads):
- * - E1: the Tasbīḥ chip in Adhkār (next to Morning · Evening): presets, your own, "+ Custom tasbīḥ", today's progress
+ * - E1: the Tasbīh chip in Adhkār (next to Morning · Evening): presets, your own, "+ Custom tasbīh", today's progress
  *   (tasbihListView, drawn by adhkar.js when T.set is "tasbih"); E2: the carry-on card at the top of Read → Adhkār and
  *   of that list (tasbihCard), with the Change sheet that keeps your place.
  * - L1: the counter (screen "tasbih"): the dhikr on top, step dots, the bead ring round a big number, the lower part one
  *   big tap pad, a separate Undo; L4 Night (the moon in the top bar): very dim, number, name and a hairline.
- * - B1 / B3 bead styles (simple dots, the default; wood misbaḥa), chosen in the counter's settings.
+ * - B1 / B3 bead styles (simple dots, the default; wood misbaha), chosen in the counter's settings.
  * - States: end of a round (two firm pulses), set done ("Counts in today's good deeds", Again / Done, "Make it a daily
  *   goal"), 100-bead rings for 100-count steps, pocket lock (press and hold to unlock), the undo toast after a double tap.
  * - Counted on your own (1 Jan 2027): "Counted on your own?" under the tap pad (Mark <step> done · Mark all done · Add a
@@ -46,7 +46,7 @@ const IC = {
   plus: ic('<path d="M12 5v14M5 12h14"/>', 2),
   leaf: ic('<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l7-7"/>'),
   again: ic('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>'),
-  // the tasbīḥ chip: eight beads round a circle
+  // the tasbīh chip: eight beads round a circle
   beads: ic(Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 - Math.PI / 2; return `<circle cx="${(12 + 7.4 * Math.cos(a)).toFixed(2)}" cy="${(12 + 7.4 * Math.sin(a)).toFixed(2)}" r="1.9"/>`; }).join("")),
 };
 export const TB_ICON = IC.beads;
@@ -137,15 +137,15 @@ function subLine(def, counts) {
   return goal + W.ofN(fmt(p.n), fmt(p.total));
 }
 
-/* ---------- E1: the list (Adhkār → Tasbīḥ) ---------- */
+/* ---------- E1: the list (Adhkār → Tasbīh) ---------- */
 function mark(f, done) {
   if (done) return `<span class="tb-mk on">${I.check}</span>`;
   const r = 14, C = 2 * Math.PI * r;
   return `<span class="tb-mk"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="${r}" class="tr"/>${f > 0 ? `<circle cx="17" cy="17" r="${r}" class="fl" stroke-dasharray="${f2(C * Math.min(1, f))} ${f2(C)}" transform="rotate(-90 17 17)"/>` : ""}</svg></span>`;
 }
 /**
- * A row: opens the counter. Said on one's own: "✓ Done" at its end marks the whole tasbīḥ done at once (Undo in the
- * toast); a free count has "+ Add" (the Add a number sheet) instead; a tasbīḥ done today has neither (just the chevron).
+ * A row: opens the counter. Said on one's own: "✓ Done" at its end marks the whole tasbīh done at once (Undo in the
+ * toast); a free count has "+ Add" (the Add a number sheet) instead; a tasbīh done today has neither (just the chevron).
  */
 function row(def, counts) {
   const done = positionOf(def, counts).sets > 0;
@@ -155,7 +155,7 @@ function row(def, counts) {
   return `<div class="tb-rw"><button type="button" class="rd-row link tb-row" onclick="A.tbOpen('${def.id}')">${mark(fraction(def, counts), done)}<span class="t"><b>${esc(def.name)}</b><small>${esc(subLine(def, counts))}</small></span>${own ? "" : `<span class="rd-cv">${I.chev}</span>`}</button>${own}</div>`;
 }
 
-/** The Tasbīḥ chip's page (chips: Adhkār's Morning · Evening · Tasbīḥ chips, from adhkar.js). */
+/** The Tasbīh chip's page (chips: Adhkār's Morning · Evening · Tasbīh chips, from adhkar.js). */
 export function tasbihListView(chips = "") {
   const k = key(), counts = countsFor(S, k), n = setsDone(S, k).length;
   const mine = customDefs(S).map(d => row(d, counts)).join("");
@@ -193,7 +193,7 @@ function dhikrHtml(def, step, label) {
 }
 function stepsHtml(def, pos, counts) {
   if (def.steps.length < 2) return "";
-  const pick = def.counts === "step"; // the three tasbīḥāt can be said in any order: a tap on a step goes to it
+  const pick = def.counts === "step"; // the three tasbīhāt can be said in any order: a tap on a step goes to it
   return `<div class="tb-steps" aria-label="${esc(W.steps)}">${def.steps.map((s, i) => {
     const done = (counts[s.unit] || 0) >= (pos.sets + 1) * s.target * s.rounds;
     const cls = done ? "ok" : i === pos.step ? "now" : "", m = done ? I.check : "<i></i>";
@@ -348,7 +348,7 @@ if (typeof document !== "undefined") document.addEventListener("visibilitychange
 
 /*
  * ---------- count with the volume buttons (settings.tasbih.volume, on unless switched off; the app only) ----------
- * While the counter is open, each press of volume up or down is one count (the common tasbīḥ-app way), even with the
+ * While the counter is open, each press of volume up or down is one count (the common tasbīh-app way), even with the
  * pocket lock on (that is what it is for); elsewhere the buttons set the volume as usual. Native side: the ZadVolume
  * plugin (Android MainActivity.dispatchKeyEvent, only while enabled; iOS the system volume watched with a hidden
  * MPVolumeView and put back after each press, ZadBridgeViewController.swift). It sends "press" events. A press while a
@@ -462,7 +462,7 @@ export function tasbihAfter() {
 export function tasbihLeave() { wake(false); volumeKeys(false); resetV(); nightPhone(false); }
 
 /* ---------- actions ---------- */
-/** Open the counter on tasbīḥ `id` (from: "card" = the carry-on card on Read, whose Back returns to Read). */
+/** Open the counter on tasbīh `id` (from: "card" = the carry-on card on Read, whose Back returns to Read). */
 A.tbOpen = (id, from = "list") => {
   if (!toolVisible(S, "adhkar") || !defOf(S, id)) return;
   if (lastOf(S).id !== id || lastOf(S).none) { setLast(S, id, null); persist(); outside(null); }
@@ -492,12 +492,12 @@ A.tbFinish = () => { V.done = null; A.tlBack(); };
 /*
  * Counted on your own (1 Jan 2027): the counter's "Counted on your own?" link (under the tap pad) opens this sheet;
  * the list's "+ Add" on a free count opens it too. "Mark <step> done" fills the step to its number, "Mark all done"
- * (two or more steps) the whole set, "Add a number" adds what was typed to the step. The three tasbīḥāt (any order)
+ * (two or more steps) the whole set, "Add a number" adds what was typed to the step. The three tasbīhāt (any order)
  * get "Which one" chips. Everything goes through the model's markDone / addTo (addCount), and the toast's Undo puts
  * back exactly the counts there were (restoreCounts). A set finished this way shows the set-done screen once (no
  * round-end or step-end flash for each step).
  */
-let own = null; // the sheet's tasbīḥ and chosen step: { id, step }
+let own = null; // the sheet's tasbīh and chosen step: { id, step }
 function ownPlace(id) {
   const def = defOf(S, id), l = lastOf(S), counts = countsFor(S, key());
   const pos = positionOf(def, counts, l.id === id ? l.step : null);
@@ -526,7 +526,7 @@ function ownHtml() {
       <button type="button" class="tb-btn pri" onclick="A.tbOwnAdd()" aria-label="${esc(W.addLabel(s.name))}">${esc(W.addBtn)}</button></div>
     <p class="tb-foot">${esc(W.addFoot(s.name, fmt(cur)))}</p></div>`;
 }
-/** The sheet for tasbīḥ `id` (default: the counter in use). */
+/** The sheet for tasbīh `id` (default: the counter in use). */
 A.tbOwn = id => {
   id ||= lastOf(S).id;
   if (!defOf(S, id)) return;
@@ -535,7 +535,7 @@ A.tbOwn = id => {
 };
 A.tbOwnStep = j => { if (!own) return; own.step = j; openSheet(ownHtml()); };
 /**
- * After markDone / addTo: save, redraw, the toast with Undo. On the counter (this tasbīḥ in use) a finished set shows
+ * After markDone / addTo: save, redraw, the toast with Undo. On the counter (this tasbīh in use) a finished set shows
  * the set-done screen once; a step chosen by hand that is now done is let go, as after a tap.
  */
 function ownApply(def, change, msgOf) {
@@ -576,7 +576,7 @@ A.tbOwnAdd = () => {
   const { def, s, i, prefer } = ownPlace(own.id);
   ownApply(def, k => addTo(S, def.id, n, { key: k, step: i, prefer }), () => W.added(fmt(n), s.name, fmt(countsFor(S, key())[s.unit] || 0)));
 };
-/** The list's "✓ Done": the whole tasbīḥ (every step of the set under way) at once, with Undo. */
+/** The list's "✓ Done": the whole tasbīh (every step of the set under way) at once, with Undo. */
 A.tbRowDone = id => {
   const def = defOf(S, id); if (!def || def.free) return;
   const l = lastOf(S);
@@ -584,11 +584,11 @@ A.tbRowDone = id => {
 };
 
 /*
- * Goals (src/views/goals.js, the personal goals' API). A tasbīḥ goal counts one unit's count a day (goals.SOURCES.tasbih),
- * so "Make it a daily goal" opens the set-goal sheet on: a custom tasbīḥ's unit at target × rounds; Lā ilāha illallāh at
- * its chosen number (100 unless changed); Tasbīḥ Fāṭimah on its last step, Allāhu akbar 34 (reached only once the whole set is said, the steps being in
- * order); the three tasbīḥāt on the third kalimah at its number (the sheet's chips switch to Durūd or Istighfār). A custom
- * tasbīḥ also keeps goal: true in settings.tasbih.custom (the person's wish, kept if goals are off). Goals add no
+ * Goals (src/views/goals.js, the personal goals' API). A tasbīh goal counts one unit's count a day (goals.SOURCES.tasbih),
+ * so "Make it a daily goal" opens the set-goal sheet on: a custom tasbīh's unit at target × rounds; Lā ilāha illallāh at
+ * its chosen number (100 unless changed); Tasbīh Fātimah on its last step, Allāhu akbar 34 (reached only once the whole set is said, the steps being in
+ * order); the three tasbīhāt on the third kalimah at its number (the sheet's chips switch to Durūd or Istighfār). A custom
+ * tasbīh also keeps goal: true in settings.tasbih.custom (the person's wish, kept if goals are off). Goals add no
  * Provisions points; the finished set still counts once as a good deed (setsDone).
  */
 function goalSpec(def) {
@@ -650,7 +650,7 @@ function settingsHtml() {
 A.tbSettings = () => openSheet(settingsHtml());
 
 /*
- * The daily reminder (1 Jan 2027, opt-in): one "Tasbīḥ" notification a day at the chosen time (settings.tasbih.remind,
+ * The daily reminder (1 Jan 2027, opt-in): one "Tasbīh" notification a day at the chosen time (settings.tasbih.remind,
  * scheduled by src/notify.js tasbihReminders with the other reminders; commit reschedules). A time field (the phone's
  * own time picker), Turn on / Save, Turn off. Needs notification permission in the app.
  */
@@ -683,9 +683,9 @@ A.tbRemOff = () => {
 };
 
 /*
- * How many times (settings.tasbih.amounts): a row for each step of the three tasbīḥāt and for Lā ilāha illallāh, at the
- * top of the counter's settings, opening the amount sheet: quick picks, a number field, "Reset to 100". Tasbīḥ
- * Fāṭimah is fixed at 33 · 33 · 34 (its number is the ḥadīth's): no row (the line saying so went, 1 Jan 2027).
+ * How many times (settings.tasbih.amounts): a row for each step of the three tasbīhāt and for Lā ilāha illallāh, at the
+ * top of the counter's settings, opening the amount sheet: quick picks, a number field, "Reset to 100". Tasbīh
+ * Fātimah is fixed at 33 · 33 · 34 (its number is the hadīth's): no row (the line saying so went, 1 Jan 2027).
  */
 const stepName = unit => PRESETS.flatMap(p => p.steps).find(s => s.unit === unit)?.name || unit;
 function howManyHtml() {
@@ -755,7 +755,7 @@ A.tbSet = async (k, v) => {
   if (k === "volume") volumeKeys(settingsOf(S).volume);
 };
 
-/* ---------- the custom tasbīḥ sheet (30) ---------- */
+/* ---------- the custom tasbīh sheet (30) ---------- */
 let draft = null;
 /** The target: the quick-pick chips (TARGETS) or any whole number typed in the field under them (1–100,000). */
 function customHtml() {
@@ -776,7 +776,7 @@ function customHtml() {
     <button type="button" class="tb-btn pri tb-save" onclick="A.tbSaveCustom()">${esc(W.save)}</button>
     ${d.id ? `<button type="button" class="tb-del" onclick="A.tbDelCustom()">${esc(W.del)}</button>` : ""}</div>`;
 }
-/** The custom tasbīḥ sheet: a new one, or edit `id` ("c-…"). */
+/** The custom tasbīh sheet: a new one, or edit `id` ("c-…"). */
 A.tbCustom = id => {
   const c = id ? settingsOf(S).custom.find(x => `c-${x.id}` === id && !x.del) : null;
   draft = c ? { id, name: c.name, ar: c.ar || "", target: c.target, rounds: c.rounds, goal: !!c.goal || hasGoal(defOf(S, id)), typed: null } : { id: null, name: "", ar: "", target: 100, rounds: 1, goal: false, typed: null };

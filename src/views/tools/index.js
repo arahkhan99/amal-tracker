@@ -1,5 +1,5 @@
 /* Read (#v-tools): the front page (views/read.js: chapters For today · Qurʾān · Adhkār) and the readers
-   (adhkār, durūd, Hizb al-Aʿzam, the mushaf, Manzil, after ṣalāh), with routing between them.
+   (adhkār, durūd, Hizb al-Aʿzam, the mushaf, Manzil, after salāh), with routing between them.
    Registers onRender for #v-tools. Imported once from main.js. */
 import "../../css/tools.css";
 import { onRender, UI } from "../../app.js";
@@ -23,7 +23,7 @@ for (const [k, v] of Object.entries(TT.toolName)) if (!TOOL_NAME[k]) TOOL_NAME[k
 for (const [k, v] of Object.entries(TT.toolSub)) if (!TOOL_SUB[k]) TOOL_SUB[k] = v;
 
 const TOOLS = ["adhkar", "afterSalah", "hizb", "durud", "manzil", "quran"];
-// the tasbīḥ counter (screen "tasbih") belongs to the Adhkār tool: hidden with it, Back goes to Adhkār → Tasbīḥ
+// the tasbīh counter (screen "tasbih") belongs to the Adhkār tool: hidden with it, Back goes to Adhkār → Tasbīh
 const TOOL_OF = { tasbih: "adhkar", adhkar: "adhkar", durud: "durud", durudRead: "durud", hizb: "hizb", hizbRead: "hizb", quran: "quran", picker: "quran", manzil: "manzil", afterSalah: "afterSalah" };
 const PARENT = { tasbih: "adhkar", adhkar: "hub", durud: "hub", hizb: "hub", quran: "hub", durudRead: "durud", hizbRead: "hizb", picker: "quran", manzil: "hub", afterSalah: "hub", hub: null };
 
@@ -110,7 +110,7 @@ A.tlBack = () => {
   // a reader opened straight from Read (For today, the Qurʾān chapter) goes back to Read
   const up = T.entry === T.screen ? "hub" : PARENT[T.screen];
   if (!up) { A.go("home"); return; }
-  const toTasbih = T.screen === "tasbih" && up === "adhkar"; // the counter goes back to Adhkār's Tasbīḥ list
+  const toTasbih = T.screen === "tasbih" && up === "adhkar"; // the counter goes back to Adhkār's Tasbīh list
   T.set = toTasbih ? "tasbih" : null; T.asPrayer = null; T.asKey = null; T.entry = null;
   if (up === "hub" || T.screen !== "picker") T.readItem = null;
   open(up);

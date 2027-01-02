@@ -45,7 +45,7 @@ A.calStep = n => {
 };
 const BAR = { congregation: "c", ontime: "o", madeup: "u", missed: "x" };
 
-/** "Jumada al-Ula – Jumada al-Akhirah 1448" (both years when they differ) for the Hijri dates `a` and `b`. */
+/** "Jumādā al-Ūlā – Jumādā al-Ākhirah 1448" (both years when they differ) for the Hijri dates `a` and `b`. */
 export function hijriMonths(a, b) {
   if (!a || !b) return "";
   const name = p => HIJRI_MONTHS[p.m - 1];

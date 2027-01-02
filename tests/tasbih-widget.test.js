@@ -46,7 +46,7 @@ describe("the snapshot (snapshot.tasbih)", () => {
     const t = buildTasbihSnapshot(S, NOON);
     expect(t).toMatchObject({ v: 1, cur: "three", step: 1, hidden: false, vibrate: "every", notify: false, session: 0, merged: [] });
     expect(t.defs.map(d => d.id)).toEqual(["fatimah", "three", "tahlil", "c-k1"]);
-    expect(t.defs[0].steps[0]).toEqual({ unit: "fatimah.subhan", name: "Subḥānallāh", target: 33, rounds: 1 });
+    expect(t.defs[0].steps[0]).toEqual({ unit: "fatimah.subhan", name: "Subhānallāh", target: 33, rounds: 1 });
     expect(t.defs[3]).toMatchObject({ name: "Istighfār after ʿIshāʾ", free: false, steps: [{ unit: "c-k1", target: 100, rounds: 3 }] });
     // a week and a day (TB_DAYS), so nights counted without opening the app keep their real Fajr
     expect(t.days.map(d => d.key)).toEqual(["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"]);
@@ -69,9 +69,9 @@ describe("the snapshot (snapshot.tasbih)", () => {
     tb.addCustom(S, { name: "My secret dhikr", target: 33 }, "k2");
     tb.setSettings(S, { hideName: true });
     const t = buildTasbihSnapshot(S, NOON), json = JSON.stringify(t);
-    for (const name of ["Tasbīḥ Fāṭimah", "Subḥānallāh", "Durūd", "My secret dhikr", "Lā ilāha illallāh"]) expect(json).not.toContain(name);
+    for (const name of ["Tasbīh Fātimah", "Subhānallāh", "Durūd", "My secret dhikr", "Lā ilāha illallāh"]) expect(json).not.toContain(name);
     expect(t.hidden).toBe(true);
-    expect(t.defs.every(d => d.name === "Tasbīḥ" && d.steps.every(s => s.name === null))).toBe(true);
+    expect(t.defs.every(d => d.name === "Tasbīh" && d.steps.every(s => s.name === null))).toBe(true);
   });
   it("is in the widget snapshot, and null with the Adhkār tool hidden", () => {
     const S = fresh();
@@ -87,8 +87,8 @@ describe("what the widgets show (tasbihWidgetModel, the native ports' reference)
     const S = fresh();
     for (let i = 0; i < 21; i++) tb.tap(S, "fatimah", { key: KEY, now: 1 + i });
     const m = tasbihWidgetModel(buildTasbihSnapshot(S, NOON), [], +NOON);
-    expect(m).toMatchObject({ key: KEY, id: "fatimah", name: "Tasbīḥ Fāṭimah", dhikr: "Subḥānallāh", kicker: "Tasbīḥ Fāṭimah · 1 of 3",
-      count: 21, target: 33, countLabel: "of 33", title: "Subḥānallāh · 21 / 33", step: 0, steps: 3, free: false, hidden: false, notify: false });
+    expect(m).toMatchObject({ key: KEY, id: "fatimah", name: "Tasbīh Fātimah", dhikr: "Subhānallāh", kicker: "Tasbīh Fātimah · 1 of 3",
+      count: 21, target: 33, countLabel: "of 33", title: "Subhānallāh · 21 / 33", step: 0, steps: 3, free: false, hidden: false, notify: false });
     expect(m.ring).toEqual({ n: 33, on: 21, seps: [] });
     expect(m.progress).toBeCloseTo(21 / 33);
   });
@@ -97,7 +97,7 @@ describe("what the widgets show (tasbihWidgetModel, the native ports' reference)
     for (let i = 0; i < 21; i++) tb.tap(S, "fatimah", { key: KEY, now: 1 + i });
     tb.setSettings(S, { hideName: true });
     const m = tasbihWidgetModel(buildTasbihSnapshot(S, NOON), [], +NOON);
-    expect(m).toMatchObject({ name: "Tasbīḥ", dhikr: "Tasbīḥ", kicker: "1 of 3", title: "Tasbīḥ · 21 / 33", hidden: true });
+    expect(m).toMatchObject({ name: "Tasbīh", dhikr: "Tasbīh", kicker: "1 of 3", title: "Tasbīh · 21 / 33", hidden: true });
   });
   it("rounds, big targets and free counts", () => {
     const S = fresh();
@@ -124,7 +124,7 @@ describe("what the widgets show (tasbihWidgetModel, the native ports' reference)
     r = widgetTaps(snap, q, 32, at + 10);
     expect(r.event).toBe("step");
     let m = tasbihWidgetModel(snap, q, at + 100);
-    expect(m).toMatchObject({ step: 1, dhikr: "Alhamdulillāh", count: 0, target: 33, kicker: "Tasbīḥ Fāṭimah · 2 of 3" });
+    expect(m).toMatchObject({ step: 1, dhikr: "Alhamdulillāh", count: 0, target: 33, kicker: "Tasbīh Fātimah · 2 of 3" });
     widgetTaps(snap, q, 33 + 33, at + 200);
     r = widgetTaps(snap, q, 1, at + 400);
     expect(r.event).toBe("set");

@@ -43,11 +43,11 @@ describe("the model: markDone, addTo, restoreCounts", () => {
   });
   it("Mark all done fills every step: the whole set, one Provisions set; Tasbīḥ Fāṭimah counts once", () => {
     const S = fresh();
-    taps(S, "fatimah", 40); // Subḥānallāh 33, Alhamdulillāh 7
+    taps(S, "fatimah", 40); // Subhānallāh 33, Alhamdulillāh 7
     const r = tb.markDone(S, "fatimah", { key: KEY, all: true });
     expect(r.set).toBe(true);
     expect([c(S, "fatimah.subhan"), c(S, "fatimah.hamd"), c(S, "fatimah.takbir")]).toEqual([33, 33, 34]);
-    expect(r.changes.map(x => x.unit)).toEqual(["fatimah.hamd", "fatimah.takbir"]); // Subḥānallāh was already at 33
+    expect(r.changes.map(x => x.unit)).toEqual(["fatimah.hamd", "fatimah.takbir"]); // Subhānallāh was already at 33
     expect(tb.setsDone(S, KEY)).toEqual(["fatimah"]);
   });
   it("Mark all done on the three tasbīḥāt: each step at its number, each its own good deed", () => {
@@ -135,6 +135,7 @@ const { ADHKAR } = await import("../src/tools/data/adhkar.js");
 const { AFTER_SALAH } = await import("../src/tools/data/after-salah.js");
 const { DURUD } = await import("../src/tools/data/durud.js");
 const reading = await import("../src/reading.js");
+const { cardName } = await import("../src/views/tools/strings-tools.js");
 const K = () => tb.dayKey(AS, NOWD);
 const lastToast = () => toasts[toasts.length - 1];
 
@@ -152,11 +153,11 @@ describe("the tasbīḥ counter: Counted on your own?", () => {
     T.screen = "tasbih";
     expect(V.tasbihView()).toContain(">Counted on your own?</button>");
     A.tbOwn();
-    expect(sheet.html).toContain("Mark Subḥānallāh done");
+    expect(sheet.html).toContain("Mark Subhānallāh done");
     expect(sheet.html).toContain("Mark all done");
     expect(sheet.html).toContain("Every step · 33 · 33 · 34");
     expect(sheet.html).toContain("Add a number");
-    expect(sheet.html).not.toContain("Which one"); // Tasbīḥ Fāṭimah is said in order: no choice of step
+    expect(sheet.html).not.toContain("Which one"); // Tasbīh Fātimah is said in order: no choice of step
   });
   it("the three tasbīḥāt: Which one chips; at Durūd (300): Mark Durūd done, Today 0 → 300", () => {
     tb.setAmount(AS, "three.durud", 300);
@@ -185,8 +186,8 @@ describe("the tasbīḥ counter: Counted on your own?", () => {
     A.tbOwnAll();
     expect(tb.setsDone(AS, K())).toEqual(["fatimah"]);
     const h = V.tasbihView();
-    expect(h).toContain("Tasbīḥ Fāṭimah done");
-    expect(h).toContain("Counts in today&#39;s good deeds");
+    expect(h).toContain("Tasbīh Fātimah done");
+    expect(h).toContain("Counts in today’s good deeds");
     expect(h).not.toContain("Alhamdulillāh done"); // no step-end flash
     lastToast().o.undo();
     expect(tb.countsFor(AS, K())).toEqual({ "fatimah.subhan": 20, "fatimah.hamd": 0, "fatimah.takbir": 0 });
@@ -210,14 +211,14 @@ describe("the tasbīḥ counter: Counted on your own?", () => {
   it("the list: ✓ Done on each row (Mark <name> done), + Add on a free count, none once done today", () => {
     const id = tb.addCustom(AS, { name: "Free", target: null }, "free2");
     let h = V.tasbihListView();
-    expect(h).toContain('aria-label="Mark Tasbīḥ Fāṭimah done"');
-    expect(h).toContain('aria-label="Mark The three tasbīḥāt done"');
+    expect(h).toContain('aria-label="Mark Tasbīh Fātimah done"');
+    expect(h).toContain('aria-label="Mark The three tasbīhāt done"');
     expect(h).toContain('aria-label="Add a number to Free"');
     A.tbRowDone("three");
     expect(tb.setsDone(AS, K())).toEqual(["three.kalimah", "three.durud", "three.istighfar"]);
-    expect(lastToast().m).toBe("The three tasbīḥāt marked done");
+    expect(lastToast().m).toBe("The three tasbīhāt marked done");
     h = V.tasbihListView();
-    expect(h).not.toContain('aria-label="Mark The three tasbīḥāt done"');
+    expect(h).not.toContain('aria-label="Mark The three tasbīhāt done"');
     expect(h).toContain("Today · 3 sets done");
     lastToast().o.undo();
     expect(tb.setsDone(AS, K())).toEqual([]);
@@ -246,7 +247,7 @@ describe("adhkār cards: ✓ Done, and the done bar", () => {
     expect(counts(it.n)).toEqual([1]);
     A.tlFill(it.n);
     expect(counts(it.n)).toEqual([it.count]);
-    expect(lastToast().m).toBe(`${it.title} · ${it.count} of ${it.count}`);
+    expect(lastToast().m).toBe(`${cardName(it.title)} · ${it.count} of ${it.count}`);
     lastToast().o.undo();
     expect(counts(it.n)).toEqual([1]);
   });

@@ -47,7 +47,7 @@ export const revision = () => rev;
 
 /* ---------- saving (review finding 7) ----------
  * Every save reports here (store.saveStatus.listener): while the phone refuses saves (storage full or blocked) a short
- * warning stays on screen with Back up; the data is still in memory and the next save tries again. Reader and tasbīḥ
+ * warning stays on screen with Back up; the data is still in memory and the next save tries again. Reader and tasbīh
  * saves are coalesced (store.saveSoon); they are written at once when the app goes to the background or closes. */
 store.saveStatus.listener = ok => saveWarning(!ok);
 const saveNow = () => store.save(S);

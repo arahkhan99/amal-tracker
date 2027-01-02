@@ -276,7 +276,7 @@ export function save(S, storage = globalThis.localStorage) {
  *  shows a warning while saves fail). */
 export const saveStatus = { failed: 0, error: "", listener: null };
 /**
- * Save soon instead of now (tasbīḥ taps, reader position: review finding 7): at most one full save every SAVE_EVERY ms.
+ * Save soon instead of now (tasbīh taps, reader position: review finding 7): at most one full save every SAVE_EVERY ms.
  * app.js calls flushSave when the app goes to the background or closes; any save() in between covers it.
  */
 export const SAVE_EVERY = 500;
@@ -411,8 +411,8 @@ export function applyGender(S, g, { todayKey: key, excusedPrayers = [], undoHome
  *   remember?: { Fajr: ms, ... }       // remembrance at prayer time, only on excused prayers (setRemember); value: when
  *   reads?: { hizb: true, mulk: true, kahf: true, manzil: true, yasinAm: true, yasinPm: true, durud: true } // readings done in Read and the readers (setRead, backfillReads; points.readsByDay)
  *   quran?: { pages: ["indopak15:12"], sec: { [phone]: s }, manual: [{ id, unit, n, at, e } | { id, del }] } // Qurʾān goal reading (src/quran-goal.js, mergeQuranDay)
- *   tb?: { "fatimah.subhan": 33, ... }, tbu?: ms  // tasbīḥ counts of the day by unit, and when they changed (src/tasbih.js, mergeTb)
- *   tba?: { "three.durud": 300, "c-k3f9": 33, ... } // the tasbīḥ amounts that day was said at (src/tasbih.js), merged with tb
+ *   tb?: { "fatimah.subhan": 33, ... }, tbu?: ms  // tasbīh counts of the day by unit, and when they changed (src/tasbih.js, mergeTb)
+ *   tba?: { "three.durud": 300, "c-k3f9": 33, ... } // the tasbīh amounts that day was said at (src/tasbih.js), merged with tb
  *   g?: { [goalId]: n }, gu?: ms       // personal goals' numbers entered by hand, and when they changed (src/goals-data.js, mergeDayG)
  *   first?: ms                        // when the user first logged anything for this day; set once (markLogged)
  *   u: ms                              // last edit, for cloud merges
@@ -506,7 +506,7 @@ export function setWitr(S, key, status, now = new Date(), { auto = false } = {})
 /**
  * Visibility options from settings, for madhhab.sunnahFor. ramadanNight: the evening of `key` is a Ramadan night
  * (src/ramadan.js: from the evening before fast 1 to the evening before the last fast; never the night before Eid),
- * so Tarāwīḥ shows on ʿIshāʾ that day. Ramadan mode Off (settings.ramadan.mode) hides it.
+ * so Tarāwīh shows on ʿIshāʾ that day. Ramadan mode Off (settings.ramadan.mode) hides it.
  */
 export function sunnahOpts(S, key) {
   const st = S.settings;
@@ -520,7 +520,7 @@ export { FAST_REASONS };
 function fastAdd(S, n) { S.qada.fasts = Math.max(0, (S.qada.fasts || 0) + n); }
 /**
  * Log a Ramadan day's fast: "fasted" | "notFasting" (with a reason, FAST_REASONS) | null to clear.
- * Not fasting adds one make-up fast (every reason: illness, travel, hayḍ / nifās, and "other"); changing away from it
+ * Not fasting adds one make-up fast (every reason: illness, travel, hayd / nifās, and "other"); changing away from it
  * (to fasted, or clearing) removes it again, symmetrical like a Missed prayer. Only a Ramadan day accepts it
  * (ramadanInfo(key).day): returns false otherwise, else true. opts.auto: written by the app (excused mode), so
  * day.first isn't stamped and the day remembers it (day.fastAuto), to take it back when the excused day is undone.
@@ -606,7 +606,7 @@ export function witrChip(S, key) {
  * Flag one day as excused (or not). Turning it on clears Missed prayers and a missed Witr on that day
  * (their make-ups come off) so they read as excused; prayers already prayed stay as logged.
  * Turning it off only removes the flag: prayers explicitly marked "excused" stay excused.
- * A Ramadan day (ramadan.js) with no fast logged is marked not fasting (hayḍ / nifās) on its own, adding a make-up
+ * A Ramadan day (ramadan.js) with no fast logged is marked not fasting (hayd / nifās) on its own, adding a make-up
  * fast: unlike prayers, fasts missed then are made up (spec §2.1). Unflagging takes that back (a day marked by
  * mistake), except with opts.keepFast: endExcused, when she becomes pure during the day and the day still needs a
  * make-up. A fast she logged herself is left as it is. Nothing of this shows outside the app.
@@ -669,7 +669,7 @@ export function endExcused(S, key, { excusedPrayers = [] } = {}, now = new Date(
 export const isExcusedDay = (S, key) => !!S.days[key]?.excused;
 
 /**
- * Tick (or untick) "Remembrance at prayer time" for one prayer: wuḍūʾ and dhikr in the prayer place,
+ * Tick (or untick) "Remembrance at prayer time" for one prayer: wudūʾ and dhikr in the prayer place,
  * about the length of the prayer. Only allowed while that prayer's status is excused (statusOf) and, since
  * the store can't work out prayer times, while the caller's opts.allowed says its time has begun: a boolean,
  * or a function (key, p) => boolean (logging.canLog bound to S and now); left out, nothing extra is checked.
@@ -964,7 +964,7 @@ export function lastDetail(S, id, beforeKey, strict = true) {
  * EVERYTHING ELSE (profile, settings, the deeds list, make-ups, excused mode, ...) is merged three ways against `base`,
  *   what the cloud held at this phone's last sync (syncBase, kept by cloud.js with what it last saw): a field changed on
  *   one side only is taken from that side; changed on both, from the side saved last (S.updatedAt). settings.features,
- *   settings.tasbih and settings.provisions go key by key, the deeds list (S.amalList) and the custom tasbīḥāt
+ *   settings.tasbih and settings.provisions go key by key, the deeds list (S.amalList) and the custom tasbīhāt
  *   (settings.tasbih.custom) item by item by id, so adding, renaming or removing one on each phone all stay.
  *   Make-up balances: base + both phones' changes. A prayer marked missed adds to its balance on the phone that marked
  *   it, so the balance is corrected by the merged days' missed prayers (missCounts): a Fajr marked missed on both
@@ -1303,7 +1303,7 @@ export function mergeDay(a, b, gone) {
   }
   // day.reads (the readings Provisions count): both copies', minus the ones unticked since
   if (a.reads || b.reads || gone) { const r = joinReads(a.reads, b.reads, gone); if (Object.keys(r).length) out.reads = r; else delete out.reads; }
-  // day.tb (tasbīḥ counts) by their own stamp; day.tba (that day's tasbīḥ amounts) goes with the later tbu
+  // day.tb (tasbīh counts) by their own stamp; day.tba (that day's tasbīh amounts) goes with the later tbu
   if (a.tb || b.tb) { const m = mergeTb(a, b); if (m) { out.tb = m.tb; out.tbu = m.tbu; } }
   if (a.tba !== undefined || b.tba !== undefined) {
     const ta = num(a.tbu), tb = num(b.tbu);

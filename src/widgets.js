@@ -41,7 +41,7 @@
  *     or for a missed / excused fard; yesterday only has ʿIshāʾ's (last night's, before Fajr). A tap queues
  *     { status: "sunnah", chip, on } (src/pending.js). The widgets offer them only while the fard is open
  *     (widgetModel chips).
- *   // The tasbīḥ +1 (still version 1): tasbih: { v: 1, cur, step, defs, days, hidden, vibrate, notify, session,
+ *   // The tasbīh +1 (still version 1): tasbih: { v: 1, cur, step, defs, days, hidden, vibrate, notify, session,
  *   //   sessionKey, merged, labels } | null (the Adhkār tool hidden). Format and logic: src/tasbih-widget.js.
  *   // The Goals widget (still version 1; the +1 / ✓ on hand-entered goals since 2 Jan 2027): goals: { v: 1, hidden,
  *   //   any, days: [{ date, done, of, items }], merged, labels } | null (goals off). Format and logic: src/goals-widget.js.
@@ -146,8 +146,8 @@ function chipsOfDay(S, key, excused, sunnahOn, prayers = PRAYERS) {
 }
 
 /**
- * Build the snapshot from the app state. Pure: pass `now` (a Date). opts (the tasbīḥ part, src/tasbih-widget.js):
- * { tbSession: the counting session, tbMerged: tasbīḥ queue ids just merged }; the goals part: { glMerged: the goals
+ * Build the snapshot from the app state. Pure: pass `now` (a Date). opts (the tasbīh part, src/tasbih-widget.js):
+ * { tbSession: the counting session, tbMerged: tasbīh queue ids just merged }; the goals part: { glMerged: the goals
  * queue ids just merged } (src/goals-widget.js).
  */
 export function buildSnapshot(S, now = new Date(), { tbSession = null, tbMerged = [], glMerged = [] } = {}) {
@@ -220,7 +220,7 @@ export function snapshotInputSig(S, now = new Date(), { tbSession = null, tbMerg
   const dates = DAY_OFFSETS.map(off => addDays(now, off));
   const week = S.goals ? weekDates(now).map(d => S.days?.[dkey(d)] ?? null) : null;
   return JSON.stringify([
-    tbSession, tbMerged, glMerged, // the tasbīḥ part also reads the tasbīḥ day (covered by the dates and the settings: Fajr)
+    tbSession, tbMerged, glMerged, // the tasbīh part also reads the tasbīh day (covered by the dates and the settings: Fajr)
     SNAPSHOT_VERSION, dkey(now), zoneId(), store.genderOf(S), S.settings ?? null, S.amalList ?? null, S.qada ?? null, S.excusedMode ?? null,
     dates.map(d => S.days?.[dkey(d)] ?? null), dates.map(d => hijriLabel(d)),
     S.goals ?? null, week, S.goals ? [S.tools?.quran?.read ?? null, S.tools?.durud ?? null] : null,
@@ -491,7 +491,7 @@ export const deepLink = {
   // App-icon shortcuts (src/shortcuts.js): the Qibla page, and the Qurʾān reader at its saved page
   qibla: () => "zad://qibla",
   read: () => "zad://read",
-  // The tasbīḥ widgets (src/tasbih-widget.js): the counter, on the tasbīḥ in use
+  // The tasbīh widgets (src/tasbih-widget.js): the counter, on the tasbīh in use
   tasbih: () => "zad://tasbih",
   // The Goals widget (src/goals-widget.js): Progress → Goals, or one goal's page
   goals: (id = "") => `zad://goals${id ? `?id=${encodeURIComponent(id)}` : ""}`,

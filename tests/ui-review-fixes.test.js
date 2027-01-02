@@ -79,11 +79,11 @@ describe("Enter exact numbers, left empty", () => {
 describe("consent wording (legal checklist §4)", () => {
   it("names tasbīḥ, goals, fasts and reasons for not fasting; new re-consent bullets; the crash-report path", () => {
     for (const t of [CONSENT.what(false), CONSENT.reWhat("a@b.c")]) {
-      expect(t).toContain("tasbīḥ, goals and notes, make-ups and fasts");
+      expect(t).toContain("tasbīh, goals and notes, make-ups and fasts");
       expect(t).toContain("excused days and reasons for not fasting");
     }
     expect(CONSENT.reBullets).toHaveLength(3);
-    expect(CONSENT.reBullets[0]).toContain("tasbīḥ counts, goals and fasts");
+    expect(CONSENT.reBullets[0]).toContain("tasbīh counts, goals and fasts");
     expect(CONSENT.crashLater).toContain("Settings → Privacy & data → Send crash reports");
     expect(CONSENT.reVersion).toBe("2026-11-15"); // bumped on launch day, not before
   });

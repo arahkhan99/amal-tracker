@@ -1,7 +1,7 @@
 import Foundation
 import WidgetKit
 
-// The tasbīḥ +1 on the iPhone home screen (W4, iOS 17 interactive widgets; 31 Dec 2026).
+// The tasbīh +1 on the iPhone home screen (W4, iOS 17 interactive widgets; 31 Dec 2026).
 // A line-by-line port of src/tasbih-widget.js (the reference: snapshot.tasbih, the queue, tbState,
 // tasbihWidgetModel, tbTapEntry / tbUndoEntry / tbSwitchEntry, tbRing) and positionOf in src/tasbih.js.
 // Widget target only (scripts/ios/add-widget-target.rb WIDGET_SOURCES). The app reads and clears the queue through
@@ -21,7 +21,7 @@ struct TbStep: Decodable {
 
     private enum CodingKeys: String, CodingKey { case unit, name, target, rounds }
     /// name, target and rounds read leniently: a value of the wrong type (a target that isn't a whole number) is nil,
-    /// never failing the whole tasbīḥ part. A step without a usable target makes its tasbīḥ a free count (TbDef.isFree), as
+    /// never failing the whole tasbīh part. A step without a usable target makes its tasbīh a free count (TbDef.isFree), as
     /// src/tasbih-widget.js buildTasbihSnapshot sends it (free: a step lacks a whole target above 0).
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -64,7 +64,7 @@ struct TbSnap: Decodable {
 }
 
 enum TasbihStore {
-    /// Only the tasbīḥ part, decoded on its own: a malformed part is read as none and never touches the prayer
+    /// Only the tasbīh part, decoded on its own: a malformed part is read as none and never touches the prayer
     /// snapshot (SnapshotStore.load decodes the same JSON separately and ignores `tasbih`).
     private struct Wrap: Decodable { let tasbih: TbSnap? }
 
@@ -164,7 +164,7 @@ struct TbEntry {
 
 // MARK: - Model
 
-/// Where a tasbīḥ stands (src/tasbih.js positionOf).
+/// Where a tasbīh stands (src/tasbih.js positionOf).
 struct TbPos {
     let sets: Int
     let step: Int
@@ -184,10 +184,10 @@ struct TbRing {
     let seps: [Int]
 }
 
-/// What the tasbīḥ widgets show (src/tasbih-widget.js tasbihWidgetModel).
+/// What the tasbīh widgets show (src/tasbih-widget.js tasbihWidgetModel).
 struct TasbihModel {
     let key: String
-    let until: Double // when the tasbīḥ day changes (Infinity past the snapshot)
+    let until: Double // when the tasbīh day changes (Infinity past the snapshot)
     let id: String
     let name: String
     let dhikr: String
@@ -211,7 +211,7 @@ struct TasbihModel {
     let labels: [String: String]
 
     static let defaultLabels: [String: String] = [
-        "generic": "Tasbīḥ", "of": "of {t}", "ofRound": "of {t} · round {r} of {rs}", "counted": "counted",
+        "generic": "Tasbīh", "of": "of {t}", "ofRound": "of {t} · round {r} of {rs}", "counted": "counted",
         "stepOf": "{a} of {b}", "roundOf": "Round {r} of {rs}", "plus": "+1", "undo": "Undo", "stop": "Stop",
         "next": "Next dhikr", "countOne": "Count one", "undoOne": "Undo one", "done": "{name} done",
         "open": "Open Zad to use the counter", "full": "Open Zad to keep counting",
@@ -351,7 +351,7 @@ struct TasbihModel {
         for (k, v) in tb.labels ?? [:] { L[k] = v }
         let def = s.def, p = position(def, s.counts, prefer: s.prefer)
         let hidden = tb.hidden == true, st = def.steps[p.step]
-        let generic = L["generic"] ?? "Tasbīḥ"
+        let generic = L["generic"] ?? "Tasbīh"
         let name = hidden ? generic : def.name
         let dhikr = hidden ? generic : (st.name ?? def.name)
         var kicker: String? = nil
@@ -411,7 +411,7 @@ struct TasbihModel {
         return nil
     }
 
-    /// ⇄: the next tasbīḥ in list order (after the last, the first).
+    /// ⇄: the next tasbīh in list order (after the last, the first).
     static func switchEntry(_ tb: TbSnap, _ queue: [[String: Any]], _ nowMs: Double, id: String = UUID().uuidString,
                             src: String = "widget") -> [String: Any]? {
         guard let s = state(tb, queue, nowMs) else { return nil }

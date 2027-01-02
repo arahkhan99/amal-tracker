@@ -16,7 +16,7 @@ class ZadBridgeViewController: CAPBridgeViewController {
     }
 }
 
-/// Count with the volume buttons in the tasbīḥ counter (1 Jan 2027; Android: ZadVolumePlugin.java, the same
+/// Count with the volume buttons in the tasbīh counter (1 Jan 2027; Android: ZadVolumePlugin.java, the same
 /// contract). enable({ on }) while the counter is open; each press of volume up or down sends "press" { dir }.
 /// iOS has no key events for the volume buttons, so, the standard way: while enabled, the system volume is watched
 /// (AVAudioSession.outputVolume) and put straight back after each press, through a hidden MPVolumeView's slider

@@ -87,7 +87,7 @@ describe("csvRows: every kind of log", () => {
 
   it("tasbīḥ counts as numbers, by name (a count undone to 0 left out)", () => {
     expect(rows.filter(r => r[1] === X.csvTasbih)).toEqual([
-      [THU, X.csvTasbih, "Tasbīḥ Fāṭimah · Subḥānallāh", 33, ""],
+      [THU, X.csvTasbih, "Tasbīh Fātimah · Subhānallāh", 33, ""],
       [THU, X.csvTasbih, "Istighfār", 70, ""],
       [THU, X.csvTasbih, "My dhikr", 5, ""],
     ]);

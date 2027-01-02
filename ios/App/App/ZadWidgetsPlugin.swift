@@ -10,8 +10,8 @@ import UserNotifications
 ///   UserDefaults and asks WidgetKit to redraw. The widget extension (ios/App/ZadWidget) reads only this.
 /// - getPending() → { logs: [...] } returns the one-tap logs the widgets / Control queued, and
 ///   clearPending({ ids: [...] }) removes the ones the app has merged.
-///   Since 31 Dec 2026 getPending also returns `tasbih` (the tasbīḥ +1 widgets' queue, "tasbihQueue"), clearPending
-///   clears ids from both queues, and setSnapshot drops the tasbīḥ entries the snapshot lists in tasbih.merged.
+///   Since 31 Dec 2026 getPending also returns `tasbih` (the tasbīh +1 widgets' queue, "tasbihQueue"), clearPending
+///   clears ids from both queues, and setSnapshot drops the tasbīh entries the snapshot lists in tasbih.merged.
 ///   Since 2 Jan 2027 the same for `goals` (the Goals widget's +1 / ✓, "goalsQueue", goals.merged): three queues.
 /// - setShortcuts({ items }) sets the Home Screen quick actions (src/shortcuts.js; ZadVoice.swift ZadQuickActions).
 /// - clear(): Reset all data (src/reset.js): removes the snapshot, the one-tap queue, the reminder map and the quick
@@ -82,7 +82,7 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("json is required")
             return
         }
-        // The tasbīḥ queue entries this snapshot already counts (snapshot.tasbih.merged, src/tasbih-widget.js) leave
+        // The tasbīh queue entries this snapshot already counts (snapshot.tasbih.merged, src/tasbih-widget.js) leave
         // the queue as the snapshot is stored, under the queue lock, so the widget never counts one twice
         // (and the goals queue entries its goals.merged lists, src/goals-widget.js, the same way)
         let merged = PendingQueue.mergedTasbihIds(json), glMerged = PendingQueue.mergedGoalsIds(json)
@@ -134,7 +134,7 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// { logs: [{ id, date, prayer, status, at, src, chip?, on? }], tasbih: [...] }, oldest first (chip and on: a
-    /// sunnah chip tap, status "sunnah"). Entries that aren't well formed are left out. tasbih: the tasbīḥ +1 / Undo / ⇄
+    /// sunnah chip tap, status "sunnah"). Entries that aren't well formed are left out. tasbih: the tasbīh +1 / Undo / ⇄
     /// queue ("tasbihQueue": { id, kind: "tb" | "tbsel", def, unit?, delta?, day?, step?, at, src }), merged by
     /// src/tasbih-widget.js applyTasbihQueue. goals: the Goals widget's +1 / ✓ queue ("goalsQueue": { id, kind: "goal",
     /// goal, op, delta, day, at, src }), merged by src/goals-widget.js applyGoalsQueue.
@@ -205,7 +205,7 @@ public class ZadWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Removes the queued logs with these ids (the ones the app has merged) from the three queues (the prayer logs, the
-    /// tasbīḥ entries and the goals' +1 / ✓), then redraws the widgets.
+    /// tasbīh entries and the goals' +1 / ✓), then redraws the widgets.
     @objc func clearPending(_ call: CAPPluginCall) {
         let ids = Set(call.getArray("ids", String.self) ?? [])
         if !ids.isEmpty {
@@ -283,7 +283,7 @@ enum PendingQueue {
         store.set(s, forKey: key)
     }
 
-    /// The tasbīḥ queue (ZadWidget/TasbihModel.swift TasbihQueue, widget side): App Group UserDefaults "tasbihQueue", a
+    /// The tasbīh queue (ZadWidget/TasbihModel.swift TasbihQueue, widget side): App Group UserDefaults "tasbihQueue", a
     /// JSON array string of { id, kind: "tb" | "tbsel", def, unit?, delta?, day?, step?, at, src }, under the same lock.
     static let tasbihKey = "tasbihQueue"
     static func rawTasbih(_ store: UserDefaults) -> [[String: Any]] { read(store, tasbihKey) }
@@ -304,7 +304,7 @@ enum PendingQueue {
         return Set(ids.compactMap { $0 as? String })
     }
 
-    /// snapshot.tasbih.merged: the tasbīḥ queue ids the snapshot already counts (empty when none or unreadable).
+    /// snapshot.tasbih.merged: the tasbīh queue ids the snapshot already counts (empty when none or unreadable).
     static func mergedTasbihIds(_ json: String) -> Set<String> {
         guard let data = json.data(using: .utf8),
               let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],

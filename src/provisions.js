@@ -70,7 +70,7 @@ export function dismissOffer(S) {
 
 /**
  * What decides how the history is counted, besides the log itself: "Prayer at home counts in full" (also set
- * by choosing sister), the weights version, the madhhab (which sunnah / Witr count), the install day, and the tasbīḥ
+ * by choosing sister), the weights version, the madhhab (which sunnah / Witr count), the install day, and the tasbīh
  * amounts and custom targets (tasbih.amountsSig): a changed amount re-counts today (and any day from before days kept
  * their amounts, day.tba), so it is recorded silently, never shown as a level-up. Past days with tba don't move.
  */

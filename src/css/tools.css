@@ -523,7 +523,7 @@
 .qg-rd{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint);flex:none;display:grid;place-items:center}
 .qg-opt.on .qg-rd{box-shadow:inset 0 0 0 6px var(--acc)}
 .qg-sum{margin-top:16px;padding:14px 16px;border-radius:var(--r-m);background:var(--neutral)}
-/* the planner's Ramaḍān choice: when it starts and ends (from the Hijri calendar) */
+/* the planner's Ramadan choice: when it starts and ends (from the Hijri calendar) */
 .qg-ram{display:flex;flex-direction:column;gap:3px;margin-top:14px;padding:12px 14px;border-radius:var(--r-m);box-shadow:inset 0 0 0 1px var(--line);font-size:var(--t-sub);color:var(--mute);line-height:1.35}
 .qg-ram b{font-size:var(--t-sub);font-weight:600;color:var(--ink)}
 .qg-sum b{display:block;font-size:var(--t-body);font-weight:600;color:var(--ink);line-height:1.35}
@@ -685,7 +685,7 @@ button.opt > .tl-lk{margin-inline-end:4px}
 @media (prefers-reduced-motion:reduce){.tl-qr.fs .tl-qtop,.tl-qr.fs .tl-qbot,.tl-qr.fs .rd-bar{transition:none}}
 .tl-qr.fs .tl-qpage .ql:not(.qh){padding-top:var(--qpt,0px);padding-bottom:var(--qpb,0px)}
 
-/* said on one's own (1 Jan 2027): "✓ Done" on a counted card (adhkār, after ṣalāh), "Mark all 40 read" (durūd) */
+/* said on one's own (1 Jan 2027): "✓ Done" on a counted card (adhkār, after salāh), "Mark all 40 read" (durūd) */
 .tl-fill{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 14px 0 11px;border-radius:999px;
   border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);background:transparent;font-size:var(--t-foot);font-weight:700;color:var(--ink)}
 .tl-fill svg{width:15px;height:15px;flex:none;color:var(--ok-fg)}

@@ -84,7 +84,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <!-- The tasbīḥ widget (W2, src/tasbih-widget.js) and its +1 / Undo / ⇄ / the counting notification's buttons -->
+        <!-- The tasbīh widget (W2, src/tasbih-widget.js) and its +1 / Undo / ⇄ / the counting notification's buttons -->
         <receiver android:name=".widget.ZadTasbihWidgetProvider" android:exported="false" android:label="@string/zw_tasbih_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

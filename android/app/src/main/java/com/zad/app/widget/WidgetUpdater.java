@@ -12,7 +12,7 @@ import android.widget.RemoteViews;
 
 /**
  * Redraws everything that shows the current prayer: every placed Zad widget, the optional ongoing "Now"
- * notification and the Quick Settings tile (and the tasbīḥ widget and counting notification: TasbihUpdater; the Goals
+ * notification and the Quick Settings tile (and the tasbīh widget and counting notification: TasbihUpdater; the Goals
  * widgets: GoalsUpdater, whose day turns at midnight), from the stored snapshot plus the unmerged one-tap queue, and
  * schedules the next redraw.
  * The countdown is a count-down Chronometer that ticks by itself, so the only redraw needed is at the next
@@ -72,7 +72,7 @@ public final class WidgetUpdater {
         try { ZadTileService.requestUpdate(c); } catch (Exception e) { Log.w(TAG, "tile update failed", e); }
         // The time-zone notice goes once the snapshot is this zone's again (the app wrote a new one, or the phone went back)
         TimeZoneNotice.clearIfCurrent(c, json);
-        // The tasbīḥ widget and the counting notification (src/tasbih-widget.js): their day turns at Fajr, a boundary here
+        // The tasbīh widget and the counting notification (src/tasbih-widget.js): their day turns at Fajr, a boundary here
         boolean tasbih = false;
         try { TasbihUpdater.update(c); tasbih = TasbihUpdater.active(c); } catch (Exception e) { Log.w(TAG, "tasbih update failed", e); }
         // The app-icon shortcuts' "Log ʿAsr" follows the same boundaries (ZadShortcuts), so the tick runs for them too

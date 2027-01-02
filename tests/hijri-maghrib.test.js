@@ -27,7 +27,7 @@ describe("the Hijri date shown changes at Maghrib", () => {
     expect(hijriLabel("2027-02-08")).toBe("1 Ramadan 1448");
     const before = new Date(+maghrib - 60000), afterM = new Date(+maghrib + 60000);
     expect(hijriNowLabel(before, settings)).toBe(hijriLabel(EVE));
-    expect(hijriNowLabel(before, settings)).toMatch(/Shaʿban 1448$/);
+    expect(hijriNowLabel(before, settings)).toMatch(/Shaʿbān 1448$/);
     expect(hijriNowLabel(afterM, settings)).toBe("1 Ramadan 1448");
     expect(hijriNow(afterM, settings)).toMatchObject({ y: 1448, m: 9, d: 1 });
     expect(dkey(hijriDayDate(afterM, settings))).toBe("2027-02-08");

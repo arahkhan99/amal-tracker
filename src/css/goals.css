@@ -39,6 +39,11 @@
 .gl-strip i.t{color:var(--gold-dot)}
 .gl-strip .gm-sp{width:15px;height:15px}
 .gl-pct{font-size:var(--t-sub);color:var(--mute);flex:none}
+/* the largest text sizes (appearance.js <html data-big>): the week's marks go under the name and line, so the name
+   keeps the row's width instead of breaking a word a line (UI review D24); the day letters above stay over them */
+:root[data-big] .gl-card .gl-row:not(.gl-hd){flex-wrap:wrap;row-gap:6px}
+:root[data-big] .gl-card .gl-row:not(.gl-hd) > .gl-strip{flex-basis:auto;margin-left:52px;width:calc(100% - 52px)}
+:root[data-big] .gl-card .gl-row.gl-hd > .t{display:none}
 
 /* the progress ring with the goal's icon */
 .gl-ring,.z-gl-ring{position:relative;display:inline-grid;place-items:center;flex:none}
@@ -95,6 +100,11 @@
 .gl-wr .gl-strip i{width:17px}
 .gl-wr .gl-strip .gm-sp{width:17px;height:17px}
 .gl-wr .n{min-width:40px;text-align:right;font-size:var(--t-sub);color:var(--mute);white-space:nowrap}
+/* the largest text sizes: the week's name ("This week", "20 – 26 Dec") takes its own line above its marks, whole */
+:root[data-big] .gl-wr:not(.gl-hd){flex-wrap:wrap;row-gap:2px}
+:root[data-big] .gl-wr:not(.gl-hd) > .l{flex:0 0 100%}
+:root[data-big] .gl-wr.gl-hd > .l{display:none}
+:root[data-big] .gl-wr .n{margin-left:auto}
 /* the Month calendar */
 .gl-mnav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px}
 .gl-mnav h2{font:400 var(--t-title2)/1.2 var(--serif);color:var(--ink);margin:0}

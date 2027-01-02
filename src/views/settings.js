@@ -104,7 +104,7 @@ const tile = (icon, tone = "gold") => `<span class="ic ${tone}">${svg(icon)}</sp
 const sw = (key, on, label, fn = `A.toggle('${key}')`) => `<button class="switch${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" onclick="${fn}"></button>`;
 /** A navigation row: icon tile, title (+ optional ⓘ), subtitle, trailing value and chevron. */
 function navRow({ icon, title, sub = "", value = "", onclick, tone = "gold", id = "", gl = "", danger = false, tag = "" }) {
-  return `<div class="srow${danger ? " danger" : ""}" ${id ? `id="${id}"` : ""}><button class="srow-main" onclick="${onclick}">${tile(icon, danger ? "red" : tone)}<span class="t"><b>${esc(title)}${tag ? `<em class="newtag">${esc(tag)}</em>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${value ? `<span class="val">${esc(value)}</span>` : ""}<span class="chev" aria-hidden="true">${svg("chev")}</span></button>${gl}</div>`;
+  return `<div class="srow${danger ? " danger" : ""}" ${id ? `id="${id}"` : ""}><button class="srow-main${value ? " hv" : ""}" onclick="${onclick}">${tile(icon, danger ? "red" : tone)}<span class="t"><b>${esc(title)}${tag ? `<em class="newtag">${esc(tag)}</em>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${value ? `<span class="val">${esc(value)}</span>` : ""}<span class="chev" aria-hidden="true">${svg("chev")}</span></button>${gl}</div>`;
 }
 function switchRow({ icon, title, sub = "", key, on, tone = "gold", tag = "", gl = "", extra = "", fn }) {
   return `<div class="srow"><div class="srow-main static">${tile(icon, tone)}<span class="t"><b>${esc(title)}${tag ? `<em class="newtag">${esc(tag)}</em>` : ""}${gl}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${sw(key, on, title, fn)}</div>${extra}</div>`;
@@ -592,7 +592,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { re
 const TIER_ORDER = ["muakkadah", "raghibah", "nafilahMuakkadah", "ghayr", "nafl"];
 const TIER_GLOSS = { muakkadah: "sunnahMuakkadah", ghayr: "ghayrMuakkadah", nafl: "nafl", raghibah: "raghibah", nafilahMuakkadah: "nafilahMuakkadah" };
 function tierBlock(tier, m, on, key) {
-  // Tarāwīḥ (Ramadan nights only) isn't listed: it shows under ʿIshāʾ in Ramadan with the Sunnah option on
+  // Tarāwīh (Ramadan nights only) isn't listed: it shows under ʿIshāʾ in Ramadan with the Sunnah option on
   const items = [...catalogue(m).filter(x => x.tier === tier && !x.ramadan), ...(tier === "nafl" ? DAY_NAFL : [])];
   if (!items.length) return "";
   const tl = tierLabel(tier), rows = [], byP = new Map();
@@ -799,7 +799,7 @@ function dataPage() {
 /* ---------- About: why Zad, the version, release notes ---------- */
 function aboutPage() {
   return `${head(X.pages.about)}<section class="sgroup"><div class="card scard"><div class="why"><small>${esc(T.whyZad.toUpperCase())}</small><p>${esc(APP.mission)}</p></div>
-    <div class="srow"><div class="srow-main static" data-f="version" onclick="A.rmVersionTap()">${tile("info", "grey")}<span class="t"><b>${esc(APP.name)}</b></span><span class="val">${esc(APP.version(APP_VERSION))}</span></div></div>
+    <div class="srow"><div class="srow-main static hv" data-f="version" onclick="A.rmVersionTap()">${tile("info", "grey")}<span class="t"><b>${esc(APP.name)}</b></span><span class="val full">${esc(APP.version(APP_VERSION))}</span></div></div>
     ${navRow({ icon: "list", title: UPDATE_NOTES.row, onclick: "A.updateNotes()", id: "notesRow" })}${arow("release-notes.html", X.releaseNotes, "history")}${arow("licenses.html", X.licences, "book")}
     ${previewUnlocked() ? navRow({ icon: "moon", tone: "grey", title: RAMADAN.previewRow, sub: RAMADAN.previewSub, value: previewValue(), onclick: "A.rmPreviewSheet()", id: "rmPreviewRow" }) : ""}</div>
     <p class="sfoot center">${esc(APP.madeWithCare)}</p></section><div class="space"></div>`;

@@ -5,7 +5,7 @@ import { ADHKAR, VIRTUES_APPROVED, partText } from "../../tools/data/adhkar.js";
 import { timesFor } from "../../times.js";
 import { fmt12 } from "../../util.js";
 import { commit } from "../../app.js";
-import { TT } from "./strings-tools.js";
+import { TT, cardName } from "./strings-tools.js";
 import { toolTip } from "./tips.js";
 import { quranBlock, quranFont, refLabel } from "./qtext.js";
 import { doneBar } from "./donebar.js";
@@ -91,7 +91,7 @@ function partHtml(it, p, i, set) {
   const pr = prefs();
   const label = p.labelAr ? `<div class="tl-plab" lang="ar" dir="rtl">${esc(p.labelAr)}</div>` : "";
   const cnt = it.count == null && p.count ? `<span class="tl-pc">${TT.partCount(p.count)}</span>` : "";
-  const nm = it.parts.length > 1 && p.name ? `<div class="tl-pn">${esc(p.name)} ${cnt}</div>` : "";
+  const nm = it.parts.length > 1 && p.name ? `<div class="tl-pn">${esc(cardName(p.name))} ${cnt}</div>` : "";
   if (p.kind === "quran") return `${label}${nm}${qHtml(it, p, i)}`;
   const t = partText(p, set);
   const ar = set === "evening" && p.arEvening && pr.evWords ? markSwaps(t.ar, p.ar) : esc(t.ar);
@@ -102,7 +102,7 @@ function partHtml(it, p, i, set) {
 }
 function foldLabel(it, set) {
   const p = it.parts[0];
-  if (p.kind === "quran" || !p.ar) return it.labelAr || it.parts.find(x => x.labelAr)?.labelAr || it.title;
+  if (p.kind === "quran" || !p.ar) return it.labelAr || it.parts.find(x => x.labelAr)?.labelAr || cardName(it.title);
   return headWords(partText(p, set).ar, 4);
 }
 function counterHtml(it, st) {
@@ -116,12 +116,12 @@ function counterHtml(it, st) {
 
 /**
  * "✓ Done" on a card said more than once (3×, 7×, 100×, the three Quls…), next to its counter: fills the card at
- * once, Undo in the toast (1 Jan 2027). Shared with After ṣalāh (fn: its action).
+ * once, Undo in the toast (1 Jan 2027). Shared with After salāh (fn: its action).
  */
 export function fillBtn(it, need, done, fn) {
   const total = need.reduce((a, b) => a + b, 0);
   if (done || total < 2) return "";
-  return `<button type="button" class="tl-fill" onclick="event.stopPropagation();A.${fn}(${it.n})" aria-label="${esc(TT.cardDoneLabel(it.title, total))}">${I.check}${esc(TT.cardDone)}</button>`;
+  return `<button type="button" class="tl-fill" onclick="event.stopPropagation();A.${fn}(${it.n})" aria-label="${esc(TT.cardDoneLabel(cardName(it.title), total))}">${I.check}${esc(TT.cardDone)}</button>`;
 }
 
 function cardHtml(it, st, set, isNow, expanded) {
@@ -130,17 +130,17 @@ function cardHtml(it, st, set, isNow, expanded) {
   const pr = prefs();
   const need = units(it).reduce((a, b) => a + b, 0);
   const head = `<div class="tl-adh"><span class="tl-no">${it.n}</span><span class="tl-tm">${it.count != null ? TT.times(it.count) : ""}</span>${isNow ? `<span class="tl-hint">${I.hand} ${TT.tapCard}</span>` : ""}${virtue}</div>`;
-  const title = (pr.translit || pr.translation) ? `<div class="tl-ttl">${esc(it.title)}</div>` : "";
-  return `<div class="tl-ad${isNow ? " now" : ""}${done ? " done" : ""}" role="button" tabindex="0" data-n="${it.n}" aria-label="${esc(it.title)}, ${need} ${need === 1 ? "time" : "times"}" onclick="A.tlTap(${it.n})">
+  const title = (pr.translit || pr.translation) ? `<div class="tl-ttl">${esc(cardName(it.title))}</div>` : "";
+  return `<div class="tl-ad${isNow ? " now" : ""}${done ? " done" : ""}" role="button" tabindex="0" data-n="${it.n}" aria-label="${esc(cardName(it.title))}, ${need} ${need === 1 ? "time" : "times"}" onclick="A.tlTap(${it.n})">
     ${head}${title}${it.parts.map((p, i) => partHtml(it, p, i, set)).join("")}${counterHtml(it, st)}</div>`;
 }
-const foldHtml = (it, st, set) => `<button type="button" class="tl-fold" onclick="A.tlOpenCard(${it.n})" aria-label="${esc(it.title)} done, tap to open"><span class="tl-fc">${I.check}</span><span class="tl-ft" lang="ar" dir="rtl">${esc(foldLabel(it, set))}</span><span class="tl-fn">${countsOf(st, it).reduce((a, b) => a + b, 0)}/${units(it).reduce((a, b) => a + b, 0)}</span></button>`;
+const foldHtml = (it, st, set) => `<button type="button" class="tl-fold" onclick="A.tlOpenCard(${it.n})" aria-label="${esc(cardName(it.title))} done, tap to open"><span class="tl-fc">${I.check}</span><span class="tl-ft" lang="ar" dir="rtl">${esc(foldLabel(it, set))}</span><span class="tl-fn">${countsOf(st, it).reduce((a, b) => a + b, 0)}/${units(it).reduce((a, b) => a + b, 0)}</span></button>`;
 
 /* ---------- screen ---------- */
 const expanded = new Set();
 let pending = [];
 
-/** The band's chips: Morning · Evening · Tasbīḥ (the tasbīḥ counter's list, views/tools/tasbih.js). */
+/** The band's chips: Morning · Evening · Tasbīh (the tasbīh counter's list, views/tools/tasbih.js). */
 const setChips = set => `<div class="tl-segw zb-chips" role="tablist">${[["morning", I.sun, TT.morning], ["evening", I.moon, TT.evening], ["tasbih", TB_ICON, TT.tb.chip]].map(([id, icon, label]) => `<button role="tab" aria-selected="${set === id}" class="${set === id ? "on" : ""}" onclick="A.tlSet('${id}')">${icon} ${label}</button>`).join("")}</div>`;
 
 export function adhkarView() {
@@ -246,7 +246,7 @@ A.tlFill = n => {
   redraw();
   const next = document.querySelector("#v-tools .tl-ad.now");
   if (next) $("#screen").scrollTop = Math.max(0, topIn(next, $("#screen")) - 70);
-  toast(TT.cardFilled(it.title, total), { undo: () => { back(); persist(); redraw(); } });
+  toast(TT.cardFilled(cardName(it.title), total), { undo: () => { back(); persist(); redraw(); } });
 };
 A.tlUntick = set => {
   untickAmal(amalId(set), setKey(set));

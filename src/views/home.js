@@ -902,7 +902,7 @@ function topBar(now) {
   // the date · Hijri line sits between the hero and the list (listDate, in leadHTML), keeping the band calm
   return `<div class="zt-hd-l"><b class="zt-hi${name ? " two" : ""}">${hi}</b></div>${avatarBtn(cal + pvChip())}`;
 }
-/** "Thu 19 November · 9 Jumada al-Akhirah 1448": the heading of the prayer list, right above Fajr. */
+/** "Thu 19 November · 9 Jumādā al-Ākhirah 1448": the heading of the prayer list, right above Fajr. */
 function listDate(now) {
   const hj = hijriToday(now);
   return `<p class="zt-date zt-ldate">${DOW[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]}${hj ? ` · ${esc(hj)}` : ""}</p>`;
@@ -912,12 +912,18 @@ function listDate(now) {
 /** Witr on ʿIshāʾ's row once ʿIshāʾ is logged (the hero has moved on to Fajr): a small ring toggle, as in the hero. */
 function witrRow(st) {
   if (st.p !== "Isha" || !store.isPrayed(st.status) || store.isExcusedDay(S, st.key)) return "";
-  // Ramadan nights: Tarāwīḥ (prayed after ʿIshāʾ, so it stays on the row once ʿIshāʾ is logged; rules/madhhab.js)
+  // Ramadan nights: Tarāwīh (prayed after ʿIshāʾ, so it stays on the row once ʿIshāʾ is logged; rules/madhhab.js)
   const tw = sunnahOn() ? store.sunnahChips(S, st.key, "Isha").find(c => c.id === "tarawih") : null;
   const tr = tw ? `<button type="button" class="zt-chip zt-wr${tw.done ? " d" : ""}" data-chip="tarawih" data-key="${st.key}" data-f="tarawih-${st.key}" aria-pressed="${tw.done}"><span class="rg">${tw.done ? ic("check", "") : ""}</span><span>${esc(tw.label)}</span></button>` : "";
   const w = witrShown(st.key);
   if (!w) return tr;
-  return `${tr}<button type="button" class="zt-chip zt-wr${w.done ? " d" : ""}" data-witr="1" data-key="${st.key}" data-f="witr-${st.key}" aria-pressed="${w.done}" aria-label="${esc(TODAY.witrRowAria(w.done))}"><span class="rg">${w.done ? ic("check", "") : ""}</span><span>${esc(T.WITR_UI.name)}</span></button>`;
+  // Tarāwīh and Witr together (Ramadan nights): the two chips take a line of their own under the name and time
+  // (css/today.css .zt-chs), so "ʿIshāʾ · last night" keeps its room at any width and text size (polish, 2 Jan 2027)
+  if (tr) return `<span class="zt-chs">${tr}${witrChip(st, w)}</span>`;
+  return witrChip(st, w);
+}
+function witrChip(st, w) {
+  return `<button type="button" class="zt-chip zt-wr${w.done ? " d" : ""}" data-witr="1" data-key="${st.key}" data-f="witr-${st.key}" aria-pressed="${w.done}" aria-label="${esc(TODAY.witrRowAria(w.done))}"><span class="rg">${w.done ? ic("check", "") : ""}</span><span>${esc(T.WITR_UI.name)}</span></button>`;
 }
 /** One prayer row (today.rowState): name, time and mark; the whole row is the tap target once its prayer has begun. */
 function rowHTML(st, now) {
@@ -934,7 +940,7 @@ function rowHTML(st, now) {
   const mk = st.mkNow ? `<button type="button" class="zt-mkn" data-f="mk-${rowId(p, key)}" aria-label="${esc(TODAY.mkNowAria(nm))}" onclick="A.mkNow('${p}','${key}')">${ic("madeup", "i")}<span class="zt-mkl">${esc(TODAY.mkNow)}</span></button>` : "";
   const more = st.begun || !!store.getDay(S, key).prayers?.[p]
     ? `<button type="button" class="zt-srm" data-f="more-${rowId(p, key)}" aria-label="${esc(TODAY.more(nm))}" onclick="A.rowMore('${p}','${key}')">${ic("dots", "i")}</button>` : "";
-  return `<div class="zt-row${hl ? " cur" : ""}${st.begun ? "" : " up"}">${tap}${hl ? '<i class="zt-cdot" aria-hidden="true"></i>' : ""}${name}${wr}${mk}<span class="zt-tm">${tmHTML(t)}</span><span class="zt-mkw">${mark}</span>${more}</div>`;
+  return `<div class="zt-row${hl ? " cur" : ""}${st.begun ? "" : " up"}${wr.startsWith('<span class="zt-chs">') ? " two" : ""}">${tap}${hl ? '<i class="zt-cdot" aria-hidden="true"></i>' : ""}${name}${wr}${mk}<span class="zt-tm">${tmHTML(t)}</span><span class="zt-mkw">${mark}</span>${more}</div>`;
 }
 /** Sunrise between Fajr and Zuhr: when Fajr's time ends. Quiet, never logged or counted (today.TODAY_ROWS). */
 function sunriseRow(key) {
@@ -974,7 +980,7 @@ function leadHTML(now, key) {
   const yu = yesterdayUnlogged(now);
   if (yu.length) parts.push(`<button type="button" class="zt-guide zt-yu" data-f="catch" onclick="A.catchSheet()">${ic("history", "i")}<span>${esc(TODAY.yesterday(yu.length))} · <b>${esc(LOG.review)}</b></span></button>`);
   parts.push(yesterdayMakeups(now));
-  parts.push(ramadanLead(now, key)); // Ramadan: suḥūr and ifṭār, today's fast ("" outside Ramadan)
+  parts.push(ramadanLead(now, key)); // Ramadan: suhūr and iftār, today's fast ("" outside Ramadan)
   // no location chosen (none, or set-up's time-zone stand-in): say so until one is set (UI review A3)
   if (locationUnset(S.settings)) parts.push(`<button type="button" class="zt-guide zt-yu zt-locset" data-f="locset" onclick="A.locationSheet()">${ic("compass", "i")}<span>${esc(TODAY.locUnset)} · <b>${esc(TODAY.setLoc)}</b></span></button>`);
   parts.push(listDate(now)); // last, so it sits directly above Fajr
@@ -1057,7 +1063,7 @@ function tickOnly(m, now) {
   if (!el || !el.isConnected) return false;
   const txt = countdown(m.focus, now);
   if (el.textContent !== txt) { el.textContent = txt; if (lastDraw.hero) lastDraw.hero._h = null; } // drawn fresh next time
-  // Ramadan's "Ifṭār in 2 h 14 min" ticks with it (its phase is in the signature: a suḥūr margin ends suḥūr before Fajr)
+  // Ramadan's "Iftār in 2 h 14 min" ticks with it (its phase is in the signature: a suhūr margin ends suhūr before Fajr)
   const rc = lastDraw.rcd;
   if (rc?.isConnected) { const t = ramadanCountdown(now); if (rc.textContent !== t) { rc.textContent = t; if (lastDraw.lead) lastDraw.lead._h = null; } }
   return true;

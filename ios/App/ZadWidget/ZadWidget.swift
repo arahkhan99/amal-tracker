@@ -5,7 +5,7 @@ import UserNotifications
 
 // Zad widgets: home screen small / medium / large with one-tap logging (App Intents, iOS 17+; on iOS 16 a
 // tap opens the log sheet), lock-screen inline / circular / rectangular, and the iOS 18 Control.
-// The tasbīḥ +1 widgets (small, medium) are in TasbihWidget.swift and TasbihModel.swift; the Goals widget (small,
+// The tasbīh +1 widgets (small, medium) are in TasbihWidget.swift and TasbihModel.swift; the Goals widget (small,
 // medium, read-only) in GoalsWidget.swift.
 // Designs: design-review/mockups2/redesign/widgets (colours: final/og, variant A "OG Calm").
 // Data: the snapshot the app writes to the App Group, with the pending-log queue laid over it (WidgetModel.swift).
@@ -16,7 +16,7 @@ struct ZadWidgetBundle: WidgetBundle {
     var body: some Widget {
         ZadHomeWidget()
         ZadLockWidget()
-        ZadTasbihWidget() // TasbihWidget.swift: the tasbīḥ +1 (small, medium)
+        ZadTasbihWidget() // TasbihWidget.swift: the tasbīh +1 (small, medium)
         ZadGoalsWidget() // GoalsWidget.swift: today's goals, +1 / ✓ on goals entered by hand (small, medium)
         if #available(iOS 18.0, *) {
             ZadLogControl()

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The tasbīḥ widget's +1 -->
+<!-- The tasbīh widget's +1 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/zw_tb_btn" />
     <corners android:radius="18dp" />

@@ -35,8 +35,8 @@ import { bandCover } from "../band.js";
 /* Set-up labels (strings.js SETUP_X). */
 const X = SETUP_X;
 
-/** 2:197 as src/reflections.js has it: standard spelling, so التَّقْوَىٰ ends in alif maqṣūra + dagger alif (no dots). */
-export const AYAH_2_197 = REFLECTIONS.find(r => r.src === "Quran 2:197")?.ar || "";
+/** 2:197 as src/reflections.js has it: standard spelling, so التَّقْوَىٰ ends in alif maqsūra + dagger alif (no dots). */
+export const AYAH_2_197 = REFLECTIONS.find(r => r.src === "Qurʾān 2:197")?.ar || "";
 
 const logo = (w = 72) => `<img class="logo" src="logo/zad-symbol.png" srcset="logo/zad-symbol.png 1x, logo/zad-symbol@2x.png 2x" width="${w}" height="${Math.round(w * 1.26)}" style="width:${w}px;height:${Math.round(w * 1.26)}px" alt="">`;
 const ic = {

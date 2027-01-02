@@ -1,5 +1,5 @@
 /*
- * Make-ups (qaḍāʾ): what is left to make up, this month's goal and pace, logging a make-up prayer or fast,
+ * Make-ups (qadāʾ): what is left to make up, this month's goal and pace, logging a make-up prayer or fast,
  * restored so far, each month, and the projection, in three sub-tabs: Left · Goal · History (views/subtabs.js).
  * One builder, makeupsChapter(), draws it as the Progress tab's
  * Make-ups chapter (views/progress.js) and, when Progress is off, as its own page (#v-qada, the tab opens it).
@@ -98,7 +98,7 @@ export function makeupsChapter(group = "makeups") {
   const maxV = Math.max(goal, ...months.map(x => x.v), 1);
   const proj = [[X.aMonth(goal), X.yourGoal, addDays(now, Math.ceil(owed / goal) * 30)], [X.oneADay, X.aboutMonth, addDays(now, owed)], [X.twoADay, "", addDays(now, Math.ceil(owed / 2))]];
 
-  const head = `<header class="zt-chh"><h1 class="zt-title">${esc(NAV.qada)}</h1><p class="zt-sub pr-subi">${esc(PROG.mkSub)} <span class="pr-ar">(qaḍāʾ)</span>${glossBtn("qada")}</p></header>`;
+  const head = `<header class="zt-chh"><h1 class="zt-title">${esc(NAV.qada)}</h1><p class="zt-sub pr-subi">${esc(PROG.mkSub)} <span class="pr-ar">(qadāʾ)</span>${glossBtn("qada")}</p></header>`;
   const rows = keys.map(p => `<div class="mk-row"><span class="t">${esc(nameOf(p))}${p === "Witr" ? `${X.witrTag ? ` <small>${esc(X.witrTag)}</small>` : ""}${glossBtn("witr")}` : ""}</span><b class="${q[p] ? "" : "z"}">${num(q[p] || 0)}</b></div>`).join("");
   const goalLine = `<div class="mk-bar" role="progressbar" aria-label="${esc(PROG.madeThisMonth(m.prayers, goal))}" aria-valuenow="${m.prayers}" aria-valuemin="0" aria-valuemax="${goal}"><i style="width:${pctG}%"></i><u style="left:${pace}%" title="${esc(X.paceFor)}"></u></div>
     <div class="mk-line"><span>${esc(PROG.madeThisMonth(m.prayers, goal))}${paceWord ? ` · <b>${esc(paceWord)}</b>` : ""}${m.prayers < goal && owed > 0 ? `<small>${esc(M.moreInDays(goal - m.prayers, daysLeft, Math.ceil((goal - m.prayers) / Math.max(1, daysLeft))))}</small>` : ""}</span><button type="button" class="zt-link" data-f="mkgoal" onclick="A.goalSheet()">${esc(X.changeGoal)}</button></div>`;

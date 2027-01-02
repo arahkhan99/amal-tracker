@@ -41,9 +41,9 @@ describe("snapshot.goals: a button only on goals entered by hand", () => {
   it("hand-entered goals carry item.hand; goals worked out from other logs don't", () => {
     const S = withGoals(), day = buildGoalsSnapshot(S, NOWD).days[0], it = byId(day.items);
     expect(it.gf.hand).toBeUndefined(); // prayers
-    expect(it.gi.hand).toBeUndefined(); // the tasbīḥ counter
+    expect(it.gi.hand).toBeUndefined(); // the tasbīh counter
     expect(it.gc.hand).toEqual({ op: "plus", step: 1, v: 0, n: 3, s: 5, on: false, at: "{v}/3", lt: "{v} of 3 lines", lbl: "+1", aria: "Memorise: Add 1 lines" });
-    expect(it.gm.hand).toMatchObject({ op: "plus", step: 15, v: 0, n: 30, lbl: "+15", aria: "Muṭālaʿah: Add 15 min" });
+    expect(it.gm.hand).toMatchObject({ op: "plus", step: 15, v: 0, n: 30, lbl: "+15", aria: "Mutālaʿah: Add 15 min" });
     expect(it.gs.hand).toMatchObject({ op: "tick", v: 0, n: 1, on: false, at: "", lt: "Done", lbl: "✓", aria: "Fasts: Mark as done" });
     expect(it.gw.hand).toMatchObject({ op: "plus", v: 0, n: 2, at: "{v}/2" });
   });

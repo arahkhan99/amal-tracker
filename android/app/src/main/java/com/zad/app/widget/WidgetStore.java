@@ -17,7 +17,7 @@ import org.json.JSONObject;
  *   or a sunnah chip ticked or cleared: { id, date, prayer, status: "sunnah", chip: "asr-b4" | "witr", on: bool, at, src }.
  *   The app merges it on open and resume (src/pending.js) and clears what it handled (ZadWidgets.clearPending).
  *   The same format is used on iPhone.
- * - "tasbihQueue": the tasbīḥ +1 / Undo / ⇄ from the tasbīḥ widget and the counting notification (src/tasbih-widget.js):
+ * - "tasbihQueue": the tasbīh +1 / Undo / ⇄ from the tasbīh widget and the counting notification (src/tasbih-widget.js):
  *   { id, kind: "tb", def, unit, delta: 1|-1, day, at, src } or { id, kind: "tbsel", def, step: null, at, src }. A queue
  *   of its own (a long count can't push prayer logs out); getPending returns it as `tasbih`, clearPending clears ids
  *   from both. Storing a snapshot drops the ids its tasbih.merged lists (the app has counted them), in the same step,
@@ -37,7 +37,7 @@ public final class WidgetStore {
     public static final String KEY_TB = "tasbihQueue";
     static final String KEY_TB_STOPPED = "tasbihStopped";
     /**
-     * The most entries the tasbīḥ queue holds (src/tasbih-widget.js TB_QUEUE_MAX, iOS TasbihQueue.maxEntries: keep them
+     * The most entries the tasbīh queue holds (src/tasbih-widget.js TB_QUEUE_MAX, iOS TasbihQueue.maxEntries: keep them
      * the same). About 320 KB of JSON when full (two sets of 1,000 without opening Zad), kept small because every tap
      * rewrites it. Once full a tap is refused, and the widget and notification say "Open Zad to keep counting": a
      * counted tap is never dropped.
@@ -59,7 +59,7 @@ public final class WidgetStore {
     public static void write(Context c, String json) {
         java.util.Set<String> merged = TasbihModel.mergedIds(json), glMerged = GoalsModel.mergedIds(json);
         if (merged.isEmpty() && glMerged.isEmpty()) { prefs(c).edit().putString(KEY, json).apply(); return; }
-        // The tasbīḥ (and goals) entries this snapshot already counts leave their queue in the same write, so the widget
+        // The tasbīh (and goals) entries this snapshot already counts leave their queue in the same write, so the widget
         // never lays them over a snapshot that has them (counted twice) nor shows a snapshot without them (counted none)
         synchronized (LOCK) {
             SharedPreferences.Editor ed = prefs(c).edit().putString(KEY, json);
@@ -175,7 +175,7 @@ public final class WidgetStore {
         return keep;
     }
 
-    /* ---------- the tasbīḥ queue ---------- */
+    /* ---------- the tasbīh queue ---------- */
 
     public static JSONArray tasbihQueue(Context c) {
         try {
@@ -191,11 +191,11 @@ public final class WidgetStore {
      */
     interface TbDecide { JSONObject decide(String snapshotJson, JSONArray queue); }
 
-    /** Whether the tasbīḥ queue is full (MAX_TB): a tap is then refused (tbQueueFull in src/tasbih-widget.js). */
+    /** Whether the tasbīh queue is full (MAX_TB): a tap is then refused (tbQueueFull in src/tasbih-widget.js). */
     static boolean tbFull(JSONArray queue) { return queue != null && queue.length() >= MAX_TB; }
 
     /**
-     * Locked read-modify-write of the tasbīḥ queue; returns the entry appended, or null (none, or the queue full).
+     * Locked read-modify-write of the tasbīh queue; returns the entry appended, or null (none, or the queue full).
      * The snapshot is read inside the same lock as the queue: write() stores a snapshot and drops its merged ids from
      * the queue under this lock, so the pair `decide` sees always belongs together (never an old snapshot with a queue
      * already trimmed, which would count a tap twice over or on the wrong step).

@@ -51,8 +51,8 @@ describe("the month view", () => {
   it("title in Amiri with the Hijri months under it", () => {
     const h = draw();
     expect(h).toContain(`<h1 class="zc-title">November 2026</h1>`);
-    expect(h).toContain(`<p class="zc-hj">Jumada al-Ula – Jumada al-Akhirah 1448</p>`);
-    expect(cal.hijriMonths({ y: 1447, m: 12, d: 20 }, { y: 1448, m: 1, d: 19 })).toBe("Dhu al-Hijjah 1447 – Muharram 1448");
+    expect(h).toContain(`<p class="zc-hj">Jumādā al-Ūlā – Jumādā al-Ākhirah 1448</p>`);
+    expect(cal.hijriMonths({ y: 1447, m: 12, d: 20 }, { y: 1448, m: 1, d: 19 })).toBe("Dhū al-Hijjah 1447 – Muharram 1448");
     expect(cal.hijriMonths({ y: 1448, m: 9, d: 1 }, { y: 1448, m: 9, d: 30 })).toBe("Ramadan 1448");
   });
   it("the Hijri day under each day; the 1st of a month reads '1 Jum II' in the accent colour", () => {
@@ -60,7 +60,7 @@ describe("the month view", () => {
     expect(cell(h, "2026-11-19")).toContain('<span class="h">9</span>');
     expect(cell(h, "2026-11-01")).toContain('<span class="h">21</span>');
     expect(cell(h, "2026-11-11")).toContain('<span class="h m">1 Jum II</span>');
-    expect(cell(h, "2026-11-19")).toContain("9 Jumada al-Akhirah 1448"); // read out with the day
+    expect(cell(h, "2026-11-19")).toContain("9 Jumādā al-Ākhirah 1448"); // read out with the day
   });
   it("follows the user's Hijri settings (an adjustment of +1 moves every day)", () => {
     S.settings.hijri = { method: "umalqura", committee: "", adjust: 1 };
@@ -123,7 +123,7 @@ describe("a day ahead: prayer times only", () => {
     const h = calls.sheet.at(-1);
     expect(h).toContain("Thursday 26 November");
     expect(h).toContain(`${hijriLabel("2026-11-26")} · London`);
-    expect(hijriLabel("2026-11-26")).toBe("16 Jumada al-Akhirah 1448");
+    expect(hijriLabel("2026-11-26")).toBe("16 Jumādā al-Ākhirah 1448");
     for (const n of ["Fajr", "Sunrise", "Zuhr", "ʿAsr", "Maghrib", "ʿIshāʾ"]) expect(h).toContain(n);
     const t = timesFor(new Date(2026, 10, 26), S.settings);
     expect(h).toContain(fmt12(t.Fajr).replace(/ (AM|PM)$/, "<small>$1</small>"));

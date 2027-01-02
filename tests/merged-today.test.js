@@ -307,7 +307,7 @@ describe("Make up now on a missed prayer's row", () => {
   it("is hidden at the forbidden times, with the nudge off, on an excused day, and after Not now", () => {
     store.setPrayer(S, KEY, "Dhuhr", "missed", clock.now);
     const t = timesFor(DAY, S.settings);
-    clock.now = new Date(+t.Maghrib - 10 * 60000); // sunset: no ṣalāh
+    clock.now = new Date(+t.Maghrib - 10 * 60000); // sunset: no salāh
     expect(html("Dhuhr")).not.toContain("A.mkNow(");
     clock.now = at("Asr", 30);
     expect(html("Dhuhr")).toContain("A.mkNow(");
@@ -360,7 +360,7 @@ describe("the page and its speed", () => {
     expect(_today.leadHTML(clock.now, KEY)).not.toContain("zt-five");
   });
   it("the first-run guide line reads 'Tap a prayer when you've prayed it'", () => {
-    expect(TODAY.guide).toBe("Tap a prayer when you've prayed it");
+    expect(TODAY.guide).toBe("Tap a prayer when you’ve prayed it");
   });
   it("a 20 s tick inside the same prayer changes nothing but the time left (no redraw of the rows)", () => {
     const a = _today.model(clock.now);
@@ -470,7 +470,7 @@ describe("Direction B: the hero and the rows", () => {
     expect(h.replace(/<[^>]+>/g, "")).toContain("As-salāmu ʿalaykum, Raheem");
     // the date · Hijri line is no longer in the band: it heads the prayer list, right above Fajr
     expect(h).not.toContain("zt-date");
-    expect(_today.leadHTML(clock.now, KEY)).toMatch(/<p class="zt-date zt-ldate">Thu 19 November · \d+ [A-Za-z' -]+ 14\d\d<\/p>$/);
+    expect(_today.leadHTML(clock.now, KEY)).toMatch(/<p class="zt-date zt-ldate">Thu 19 November · \d+ [A-Za-zāīūĀĪŪʿ -]+ 14\d\d<\/p>$/);
   });
   it("without a name: the greeting alone, on one line", () => {
     S.profile.name = "  ";

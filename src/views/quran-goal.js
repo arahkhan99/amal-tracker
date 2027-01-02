@@ -180,7 +180,7 @@ A.qgPlanSave = () => {
   const old = goalOf(S);
   const g = draftPlan(now, id, total, here);
   if (!g) return;
-  // editing a plan keeps its start, so what was read since then still counts (a Ramaḍān plan starts on 1 Ramaḍān)
+  // editing a plan keeps its start, so what was read since then still counts (a Ramadan plan starts on 1 Ramadan)
   if (!g.ramadan && !old?.ramadan && old?.type === "khatm" && old.mushaf === id && (old.start > 1) === (P.from === "here")) { g.startKey = old.startKey; g.start = old.start; }
   setGoal(S, g); closeSheet(); commit(); toast(Q.saved);
 };

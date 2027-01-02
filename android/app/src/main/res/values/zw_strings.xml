@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="zw_small_desc">The current prayer, its countdown and an On time button</string>
-    <string name="zw_medium_desc">The current prayer, one-tap logging and the day\'s five prayers</string>
-    <string name="zw_large_desc">The day\'s five prayers with one-tap logging</string>
+    <string name="zw_medium_desc">The current prayer, one-tap logging and the day’s five prayers</string>
+    <string name="zw_large_desc">The day’s five prayers with one-tap logging</string>
     <string name="zw_stale">Open Zad to update</string>
     <!-- Quick Settings tile (before it has drawn itself) -->
     <string name="zw_tile_label">Log prayer</string>
     <!-- The optional ongoing "Now" notification's channel (Settings → Notifications) -->
     <string name="zw_now_channel">Current prayer</string>
     <string name="zw_now_channel_desc">The ongoing Now notification with one-tap logging (turn it on in Zad: More → Widgets)</string>
-    <!-- The tasbīḥ widget and the counting notification (src/tasbih-widget.js) -->
-    <string name="zw_tasbih_label">Zad · Tasbīḥ</string>
+    <!-- The tasbīh widget and the counting notification (src/tasbih-widget.js) -->
+    <string name="zw_tasbih_label">Zad · Tasbīh</string>
     <string name="zw_tasbih_desc">Count dhikr with +1, Undo and the next dhikr, without opening Zad</string>
-    <string name="zw_tb_channel">Tasbīḥ counter</string>
+    <string name="zw_tb_channel">Tasbīh counter</string>
     <string name="zw_tb_channel_desc">While you count: +1, Undo and Stop (turn it on in Zad: the counter settings)</string>
     <!-- The Goals widget (src/goals-widget.js; its words come in the snapshot, these are only for the picker) -->
     <string name="zw_goals_label">Zad · Goals</string>
-    <string name="zw_goals_desc">Today\'s goals, each with its ring or tick</string>
-    <string name="zw_goals_small_desc">How many of today\'s goals are done</string>
+    <string name="zw_goals_desc">Today’s goals, each with its ring or tick</string>
+    <string name="zw_goals_small_desc">How many of today’s goals are done</string>
     <!-- The prayer reminders' channel (widget/ReminderSnooze.ensurePrayerChannel; src/notify.js channelId "zad_prayer") -->
     <string name="zw_prayer_channel">Prayer reminders</string>
     <!-- Silent notes: the time-zone notice (widget/TimeZoneNotice), "keep your reminders coming" (src/notify.js "zad_quiet") -->

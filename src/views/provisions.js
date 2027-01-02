@@ -169,7 +169,7 @@ A.pvDay = key => {
     if (x.kind === "fard") return tr2(PRAYER_NAME[x.id] || x.id, x.remember ? P.st.excusedRem : P.st[x.status] || "", x.n);
     if (x.kind === "witr") return tr2(P.witr, P.witrSt[x.status] || "", x.n);
     const name = x.kind === "deeds" ? P.deeds : x.kind === "sunnah" ? P.sunnah : P.makeups;
-    // the readings and tasbīḥ sets that count as good deeds are named ("2 done · Sūrat al-Mulk, Tasbīḥ Fāṭimah")
+    // the readings and tasbīh sets that count as good deeds are named ("2 done · Sūrat al-Mulk, Tasbīh Fātimah")
     const named = [...(x.reads || []).map(id => READ.item[id] || id), ...(x.tasbih || []).map(id => doneName(S, id))];
     return tr2(name, P.nDone(x.count) + (named.length ? ` · ${named.join(", ")}` : ""), x.n);
   };

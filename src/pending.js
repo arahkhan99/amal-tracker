@@ -14,7 +14,7 @@
  *   { id, date, prayer, status: "sunnah", chip: "<madhhab item id>" | "witr" (prayer "Isha"), on: bool, at, src }
  * Android keeps it in WidgetStore's SharedPreferences ("pendingLogs"), iOS in the App Group UserDefaults.
  * Plugin ZadWidgets: getPending() → { logs, tasbih, goals }, clearPending({ ids }) (ids of any of the three queues).
- * The tasbīḥ +1 / Undo / ⇄ entries (widgets, the counting notification) are a queue of their own ("tasbihQueue",
+ * The tasbīh +1 / Undo / ⇄ entries (widgets, the counting notification) are a queue of their own ("tasbihQueue",
  * getPending's `tasbih`), merged by src/tasbih-widget.js applyTasbihQueue in the same pass; so are the Goals widget's
  * +1 / ✓ ("goalsQueue", getPending's `goals`: src/goals-widget.js applyGoalsQueue).
  *
@@ -262,7 +262,7 @@ async function doMerge(S, deps) {
   const storage = deps.storage ?? globalThis.localStorage, now = deps.now || new Date();
   const mem = memOf(storage);
   const res = applyPendingLogs(S, logs, { seen: mem.seen || loadSeen(storage), now });
-  // The tasbīḥ +1 / Undo / ⇄ from the widgets and the notification (src/tasbih-widget.js): their own queue
+  // The tasbīh +1 / Undo / ⇄ from the widgets and the notification (src/tasbih-widget.js): their own queue
   const tbRes = applyTasbihQueue(S, tb, { seen: mem.tb || loadTbSeen(storage), now });
   // The Goals widget's +1 / ✓ on goals entered by hand (src/goals-widget.js): their own queue too
   const glRes = applyGoalsQueue(S, gl, { seen: mem.gl || loadGlSeen(storage), now });

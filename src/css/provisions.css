@@ -30,7 +30,7 @@
 .pv-nq{margin:16px 0 0;padding:14px 18px;border-radius:var(--r-m);background:var(--soft)}
 .pv-nq .ar{font-family:"Amiri Quran","Amiri",var(--serif),serif;font-size:var(--t-title);line-height:1.8;color:var(--arabic);text-align:right}
 .pv-nq figcaption{font-size:var(--t-sub);color:var(--ink);margin-top:2px;line-height:1.45}
-.pv-nq figcaption span{color:var(--mute)}
+.pv-nq figcaption span{color:var(--mute);white-space:nowrap}
 .pv-fine{font-size:var(--t-foot);color:var(--mute);line-height:1.5;margin-top:14px}
 .pv-howl{margin-top:12px}
 
@@ -66,10 +66,13 @@
 .pv-ask p{font-size:var(--t-sub);line-height:1.5;color:var(--ink2);margin-top:4px}
 .pv-ask p.sm{font-size:var(--t-foot);color:var(--ink3);margin-top:8px}
 :root[data-theme=dark] .pv-ask p.sm{color:var(--ink2)}
-.pv-ask .row2{display:flex;gap:10px;margin-top:14px;align-items:center}
+.pv-ask .row2{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:14px;align-items:center}
+.pv-ask .row2 button{white-space:nowrap;min-height:44px}
 .pv-ask .go{background:var(--btn-bg);color:var(--btn-fg);font-weight:700;font-size:var(--t-sub);padding:11px 18px;border-radius:var(--r-s)}
 .pv-ask .later{font-weight:600;font-size:var(--t-sub);color:var(--ink2);padding:11px 8px}
 .pv-ask .how{margin-left:auto;font-weight:700;font-size:var(--t-foot);color:var(--link);padding:11px 0}
+/* the buttons never break a word a line (UI review D26): at the largest text "How it works" takes its own line */
+:root[data-big] .pv-ask .how{margin-left:0;flex-basis:100%;text-align:left}
 .pv-ask .x{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--ink3)}
 .pv-ask .x svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
 

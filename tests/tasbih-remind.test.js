@@ -26,7 +26,7 @@ describe("the tasbīḥ reminder", () => {
     tb.setSettings(S, { remind: "21:30" });
     const l = tasbihReminders(S, NOW);
     expect(l).toHaveLength(7);
-    expect(l[0]).toMatchObject({ id: TASBIH_REMINDER_BASE, title: "Tasbīḥ", open: "tasbih" });
+    expect(l[0]).toMatchObject({ id: TASBIH_REMINDER_BASE, title: "Tasbīh", open: "tasbih" });
     expect(l[0].at).toEqual(new Date(2026, 10, 19, 21, 30));
     expect(l[6].at).toEqual(new Date(2026, 10, 25, 21, 30));
     expect(new Set(l.map(n => n.id)).size).toBe(7);
@@ -36,7 +36,7 @@ describe("the tasbīḥ reminder", () => {
     expect(m[0]).toMatchObject({ id: TASBIH_REMINDER_BASE + 1 });
     expect(planNotifications(S, NOW).filter(n => n.open === "tasbih")).toHaveLength(6);
     const p = pluginNotification(l[0], "zad-prayer-m", false);
-    expect(p).toMatchObject({ id: 8500, title: "Tasbīḥ", extra: { open: "tasbih" } });
+    expect(p).toMatchObject({ id: 8500, title: "Tasbīh", extra: { open: "tasbih" } });
     expect(p.actionTypeId).toBeUndefined();
   });
   it("none today once a set is done today; none while the Adhkār tool is hidden", () => {

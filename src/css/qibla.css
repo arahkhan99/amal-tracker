@@ -4,7 +4,7 @@
    that changes every frame, and only by transform. */
 
 .qb{
-  --qb-kaaba:#17231E; --qb-kaaba-line:transparent; --qb-dial:min(300px, calc(100vw - 72px));
+  --qb-kaaba:#17231E; --qb-kaaba-line:transparent; --qb-dial:min(300px, calc((100vw - 72px) / var(--ui-scale,1))); /* the view is zoomed by the text size (theme.css): 100vw isn't */
   min-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--sans);
   font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent;
 }

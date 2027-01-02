@@ -50,7 +50,7 @@
   .tl-qtrans{max-width:var(--tb-col);margin-inline:auto;width:100%}
 }
 
-/* two pages side by side, right to left: the first (earlier) page is on the right, as in a printed muṣḥaf */
+/* two pages side by side, right to left: the first (earlier) page is on the right, as in a printed mushaf */
 .tl-qspread{display:flex;direction:rtl;justify-content:center;align-items:flex-start}
 .tl-qspread .tl-qpage{margin:0;flex:1 1 0;max-width:none;min-width:0}
 .tl-qspread .tl-qpage + .tl-qpage{border-inline-start:0}

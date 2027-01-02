@@ -35,7 +35,7 @@ beforeEach(() => {
 
 describe("feature visibility", () => {
   it("the carry-on card shows with the Adhkār tool, and not with it hidden or Tools off", () => {
-    expect(V.tasbihCard()).toContain("Tasbīḥ Fāṭimah");
+    expect(V.tasbihCard()).toContain("Tasbīh Fātimah");
     S.settings.hiddenTools = ["adhkar"];
     expect(V.tasbihCard()).toBe("");
     S.settings.hiddenTools = [];
@@ -63,7 +63,7 @@ describe("the list (Adhkār → Tasbīḥ)", () => {
     for (let i = 0; i < 100; i++) tb.tap(S, "fatimah", { key: KEY() });
     for (let i = 0; i < 320; i++) tb.tap(S, "c-i1", { key: KEY() });
     const h = adhkarView();
-    for (const s of ["Morning", "Evening", "Tasbīḥ", "Tasbīḥ Fāṭimah", "The three tasbīḥāt", "Lā ilāha illallāh", "Custom tasbīḥ", "Today · 1 set done", "33 · 33 · 34 · done", "320 of 1,000", "Completed sets count in today"]) expect(h).toContain(s);
+    for (const s of ["Morning", "Evening", "Tasbīh", "Tasbīh Fātimah", "The three tasbīhāt", "Lā ilāha illallāh", "Custom tasbīh", "Today · 1 set done", "33 · 33 · 34 · done", "320 of 1,000", "Completed sets count in today"]) expect(h).toContain(s);
     // with a daily goal on its unit (the personal goals, src/goals-data.js), the row says so
     expect(h).not.toContain("Daily goal");
     GD.addGoal(S, { src: "tasbih", p: { unit: "c-i1" }, n: 1000 }, KEY());

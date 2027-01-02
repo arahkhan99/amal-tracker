@@ -199,6 +199,12 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
    the name breaking a letter a line (UI review, 360 px at the largest text) */
 :root[data-big] .zt-row .zt-wr[data-witr] > span:not(.rg){display:none}
 :root[data-big] .zt-row .zt-wr[data-witr]{margin-right:10px}
+/* Ramadan nights: Tarāwīh and Witr together take their own line under the name and time (views/home.js witrRow),
+   with their words at every text size (the line has the row's full width); the name never squeezes */
+.zt-row.two{flex-wrap:wrap;padding-bottom:10px}
+.zt-row.two .zt-chs{order:9;flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:-4px}
+.zt-row.two .zt-chs .zt-wr{margin-right:0}
+:root[data-big] .zt-row.two .zt-wr[data-witr] > span:not(.rg){display:inline}
 .zt-nm{flex-wrap:wrap;row-gap:0}
 .zt-nm small{white-space:nowrap}
 .zt-mkn::before{content:"";position:absolute;inset:-8px -2px}

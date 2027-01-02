@@ -57,7 +57,7 @@ public final class WidgetModel {
 
     public String date, hijri;
     /** The day as the widgets write it: "Wed 25 Nov" (the phone's language), the Hijri date without its year
-     *  ("15 Jumada al-Akhirah") and short ("15 Jumada II", for the small widget). */
+     *  ("15 Jumādā al-Ākhirah") and short ("15 Jumādā II", for the small widget). */
     public String dateLabel, hijriNoYear, hijriShort;
     /** The time of day, at the app's prayer boundaries (src/band.js bandAt): dawn | day | afternoon | dusk | night. */
     public String band;
@@ -508,8 +508,8 @@ public final class WidgetModel {
 
     /** The long Hijri month names shortened for the small widget (src/hijri.js HIJRI_MONTHS). */
     private static final String[][] HIJRI_SHORT = {
-        { "Rabi' al-Awwal", "Rabi' I" }, { "Rabi' al-Thani", "Rabi' II" }, { "Jumada al-Ula", "Jumada I" },
-        { "Jumada al-Akhirah", "Jumada II" }, { "Dhu al-Qa'dah", "Dhul-Qa'dah" }, { "Dhu al-Hijjah", "Dhul-Hijjah" },
+        { "Rabīʿ al-Awwal", "Rabīʿ I" }, { "Rabīʿ al-Thānī", "Rabīʿ II" }, { "Jumādā al-Ūlā", "Jumādā I" },
+        { "Jumādā al-Ākhirah", "Jumādā II" }, { "Dhū al-Qaʿdah", "Dhul-Qaʿdah" }, { "Dhū al-Hijjah", "Dhul-Hijjah" },
     };
 
     static String shortHijri(String s) {

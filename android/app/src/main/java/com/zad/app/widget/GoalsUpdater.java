@@ -82,11 +82,15 @@ public final class GoalsUpdater {
         v.setViewVisibility(R.id.zw_gl_msg, View.GONE);
         v.setViewVisibility(R.id.zw_gl_cols, View.VISIBLE);
         v.setViewVisibility(R.id.zw_gl_head, View.VISIBLE);
-        v.setTextViewText(R.id.zw_gl_head, m.more > 0 ? m.head + " · " + m.label("more").replace("{n}", String.valueOf(m.more)) : m.head);
-        v.setContentDescription(R.id.zw_gl_root, m.title + ". " + m.head);
-        // three or fewer: one column, full width
+        // three or fewer: one column, full width. A goal entered by hand (its +1 / ✓) also keeps one column, so no name
+        // is cut beside a button: the first three show and the rest are "+N more" (iOS GoalsWidget.swift the same).
         int n = m.items.size();
-        v.setViewVisibility(R.id.zw_gl_col1, n > 3 ? View.VISIBLE : View.GONE);
+        boolean oneCol = n <= 3 || hasHand(m);
+        if (oneCol) n = Math.min(n, 3);
+        int more = m.more + (m.items.size() - n);
+        v.setTextViewText(R.id.zw_gl_head, more > 0 ? m.head + " · " + m.label("more").replace("{n}", String.valueOf(more)) : m.head);
+        v.setContentDescription(R.id.zw_gl_root, m.title + ". " + m.head);
+        v.setViewVisibility(R.id.zw_gl_col1, oneCol ? View.GONE : View.VISIBLE);
         for (int i = 0; i < ROW.length; i++) {
             if (i >= n) { v.setViewVisibility(ROW[i], View.INVISIBLE); continue; }
             GoalsModel.Item it = m.items.get(i);
@@ -115,6 +119,12 @@ public final class GoalsUpdater {
             }
         }
         return v;
+    }
+
+    /** Whether any goal shown is entered by hand (it has, or can have, a +1 / ✓ on its row). */
+    static boolean hasHand(GoalsModel m) {
+        for (GoalsModel.Item it : m.items) if (it.hand != null) return true;
+        return false;
     }
 
     static RemoteViews renderSmall(Context c, GoalsModel m) {

@@ -4,9 +4,19 @@
  * Wording rules (docs/PROGRESS.md "User picks", 7 Nov 2026):
  * - "Amal" is shown as "Good Deeds" and "Qada" as "Make-ups", everywhere (bottom bar too).
  * - Every other Arabic term stays, with a "?" / ⓘ explainer from glossary.js.
- * - Arabic terms in English text use LIGHT academic transliteration: macrons plus ʿ (U+02BF) and ʾ (U+02BE),
- *   no dots under letters: Salāh, Fajr, Zuhr, ʿAsr, Maghrib, ʿIshāʾ, Jamāʿah, Qurʾān, Ākhirah, "As-salāmu ʿalaykum".
- * - Dua and adhkar TEXT transliterations (the content itself) stay simple, as written in docs/.
+ * - Spelling style (the owner, 2 Jan 2027) for every English or transliterated word the app shows or reads aloud
+ *   (aria-labels too), in widgets, notifications and the public pages as well:
+ *   - NO dots under letters (ḥ ṣ ḍ ṭ ẓ are written h s d t z): Tasbīh, Tasbīh Fātimah, salāh, Duhā, suhūr, iftār,
+ *     hayd, qadāʾ, Sadaqat al-Fitr, Mutālaʿah, Tarāwīh.
+ *   - KEEP the long vowels ā ī ū, ʿayn as ʿ (U+02BF) and hamza as ʾ (U+02BE), never ' or ’ for them: Fajr, Zuhr,
+ *     ʿAsr, Maghrib, ʿIshāʾ, Jumuʿah, Jamāʿah, Qurʾān ("Qurʾān 94:6"), Sūrat, Durūd, Istighfār, Tahlīl, Duʿāʾ,
+ *     Āyat al-Kursī, Shaʿbān, Ākhirah, "As-salāmu ʿalaykum".
+ *   - Everyday English words stay as people know them: Ramadan, Eid ("Eid Mubārak" keeps its ā), Allah.
+ *   - Sentence case, as the rest of the UI: "After salāh", "Morning adhkār", "tasbīh counter".
+ *   - English apostrophes are curly (’): "today’s", "you’ve".
+ * - Duʿāʾ and adhkār TEXT transliterations and translations (the content itself, src/tools/data, src/content) stay
+ *   as the approved sources have them: they are quoted, not restyled. Their headings are restyled for display only
+ *   (views/tools/strings-tools.js TT.cardName).
  *
  * Internal keys never change (prayer keys stay "Fajr" | "Dhuhr" | "Asr" | "Maghrib" | "Isha";
  * view ids stay "qada", amal ids stay "quran" etc.). Only what the user reads lives here.
@@ -142,7 +152,7 @@ export const WITR_UI = {
   missedToast: "Witr missed · 1 added to Make-ups",
 };
 /** Named voluntary prayers (madhhab item.name). */
-export const SUNNAH_NAME = { awwabin: "Awwābīn", ishraq: "Ishrāq", duha: "Duhā", tahajjud: "Tahajjud", tarawih: "Tarāwīḥ" };
+export const SUNNAH_NAME = { awwabin: "Awwābīn", ishraq: "Ishrāq", duha: "Duhā", tahajjud: "Tahajjud", tarawih: "Tarāwīh" };
 export const SUNNAH_UI = {
   before: n => `${n} before`,
   after: n => `${n} after`,
@@ -157,7 +167,7 @@ export const SUNNAH_UI = {
   markPrayed: "Mark as prayed",
   hideGhayr: "Hide ghayr muʾakkadah chips",
   naflHidden: "Nafl extras are hidden.", turnOnInSettings: "Turn on in Settings",
-  notAfterMissed: "A missed prayer's sunnah isn't made up with it.",
+  notAfterMissed: "A missed prayer’s sunnah isn’t made up with it.",
   jumuahTag: "JUM",
   pageTitle: "Sunnah prayers",
   pageIntro: m => `${MADHHAB_NAME[m] || m} list · set by your madhhab`,
@@ -193,12 +203,12 @@ export const HOME = {
   greetingName: name => `As-salāmu ʿalaykum, ${name}`, // plain-text form (e.g. screen readers)
   greetingLine1: "As-salāmu ʿalaykum,", // Home shows the name on its own second line
   salahToday: "Salāh today",
-  todaysPrayers: "Today's prayers",
+  todaysPrayers: "Today’s prayers",
   nOfFivePrayed: n => `${n} of 5 prayed`,
   nOfFiveLogged: n => `${n} of 5 logged`,
   tapToChange: "Tap a prayer to change it. Earlier days are in the calendar.",
   notLoggedYet: label => `${label} not logged yet.`, // followed by TIMES.windowEnds
-  lastNights: p => `Last night's ${p}`,
+  lastNights: p => `Last night’s ${p}`,
   reminderSent: "Reminder sent.",
   allLogged: "All five prayers logged. Alhamdulillah.",
   nowSuffix: " · now",
@@ -224,7 +234,7 @@ export const TODAY = {
   left: "left", leftUntil: t => `left · until ${t}`, leftLine: (left, t) => `${left} left · until ${t}`,
   // sunrise: Fajr's time ends then (after it, Fajr is a make-up). A row on Today, never logged or counted.
   leftUntilSunrise: t => `left · until sunrise ${t}`, leftLineSunrise: (left, t) => `${left} left · until sunrise ${t}`,
-  endsAtSunrise: t => `Ends at sunrise ${t}`, sunrise: "Sunrise", sunriseSub: "Fajr's time ends",
+  endsAtSunrise: t => `Ends at sunrise ${t}`, sunrise: "Sunrise", sunriseSub: "Fajr’s time ends",
   bestBefore: t => `left · best before ${t}`, untilFajr: t => `left · until Fajr at ${t}`,
   in: left => `in ${left}`,
   hm: (h, m) => (h ? `${h} h ${m} min` : `${m} min`),
@@ -234,9 +244,9 @@ export const TODAY = {
   loggedAt: t => `Logged at ${t}`,
   change: "Change",
   prayedAs: { congregation: "Prayed in congregation", ontime: "Prayed on time", madeup: "Made up later", missed: "Missed", excused: "Excused" },
-  guide: "Tap a prayer when you've prayed it",
+  guide: "Tap a prayer when you’ve prayed it",
   sunnahBefore: p => `Sunnah with ${p}`, optional: "optional",
-  afterSalah: "Adhkār after ṣalāh", afterSalahSub: "In Read",
+  afterSalah: "Adhkār after salāh", afterSalahSub: "In Read",
   thisWeek: "This week", prayedOfDue: (n, m) => `${n} of ${m}`, prayedWord: "prayed",
   todayTitle: "Today", nOf5: n => `${n} of 5`,
   notLogged: "Not logged", log: "Log", withWitr: "with Witr", nowLeft: left => `Now · ${left} left`,
@@ -261,7 +271,7 @@ export const TODAY = {
   // a prayer's options sheet (long press or ⋯ on Today)
   otherTitleSub: (day, a, b) => `${day} · ${a} – ${b}`,
   otherLabel: { congregation: "In congregation", ontime: "On time", madeup: "Made up later", missed: "Missed", excused: "Excused" },
-  otherSub: { congregation: "", ontime: "", madeup: "Prayed after its time, before the next Fajr", missed: "Adds one to your make-ups", missedNoMakeups: "Its time passed and it wasn't prayed", excused: "Hayḍ or nifās · nothing is owed" },
+  otherSub: { congregation: "", ontime: "", madeup: "Prayed after its time, before the next Fajr", missed: "Adds one to your make-ups", missedNoMakeups: "Its time passed and it wasn’t prayed", excused: "Hayd or nifās · nothing is owed" },
   otherNote: "",
   // Jumuʿah (today.isJumuahRow): one tap logs congregation; the on-time option (status "ontime") means Zuhr was prayed instead
   jumuahZuhr: { label: "Prayed Zuhr instead", sub: "Zuhr in its time, not Jumuʿah", short: "Zuhr instead" },
@@ -394,7 +404,7 @@ export const EXCUSED = {
   markN: n => `Mark ${n} ${n === 1 ? "day" : "days"} excused`,
   ringLabel: "excused",
   progressNote: n => `${n} excused ${n === 1 ? "day is" : "days are"} left out of every number here.`,
-  weekCap: day => `${day} was an excused day, so it's left out: not missed, not owed.`,
+  weekCap: day => `${day} was an excused day, so it’s left out: not missed, not owed.`,
 };
 
 /* ---------- Good Deeds (amal) ---------- */
@@ -417,7 +427,7 @@ export const DEEDS = {
   doneWord: "Done", notDone: "Not done", notYet: "Not yet", addDetail: "Add detail",
   detailLead: "Marked done.",
   saveDetail: "Save detail", saved: "Saved",
-  whereStop: "Where did you stop?", wherePlaceholder: "Sūrat and āyah, or juz / page",
+  whereStop: "Where did you stop?", wherePlaceholder: "Sūrat and āyah, or juzʾ / page",
   pagesRead: "Pages or āyāt read",
   howMany: "How many?", tenFewer: "10 fewer", tenMore: "10 more",
   anyNote: "Anything to note",
@@ -466,8 +476,8 @@ export const LOG = {
   excusedToast: p => `${p}: excused · nothing owed`,
   catchUpTitle: "Catch up on yesterday",
   catchUpSub: (date, n) => `${date} · ${n} ${n === 1 ? "prayer" : "prayers"} not logged`,
-  catchUpRow: p => `Yesterday's ${p}`,
-  notLoggedList: list => `${list} ${list.includes(" and ") ? "aren't" : "isn't"} logged`,
+  catchUpRow: p => `Yesterday’s ${p}`,
+  notLoggedList: list => `${list} ${list.includes(" and ") ? "aren’t" : "isn’t"} logged`,
   review: "Review",
   saveNofM: (n, m) => `Save ${n} of ${m}`,
   madeUpExplain: "Made up means you prayed it late, before the next Fajr. Missed adds one to your make-ups.",
@@ -526,7 +536,7 @@ export const PROGRESS = {
   excusedSub: "not counted",
   notLogged: "Not logged",
   eachPrayer: "Each prayer",
-  weekSalah: "This week's salāh", tapDot: "tap a dot to edit",
+  weekSalah: "This week’s salāh", tapDot: "tap a dot to edit",
   lastFiveWeeks: "Last five weeks", tapDay: "tap a day to open it", tapDayInspect: "tap a day to inspect it",
   ringCap: "Each ring is one day: five arcs for Fajr to ʿIshāʾ, clockwise from the top.",
   madeUpCap: n => `${plural(n, "prayer")} ${n === 1 ? "was" : "were"} made up before the next Fajr. They count toward your days, and never reach your make-ups list.`,
@@ -592,7 +602,7 @@ export const FEATURE = {
   // names and lines from the redesign (final/fin-features, fin-ob-05); used by set-up and Settings → Features
   names: {
     prayers: "Prayers", sunnah: "Sunnah prayers", deeds: "Good deeds", makeups: "Make-up prayers",
-    week: "This week's reading", progress: "Progress & reflections", tools: "Read: Qurʾān & adhkār",
+    week: "This week’s reading", progress: "Progress & reflections", tools: "Read: Qurʾān & adhkār",
   },
   subs: {
     prayers: "Always on",
@@ -604,7 +614,7 @@ export const FEATURE = {
     tools: "The Qurʾān, adhkār, Hizb and durūd",
   },
 };
-export const TOOL_NAME = { adhkar: "Adhkār", durud: "Durūd", hizb: "Hizb al-Aʿzam", quran: "Qurʾān", manzil: "Manzil", afterSalah: "Adhkār after Salāh" };
+export const TOOL_NAME = { adhkar: "Adhkār", durud: "Durūd", hizb: "Hizb al-Aʿzam", quran: "Qurʾān", manzil: "Manzil", afterSalah: "Adhkār after salāh" };
 export const TOOL_SUB = {
   adhkar: "Morning and evening",
   durud: "Daily, at least on Friday",
@@ -631,14 +641,14 @@ export const WEEK_UI = {
   ayah: "Āyah of the week", hadith: "Hadīth of the week", dua: "Duʿāʾ of the week", seerah: "Sīrah moment",
   tabs: { ayah: "Āyah", hadith: "Hadīth", dua: "Duʿāʾ", seerah: "Sīrah" },
   sahabi: m => `Sahābī · ${m}`, sunnah: m => `Sunnah · ${m}`,
-  afterSalah: "Adhkar after Salah",
-  todaysFact: "Today's fact", earlierThisMonth: "Earlier this month", pastMonths: "Past months", pastMonthsSub: "Earlier Sahābī of the month",
+  afterSalah: "Adhkār after salāh",
+  todaysFact: "Today’s fact", earlierThisMonth: "Earlier this month", pastMonths: "Past months", pastMonthsSub: "Earlier Sahābī of the month",
   factDay: (d, mon) => `${d} ${mon}`, factsCount: n => `${n} ${n === 1 ? "fact" : "facts"}`, pastNone: "No earlier months yet.",
   thisMonth: "This month", readMore: "Read more", new: "New",
   narrator: "Narrator", collection: "Collection", source: "Source",
   recapTitle: name => `A look back at ${name}`,
   recapLead: name => `This month you met ${name}. Here are a few things to remember.`,
-  recapTile: "Month recap", recapAll: "All of this month's facts",
+  recapTile: "Month recap", recapAll: "All of this month’s facts",
   weekOf: d => `Week of ${d}`,
   weekRange: (a, b) => `${a} – ${b}`,
 };
@@ -664,8 +674,8 @@ export const NOTIFY = {
   eveningBody: "A few things are still unlogged today. Take a minute to fill them in.",
   seerahTitle: "Weekly sīrah moment",
   durudTitle: "Friday durūd",
-  // the tasbīḥ counter's daily reminder (settings.tasbih.remind, notify.js tasbihReminders)
-  tasbihTitle: "Tasbīḥ", tasbihBody: "A few minutes of dhikr. Tap to open the counter.",
+  // the tasbīh counter's daily reminder (settings.tasbih.remind, notify.js tasbihReminders)
+  tasbihTitle: "Tasbīh", tasbihBody: "A few minutes of dhikr. Tap to open the counter.",
   // what a locked screen shows instead of a reminder's words (the make-up nudge; iOS: every reminder with previews hidden)
   pubTitle: "Zad", pubBody: "A reminder from Zad",
   // after the last planned reminder (notify.js keepComing): they are planned a week ahead
@@ -724,8 +734,8 @@ export const SETTINGS = {
   locNote: "Prayer times are worked out on your phone, so they work offline.",
   finding: "Finding your location…",
   locSetToast: label => `Location set: ${label}`,
-  locFailed: "Couldn't get your location. Try searching instead.",
-  searching: "Searching…", searchFailed: "Couldn't search. Please try again.", noMatches: "No matches.",
+  locFailed: "Couldn’t get your location. Try searching instead.",
+  searching: "Searching…", searchFailed: "Couldn’t search. Please try again.", noMatches: "No matches.",
   // method
   method: "Calculation method", methodLead: "Use the one your local masjid follows.",
   // name
@@ -733,16 +743,16 @@ export const SETTINGS = {
   // data
   exportCsv: "Export my data", exportCsvSub: "CSV of every log", exportCancelled: "Export cancelled",
   backup: "Back up to a file", backupSub: "Everything, restorable later", backupCancelled: "Backup cancelled",
-  restore: "Restore from a file", restoreSub: "Replace this phone's data",
-  restored: "Backup restored", badBackup: "That file isn't a valid backup",
+  restore: "Restore from a file", restoreSub: "Replace this phone’s data",
+  restored: "Backup restored", badBackup: "That file isn’t a valid backup",
   csvNotLogged: "Not logged", csvDone: "Done", csvMadeUp: "make-ups made up",
   resetTitle: "Reset all data?",
-  resetBody: signedIn => `This deletes every log, your make-ups balance and settings from this phone. It can't be undone. Consider backing up first.${signedIn ? " You'll also be signed out of cloud backup; your cloud copy is kept and comes back if you sign in again." : ""}`,
+  resetBody: signedIn => `This deletes every log, your make-ups balance and settings from this phone. It can’t be undone. Consider backing up first.${signedIn ? " You’ll also be signed out of cloud backup; your cloud copy is kept and comes back if you sign in again." : ""}`,
   resetGo: "Delete everything", reset: "Reset all data", resetSub: "Delete everything from this phone",
   // cloud
   cloud: "Cloud backup",
   cloudOff: "Off",
-  cloudPaused: email => `Paused · ${email} · account deletion didn't finish`,
+  cloudPaused: email => `Paused · ${email} · account deletion didn’t finish`,
   cloudSyncing: email => `On · ${email} · syncing…`,
   cloudOn: (email, status) => `On · ${email} · ${status}`,
   synced: ago => `synced ${ago}`,
@@ -752,11 +762,11 @@ export const SETTINGS = {
   cloudPrivate: "Only your account can open it in the app. It is stored on Google Firebase in the US.",
   signedInAs: email => `Signed in as ${email}.`,
   lastSynced: ago => `Last synced ${ago}.`,
-  deletePausedBody: email => `Signed in as ${email}. Deleting your account didn't finish, so sync is paused and nothing is uploaded.`,
-  keepAccount: "Keep my account", keepAccountNote: "Keep my account turns sync back on and uploads this phone's data again.",
+  deletePausedBody: email => `Signed in as ${email}. Deleting your account didn’t finish, so sync is paused and nothing is uploaded.`,
+  keepAccount: "Keep my account", keepAccountNote: "Keep my account turns sync back on and uploads this phone’s data again.",
   signOut: "Sign out", syncNow: "Sync now",
   signOutNote: "Signing out keeps everything on this phone. Changes stop syncing until you sign in again.",
-  signedInToast: "Signed in · backup is on", signInFailed: "Sign-in didn't finish. Try again.",
+  signedInToast: "Signed in · backup is on", signInFailed: "Sign-in didn’t finish. Try again.",
   syncedToast: "Synced", signedOutToast: "Signed out · data kept on this phone", syncBackOn: "Sync is back on",
   // consent
   terms: "Terms of use", privacy: "Privacy policy", support: "Support",
@@ -767,17 +777,17 @@ export const SETTINGS = {
   thanks: "Thanks · cloud backup stays on",
   // delete account
   deleteTitle: "Delete your account?",
-  deleteBody1: "This permanently deletes your Zad cloud backup (everything stored under your account) and your Zad sign-in. It can't be undone.",
+  deleteBody1: "This permanently deletes your Zad cloud backup (everything stored under your account) and your Zad sign-in. It can’t be undone.",
   deleteBody2: "The data on this phone is kept unless you also choose to clear it below.",
   backupFirst: "Back up first",
   alsoClear: "Also clear Zad on this phone", alsoClearSub: "Every log, your make-ups balance and settings",
   deleteGo: "Delete my account", deleteSub: "Remove your cloud backup and Zad sign-in",
   deleteFoot: "Deleting your account removes your cloud backup and Zad sign-in. Data on this phone stays until you reset it.",
-  offline: "You're offline. Connect to the internet and try again.",
+  offline: "You’re offline. Connect to the internet and try again.",
   deleting: "Deleting…", tryAgain: "Try again",
   delAuthCancelled: "Your cloud backup was deleted. To delete your sign-in too, confirm with Google. Tap Try again.",
-  delAuthFailed: "Your cloud backup was deleted, but your sign-in wasn't. Sync is paused. Tap Try again.",
-  delDataFailed: "Couldn't delete your cloud backup. Sync is paused. Check your connection and tap Try again.",
+  delAuthFailed: "Your cloud backup was deleted, but your sign-in wasn’t. Sync is paused. Tap Try again.",
+  delDataFailed: "Couldn’t delete your cloud backup. Sync is paused. Check your connection and tap Try again.",
   delAuthToast: "Sign-in not deleted yet", delToast: "Account not deleted",
   deletedToast: "Your account and cloud backup were deleted",
   // exact alarms
@@ -788,7 +798,7 @@ export const SETTINGS = {
   // Reminders page: notifications not allowed for Zad (review C4: asked once; this row asks again on a tap)
   notifOffTitle: "Notifications are off", notifOffSub: "Tap to allow reminders",
   // Prayer times: how Fajr and ʿIshāʾ are set where the twilight stays all night in summer (times.js HIGH_LAT_RULES)
-  highLat: "High latitudes", highLatLead: "For Fajr and ʿIshāʾ when the sky doesn't get fully dark in summer.",
+  highLat: "High latitudes", highLatLead: "For Fajr and ʿIshāʾ when the sky doesn’t get fully dark in summer.",
   highLatOpts: { nearestNormal: "Nearest normal night", nearest: "Nearest day (literal)", auto: "Automatic", middle: "Middle of the night", seventh: "One-seventh of the night", angle: "Twilight angle" },
   highLatSubs: { nearestNormal: "Recommended", nearest: "Times of the nearest day they occur", auto: "Chosen by latitude" },
   // the Prayer times row's value (the full names don't fit there)
@@ -799,7 +809,7 @@ export const SETTINGS = {
 /* ---------- setup (onboarding) ---------- */
 export const SETUP = {
   welcome: "As-salāmu ʿalaykum",
-  welcomeLead: "Track your five prayers, your daily good deeds and the make-ups you're praying back, all on this phone. Nothing leaves it unless you turn on cloud backup.",
+  welcomeLead: "Track your five prayers, your daily good deeds and the make-ups you’re praying back, all on this phone. Nothing leaves it unless you turn on cloud backup.",
   callYou: "What should we call you?",
   restore: "Restore my backup (sign in with Google)",
   timesTitle: "Prayer times",
@@ -807,19 +817,19 @@ export const SETUP = {
   notSetYet: "Not set yet",
   untilSet: fallback => `Until you set it, times use ${fallback}.`,
   useLocation: "Use my location", updateLocation: "Update location", skipForNow: "Skip for now",
-  locFailed: "Couldn't get your location. You can set it later in Settings.",
+  locFailed: "Couldn’t get your location. You can set it later in Settings.",
   madhhabTitle: "Your madhhab",
   madhhabLead: "Sets ʿAsr time, which sunnah prayers are listed, and how Witr is counted. You can change it later.",
   featuresTitle: "What should Zad help with?",
   oweTitle: "What you owe",
   oweLead: "An honest estimate is enough. After today the balance moves on its own: missed prayers add, made-up ones subtract.",
   quickFill: "Quick fill: years of prayers and fasts missed", fill: "Fill", yearsPlaceholder: "e.g. 2",
-  oweNone: "I don't owe any", notSure: "Not sure",
+  oweNone: "I don’t owe any", notSure: "Not sure",
   goalTitle: "A monthly goal",
   goalLead: "Pick something you can finish. Small and steady beats big and abandoned. You can change it any time.",
   start: "Start tracking",
   welcomeBack: "Welcome back · your data is restored",
-  noBackup: "Signed in. No backup yet, so let's set things up.",
+  noBackup: "Signed in. No backup yet, so let’s set things up.",
   welcomeName: name => name ? `Welcome, ${name}` : "Welcome",
 };
 
@@ -845,7 +855,7 @@ export const HOME_X = {
 
 /** views/progress.js */
 export const PROGRESS_L = {
-  sub: "Where you're steady, and where to give more care.",
+  sub: "Where you’re steady, and where to give more care.",
   thisWeek: "This week", lastWeek: "Last week", last30: "Last 30 days", prev30: n => `${plural(n, "day")} earlier`,
   chips: "Chapters", dueNow: "Due now", later: "Later",
   upFrom: p => `up from ${p}% last week`, steady: "as steady as last week", lastWas: p => `last week ${p}% at this point`,
@@ -865,7 +875,7 @@ export const PROGRESS_L = {
   makeupHead: n => `<b>${n} restored</b> ${n === 1 ? "this month" : "this month"}, one small step at a time.`,
   makeupYear: n => `<b>${n} restored</b> this year.`,
   makeupAll: "restored so far",
-  reflectHead: "What's taking hold, and one step for next time.",
+  reflectHead: "What’s taking hold, and one step for next time.",
   goingWell: PROGRESS.goingWell, setReminder: "Set a reminder", nothingYet: "Keep logging. Your strengths show up here after a few days.",
   eachSub: "of prayers due",
   prayedDays: "days with all five", ofFard: "of fard prayed", onTime: "on time or in congregation",
@@ -913,7 +923,7 @@ export const PROG = {
   madeThisMonth: (n, g) => `${n} of ${g} made up this month`,
   madeOneUp: "I made one up",
   pickTitle: "Which one did you make up?",
-  pickSub: "One tap counts it toward this month's goal.",
+  pickSub: "One tap counts it toward this month’s goal.",
   more: "More",
   // sub-tabs inside Week, Charts and Make-ups (views/subtabs.js)
   sub: {
@@ -932,17 +942,17 @@ export const MAKEUPS_X = {
   ahead: "Ahead of pace", onPace: "On pace", behind: "Behind pace", changeGoal: "Change goal",
   seeAll: "See all make-ups", aFast: "A fast",
   askHead: "Prayed a make-up prayer?", witrTag: "", left: n => `${n.toLocaleString("en")} left`,
-  witrSub: n => `${n.toLocaleString("en")} left · made up with ʿIshāʾ's make-ups`,
+  witrSub: n => `${n.toLocaleString("en")} left · made up with ʿIshāʾ’s make-ups`,
   fastsSub: (n, done, goal) => `${n} left · ${done} of ${goal} this month`,
   sameDay: "A prayer made up before the next Fajr never lands here.",
   restoredHead: "Restored so far", madeUpSince: (n, since) => `prayers made up since ${since}`,
-  fullDays: (days, witr) => `That’s ${days} full ${days === 1 ? "day" : "days"} of Salāh returned${witr ? `, plus ${witr} Witr` : ""}.`,
+  fullDays: (days, witr) => `That’s ${days} full ${days === 1 ? "day" : "days"} of salāh returned${witr ? `, plus ${witr} Witr` : ""}.`,
   nextIs: (label, at) => `Next: ${label} at ${at.toLocaleString("en")}.`,
   oneDay: "One day", oneWeek: "One week", oneMonth: "One month", threeMonths: "Three months", oneYear: "One year",
   eachMonth: "Each month", vsGoal: "made up vs goal", soFar: "so far", goalWord: n => `goal ${n}`,
   keepHead: "If you keep this up", toGo: n => `${n.toLocaleString("en")} to go`,
   aMonth: n => `${n} a month`, yourGoal: "your goal now", oneADay: "1 a day", aboutMonth: "about 30 a month", twoADay: "2 a day",
-  guide: "A guide, not a deadline.", witrNote: n => ` Witr (${n.toLocaleString("en")} left) is made up alongside ʿIshāʾ's make-ups.`,
+  guide: "A guide, not a deadline.", witrNote: n => ` Witr (${n.toLocaleString("en")} left) is made up alongside ʿIshāʾ’s make-ups.`,
   yourPath: "Your path", allClear: "Nothing owed. Alhamdulillah.", emptyHint: "Add what you owe to see your path.",
   fastPlural: "fasts",
 };
@@ -1005,8 +1015,8 @@ export const SETUP_X = {
   remExample: "An example. Sisters see On time only.", remExampleShort: "An example.", // the buttons: NOTIFY.jamaahAction etc.
   remDenied: "Notifications are off for Zad. You can turn them on later in Settings.",
   // Android 14+ (review A9): offered once, right after reminders are allowed
-  alarmsTitle: "On the minute?", alarmsLead: "Allow Alarms & reminders so reminders aren't late.", alarmsYes: "Allow",
-  readyTitle: n => n ? `You're all set, ${n}` : "You're all set",
+  alarmsTitle: "On the minute?", alarmsLead: "Allow Alarms & reminders so reminders aren’t late.", alarmsYes: "Allow",
+  readyTitle: n => n ? `You’re all set, ${n}` : "You’re all set",
   readyLead: "You can change any of this in Settings.",
   readyTimes: l => `Prayer times for ${l}`, readyAsr: m => `${m} ʿAsr`,
   readyNoLoc: "Location not set", readyNoLocSub: l => `Times for ${l} for now`,
@@ -1033,7 +1043,7 @@ export const SETTINGS_X = {
   yourBar: "Your bottom bar", newTag: "NEW", sunnahOn: "On", sunnahOff: "Off",
   csvHead: ["date", "type", "item", "status", "detail"], csvPrayer: "prayer", csvWitr: "witr", csvDeed: "good deed", csvNote: "note", csvExcused: "Excused day",
   csvPrayers: "prayers", csvFasts: "fasts", csvFile: "zad",
-  csvSunnah: "sunnah", csvReading: "reading", csvTasbih: "tasbīḥ", csvGoal: "goal", csvGoalNow: "goal target", csvRemember: "remembrance",
+  csvSunnah: "sunnah", csvReading: "reading", csvTasbih: "tasbīh", csvGoal: "goal", csvGoalNow: "goal target", csvRemember: "remembrance",
   csvOwed: "make-ups owed", csvPart: (a, b) => `${a} · ${b}`,
   jumuahLabel: "Jumuʿah", fri: "Fri", dayLabel: "Day", extra2: "extra 2 after",
   sunnahMuakkadahLine: "Emphasised. The Prophet ﷺ kept to these regularly. Always shown.",
@@ -1044,14 +1054,14 @@ export const SETTINGS_X = {
   perMonth: "/ month", fastsLabel: "Fasts", note: "Note",
   // Settings → Widgets (home-screen widgets, lock screen, the Android "Now" notification)
   widgetsHead: "Widgets",
-  showTimesOnly: "Show times only", showTimesOnlySub: "Hides what you've logged on widgets, the lock screen and the Now notification",
+  showTimesOnly: "Show times only", showTimesOnlySub: "Hides what you’ve logged on widgets, the lock screen and the Now notification",
   ongoingNow: "Now notification", ongoingNowSub: "A quiet notification with the current prayer and one-tap logging",
   lockDots: "Show logged dots on the lock screen", lockDotsSub: "Off: the lock screen shows prayer times only",
   tile: "Quick Settings button", tileSub: "Log the current prayer from the pull-down panel", tileAdd: "Add", tileAdded: "Added",
   tileSteps: "Swipe down twice, tap ✎ and drag in Log prayer.", tileStepsTitle: "Add the Quick Settings button",
-  notifDenied: "Notifications are off for Zad. Turn them on in your phone's settings.",
+  notifDenied: "Notifications are off for Zad. Turn them on in your phone’s settings.",
   // Settings → Appearance (Mode, Text size, Arabic text size; src/appearance.js) and the Zad Plus row
-  textSize: "Text size", textSizeNote: "Follows your phone's text size, and can go larger here.",
+  textSize: "Text size", textSizeNote: "Follows your phone’s text size, and can go larger here.",
   arSize: "Arabic text size", arSizeNote: "For the Qurʾān, adhkār and duʿās.",
   sizeSmaller: "Smaller", sizeLarger: "Larger", sizeOf: (n, m) => `Size ${n} of ${m}`,
   plusRow: "Zad Plus", plusRowSub: "Leaderboards, Circles, Family plan, mentoring",
@@ -1100,10 +1110,10 @@ export const UPDATE_NOTES = {
   title: "What’s new",
   lines: [
     "A floating tab bar, and smoother screens.",
-    "A tasbīḥ counter, with a home-screen widget.",
+    "A tasbīh counter, with a home-screen widget.",
     "Personal goals, and Mark as done for what you count on your own.",
     "Log Jumuʿah from the quick tile.",
-    "Ramadan mode: suḥūr and ifṭār times, and a fasts log.",
+    "Ramadan mode: suhūr and iftār times, and a fasts log.",
   ],
   cont: "Continue",
   row: "What’s new",
@@ -1136,7 +1146,7 @@ export const GUIDE = {
   preview: "Preview",
   previewAr: "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ", previewTr: "Subhanallahi wa bihamdihi", previewMn: "Glory be to Allah, and praise be to Him.",
   meaningTap: "Meaning is one tap away",
-  readLead: "This sets what the adhkār, durūd, Hizb and after-salah readers show. The Qurʾān reader never shows transliteration. You can still change each one with Aa.",
+  readLead: "This sets what the adhkār, durūd, Hizb and after-salāh readers show. The Qurʾān reader never shows transliteration. You can still change each one with Aa.",
   readSaved: a => `How you read: ${a}`,
 
   // tour
@@ -1145,11 +1155,11 @@ export const GUIDE = {
   statusT: "Every choice",
   statusP: ({ excused, sunnah }) => `<b>⋯</b> on the current prayer (or a long press on any prayer) has the rest: missed${excused ? ", excused" : ""}, and made up once its time has ended.${sunnah ? " The current prayer shows its sunnah prayers." : ""}`, // HTML
   deedsT: "Your good deeds", deedsP: "Tick off the good deeds you choose each day, under Good deeds in Today.",
-  progressT: "Progress", progressP: "See where you're steady and where to grow.",
+  progressT: "Progress", progressP: "See where you’re steady and where to grow.",
   calendarT: "Every day", calendarP: "The <b>calendar</b> shows every day, so you can fill in or fix a past prayer.", // HTML
   makeupsT: "Make-ups", makeupsP: "<b>Make-ups</b> is in Progress. It counts what you owe and helps you pray it back.", // HTML
   readT: "Read", readP: "Adhkār, Qurʾān, Hizb, durūd and more.",
-  finishT: "You're all set", finishP: "Small, consistent deeds are most beloved to Allah.",
+  finishT: "You’re all set", finishP: "Small, consistent deeds are most beloved to Allah.",
 
   // one-time tool tips (HTML)
   gotIt: "Got it",
@@ -1176,8 +1186,8 @@ export const GUIDE = {
     congregation: "Also counts as on time.",
     ontime: "Prayed within its time.",
     madeup: "Prayed late, before the next Fajr. It counts as prayed and is never added to your make-ups.",
-    missed: "Its time passed and it wasn't prayed. One is added to your make-ups.",
-    missedNoTab: "Its time passed and it wasn't prayed. It is counted as owed.",
+    missed: "Its time passed and it wasn’t prayed. One is added to your make-ups.",
+    missedNoTab: "Its time passed and it wasn’t prayed. It is counted as owed.",
     excused: "Hayd or nifās. Not missed, nothing is owed, and it is left out of your percentages.",
   },
   stNotLogged: "Not logged",
@@ -1241,7 +1251,7 @@ export const FEEDBACK = {
   thanksReply: "We’ll reply to the email you left.",
   sent: "Sent to the Zad team.", queued: "You’re offline. It will send when you’re back online.", mailNext: "Press Send in your email app to finish.",
   // item labels (shown to the user and stored as itemTitle)
-  kind: { ayah: "Āyah", hadith: "Hadith", dua: "Duʿā", seerah: "Sīrah", sunnah: "Sunnah", sahabi: "Companion", adhkar: "Adhkār", aftersalah: "After ṣalāh", durud: "Durūd", hizb: "Hizb", manzil: "Manzil", quran: "Qurʾān" },
+  kind: { ayah: "Āyah", hadith: "Hadīth", dua: "Duʿāʾ", seerah: "Sīrah", sunnah: "Sunnah", sahabi: "Companion", adhkar: "Adhkār", aftersalah: "After salāh", durud: "Durūd", hizb: "Hizb", manzil: "Manzil", quran: "Qurʾān" },
   fact: n => `fact ${n}`, page: n => `Page ${n}`,
   inDhikr: (n, total, t) => `In this dhikr: ${n} of ${total}${t ? `, ${t}` : ""}`,
   inItem: t => `In ${t}`,
@@ -1273,7 +1283,7 @@ export const GENDER = {
   // status sheet on excused prayers
   rememberAt: p => `At ${p} time`,
   remember: "Remembrance at prayer time",
-  rememberSub: "Make wuḍūʾ and sit in your prayer place for dhikr, for about the length of the prayer.",
+  rememberSub: "Make wudūʾ and sit in your prayer place for dhikr, for about the length of the prayer.",
   rememberNote: "Not a prayer and never counted as one.",
 };
 
@@ -1303,10 +1313,10 @@ export const PROVISIONS = {
   sunnah: "Sunnah and nafl prayers", deeds: "Good Deeds", makeups: "Make-ups completed",
   each: n => `${n} each`, upTo: n => `Up to ${n} a day`,
   deedsSub: n => `Hizb, al-Mulk, al-Kahf and the Manzil count too. Up to ${n} a day`,
-  excusedHead: "Excused days (hayḍ, nifās)",
+  excusedHead: "Excused days (hayd, nifās)",
   eachTime: "Each prayer time", eachTimeSub: "Not praying is obedience to Allah on these days.",
   remembrance: "Remembrance at prayer time",
-  remembranceSub: "Wuḍūʾ, then sitting in your prayer place for dhikr for about the length of the prayer. It keeps the habit of salah.",
+  remembranceSub: "Wudūʾ, then sitting in your prayer place for dhikr for about the length of the prayer. It keeps the habit of salāh.",
   neverDown: "Levels never go down.", neverDownSub: "A missed day takes nothing away.",
   limits: "Daily limits", limitsSub: "keep the focus on steady practice, not on piling up extras.",
   history: "Your whole history counts", historySub: ", from the day you started.",
@@ -1323,11 +1333,11 @@ export const PROVISIONS = {
   askSmall: "Your past days count too.",
   turnOn: "Turn on", howItWorks: "How it works",
   // P3b history result / P6 level-up
-  historyLead: (lv, n, since) => `Based on your history, you're at <b>Level ${lv}</b>, with <b>${n}</b> provisions from your logs since ${since}.`,
-  freshLead: lv => `You're at <b>Level ${lv}</b>. Provisions are gathered from what you log, starting today.`,
+  historyLead: (lv, n, since) => `Based on your history, you’re at <b>Level ${lv}</b>, with <b>${n}</b> provisions from your logs since ${since}.`,
+  freshLead: lv => `You’re at <b>Level ${lv}</b>. Provisions are gathered from what you log, starting today.`,
   toLevelTile: lv => `to Level ${lv}`,
   daysLogged: n => (n === 1 ? "day logged" : "days logged"),
-  levelUpLead: n => `You've gathered <b>${n}</b> provisions. May Allah accept them from you and keep you steady.`,
+  levelUpLead: n => `You’ve gathered <b>${n}</b> provisions. May Allah accept them from you and keep you steady.`,
   duaAr: "رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ",
   duaEn: "“Our Lord, accept this from us. You are the All-Hearing, the All-Knowing.”",
   duaSrc: "al-Baqarah 2:127",
@@ -1341,8 +1351,8 @@ export const PROVISIONS = {
   // P5 chip
   chipLabel: (lv, n, next) => `Level ${lv}, ${n} provisions to Level ${next}`,
   // P7 / P7b Tracker
-  dayTitle: dow => `${dow}'s provisions`,
-  todayTitle: "Today's provisions",
+  dayTitle: dow => `${dow}’s provisions`,
+  todayTitle: "Today’s provisions",
   dayLead: date => `${date} · from what you logged`,
   total: "Total",
   none: "Nothing logged on this day yet.",
@@ -1358,7 +1368,7 @@ export const PROVISIONS = {
 export const CONSENT = {
   // the block shown before every sign-in (HTML: <b> only, no user text). apple: Sign in with Apple is offered
   // (consent.js APPLE_READY); while it is hidden the text names Google only.
-  what: apple => `To back up and sync, Zad stores your <b>prayer log, good deeds, tasbīḥ, goals and notes, make-ups and fasts, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days and reasons for not fasting</b> on Google Firebase in the US, linked to your ${apple ? "Google or Apple" : "Google"} account. Only your account can open them in the app. You can export them at any time, or withdraw this consent and delete them with Settings → Privacy &amp; data → Delete account and data.`,
+  what: apple => `To back up and sync, Zad stores your <b>prayer log, good deeds, tasbīh, goals and notes, make-ups and fasts, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days and reasons for not fasting</b> on Google Firebase in the US, linked to your ${apple ? "Google or Apple" : "Google"} account. Only your account can open them in the app. You can export them at any time, or withdraw this consent and delete them with Settings → Privacy &amp; data → Delete account and data.`,
   policy: "Privacy policy", healthPolicy: "Health data policy", // healthPolicy: public/health-data.html (WA MHMDA)
   agree: "I agree that Zad may store this, including religious and health information",
   terms: "Signing in also means you accept the {terms}.", // {terms} becomes a link
@@ -1371,16 +1381,16 @@ export const CONSENT = {
   appleHidden: "your Apple ID (email hidden)",
   otherProvider: "This email already uses a different sign-in. Use the button you signed in with before.",
   // re-consent for signed-in users, shown when cloud.TERMS_VERSION changes. Bullets are for the launch change
-  // (tasbīḥ, goals, fasts): reVersion moves to the launch date together with cloud.TERMS_VERSION, on launch day.
+  // (tasbīh, goals, fasts): reVersion moves to the launch date together with cloud.TERMS_VERSION, on launch day.
   reVersion: "2026-11-15",
-  reTitle: "We've updated our privacy policy",
-  reLead: "Please have a look before your backup carries on. What's changed:",
+  reTitle: "We’ve updated our privacy policy",
+  reLead: "Please have a look before your backup carries on. What’s changed:",
   reBullets: [
-    "Your backup now also holds your tasbīḥ counts, goals and fasts.",
+    "Your backup now also holds your tasbīh counts, goals and fasts.",
     "What shows on the lock screen and widgets is explained, with how to hide it.",
-    "A missed fast's reason, like excused days, can be health information.",
+    "A missed fast’s reason, like excused days, can be health information.",
   ],
-  reWhat: acct => `Your backup holds your <b>prayer log, good deeds, tasbīḥ, goals and notes, make-ups and fasts, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days and reasons for not fasting</b>, linked to ${acct}. Only your account can open it in the app. You can export it at any time, or withdraw this consent and delete it with Settings → Privacy &amp; data → Delete account and data.`, // acct is escaped by the caller
+  reWhat: acct => `Your backup holds your <b>prayer log, good deeds, tasbīh, goals and notes, make-ups and fasts, settings</b> (including whether Zad is set up for a brother or sister) and (if you use them) <b>excused days and reasons for not fasting</b>, linked to ${acct}. Only your account can open it in the app. You can export it at any time, or withdraw this consent and delete it with Settings → Privacy &amp; data → Delete account and data.`, // acct is escaped by the caller
   reContinue: "Continue",
   reSignOut: "Sign out, keep data on this phone",
   reNote: "Signing out stops syncing. Your cloud copy stays until you delete it.",
@@ -1390,25 +1400,25 @@ export const CONSENT = {
   // crash reports: native-only onboarding step (option A)
   crashEyebrow: "One last thing",
   crashTitle: "Help us fix bugs?",
-  crashLead: "If Zad crashes or hits an error, it can send us a short technical report so we can fix it. It's up to you.",
-  crashSent: "What's sent", crashSentSub: "Phone model, app version and which part of the app went wrong",
+  crashLead: "If Zad crashes or hits an error, it can send us a short technical report so we can fix it. It’s up to you.",
+  crashSent: "What’s sent", crashSentSub: "Phone model, app version and which part of the app went wrong",
   crashNever: "Never sent", crashNeverSub: "Your name, account, location, prayers, deeds, notes or excused days",
   crashLater: "You can change this any time in Settings → Privacy & data → Send crash reports.",
   crashYes: "Yes, send crash reports", crashNo: "No thanks",
 };
 
 /* ---------- AGE: the store's age range (src/age.js, views/age-gate.js; phone apps only) ----------
-   Shown only when the store says the person is under 13, or 13-17 with a parent's approval pending or declined.
+   Shown only when the store says the person is under 13, or 13-17 with a parent’s approval pending or declined.
    Keep it short and kind: no ages asked, nothing to explain. */
 export const AGE = {
   childTitle: "Zad is for ages 13 and up",
   childBody: "Nothing on this phone has been deleted, and nothing is sent from it.",
   parentTitle: "A parent needs to approve Zad",
-  parentBody: { pending: "Ask a parent to approve Zad in Google Family Link.", declined: "A parent hasn't approved this version of Zad in Google Family Link." },
+  parentBody: { pending: "Ask a parent to approve Zad in Google Family Link.", declined: "A parent hasn’t approved this version of Zad in Google Family Link." },
   check: "Check again", checking: "Checking…", same: "Nothing has changed yet.",
   // under 13 and signed in to cloud backup (views/age-gate.js): delete it, with a confirm step
   deleteBackup: "Delete my cloud backup",
-  deleteConfirm: "Delete your cloud backup and Zad sign-in? This can't be undone. This phone's data stays.",
+  deleteConfirm: "Delete your cloud backup and Zad sign-in? This can’t be undone. This phone’s data stays.",
   deleteGo: "Delete", deleteCancel: "Cancel",
 };
 
@@ -1450,10 +1460,10 @@ export const HIJRI_UI = {
   adjustTitle: "Adjust by days", adjustNote: "Applies on top of the method above. Use it if your community started the month a day earlier or later.",
   srcCommittee: n => "From " + n, srcFallback: n => n + " has no decision for this month yet. Using the calculated date plus its last difference.", srcNone: n => "No data from " + n + " yet. Using the calculated date.",
   needSignIn: "Sign in (Settings → Cloud backup) to fetch the latest decisions. Saved decisions work offline.",
-  editorRow: "Update this month's start",
-  edTitle: "Update this month's start", edLead: "Pick the Gregorian date of the 1st of the month, as decided by the committee.",
-  edMonth: "Month", edDate: "Date of the 1st", edNote: "Note (optional)", edSaved: "Month start saved", edFailed: "Couldn't save. Check your connection.", edBad: "That date is more than 3 days from the calculated start. Check it.", edNeedDate: "Pick a date.",
-  edUnavailable: "This device can't work out today's Hijri date, so the month to update can't be chosen here.",
+  editorRow: "Update this month’s start",
+  edTitle: "Update this month’s start", edLead: "Pick the Gregorian date of the 1st of the month, as decided by the committee.",
+  edMonth: "Month", edDate: "Date of the 1st", edNote: "Note (optional)", edSaved: "Month start saved", edFailed: "Couldn’t save. Check your connection.", edBad: "That date is more than 3 days from the calculated start. Check it.", edNeedDate: "Pick a date.",
+  edUnavailable: "This device can’t work out today’s Hijri date, so the month to update can’t be chosen here.",
 };
 
 /* ---------- Read tab: chapters For today · Qurʾān · Adhkār (views/read.js, src/reading.js) ---------- */
@@ -1461,7 +1471,7 @@ export const READ = {
   chapters: { today: "For today", quran: "Qurʾān", adhkar: "Adhkār" },
   chaptersLabel: "Read chapters",
   // For today
-  todayTitle: "Today's reading",
+  todayTitle: "Today’s reading",
   doneWord: "done", doneOf: (n, m) => `${n} of ${m}`,
   item: {
     morning: "Morning adhkār", evening: "Evening adhkār", hizb: "Hizb al-Aʿzam", quran: "Qurʾān recitation",
@@ -1499,7 +1509,7 @@ export const READ = {
   laterHead: n => `Later today · ${n}`,
   doneHead: n => `Done · ${n}`,
   nothingNow: "Nothing due right now.",
-  allDone: "All of today's readings are done. Alhamdulillah.",
+  allDone: "All of today’s readings are done. Alhamdulillah.",
   dailyEmpty: "Choose the readings you keep each day.",
   chooseDaily: "Choose your daily readings",
   // the This week card at the top of For today and its sheet (This week · This month)
@@ -1529,7 +1539,7 @@ export const READ = {
   adhkarTitle: "Adhkār",
   morningSub: n => `${n} adhkār · from Fajr`,
   eveningSub: (n, p) => `${n} adhkār · from ${p}`,
-  afterSalah: "After ṣalāh", afterSalahSub: "After each fard",
+  afterSalah: "After salāh", afterSalahSub: "After each fard",
   hizbRowSub: m => `One manzil a day · today manzil ${m}`,
   durudRow: "Durūd", durudRowSub: "Forty durūd · at least on Friday",
   durudOf: (n, m) => `${n} of ${m} read`,
@@ -1562,8 +1572,8 @@ export const QGOAL = {
     const d = Number.isInteger(done) ? String(done) : done.toFixed(1);
     return `${d} of ${unitN(unit, target)} ${per === "week" ? "this week" : "today"}`;
   },
-  metToday: "Today's goal is met",
-  metWeek: "This week's goal is met",
+  metToday: "Today’s goal is met",
+  metWeek: "This week’s goal is met",
   planDone: "Khatm complete · Alhamdulillah",
   paused: "Your goal is paused on excused days",
   pausedShort: "Goal paused today",
@@ -1573,7 +1583,7 @@ export const QGOAL = {
   goalName: g => (g.type === "khatm" ? `Finish the Qurʾān${g.times === 2 ? " twice" : g.times === 3 ? " 3 times" : ""}` : `${unitN(g.type, g.n)} a ${g.per === "week" ? "week" : "day"}`),
   finishBy: d => `Finish by ${d}`,
   expected: d => `Expected finish ${d}`,
-  newPace: d => `At a gentle pace you'll finish ${d}`,
+  newPace: d => `At a gentle pace you’ll finish ${d}`,
   pagesLeft: n => `${n} ${n === 1 ? "page" : "pages"} to go`,
   planToday: n => `${n} ${n === 1 ? "page" : "pages"} today`,
   // the card in the Qurʾān chapter
@@ -1605,7 +1615,7 @@ export const QGOAL = {
   custom: "Custom",
   customDays: "Days",
   date: "Last day",
-  eid: d => `Before Eid al-Fiṭr · ${d}`,
+  eid: d => `Before Eid al-Fitr · ${d}`,
   from: "Start from",
   fromHere: p => `Where I am · page ${p}`,
   fromStart: "The beginning",
@@ -1617,7 +1627,7 @@ export const QGOAL = {
   ramadanTitle: "Start on 1 Ramadan, finish by Eid",
   ramadanStart: d => `Starts 1 Ramadan · ${d}`,
   ramadanEnd: d => `Finish by Eid · ${d}`,
-  ramadanNone: "The Hijri calendar isn't available on this phone, so Ramadan can't be worked out. Choose a date instead.",
+  ramadanNone: "The Hijri calendar isn’t available on this phone, so Ramadan can’t be worked out. Choose a date instead.",
   // the Ramadan preset: finish the Qurʾān once, twice or three times by Eid (quran-goal.KHATM_TIMES)
   timesLabel: "How many times?",
   timesN: n => (n === 1 ? "Once" : n === 2 ? "Twice" : `${n} times`),
@@ -1778,19 +1788,19 @@ const gShort = k => { const [y, m, d] = k.split("-").map(Number); return `${G_DA
 export const GOALS = {
   chapter: "Goals",
   daily: "Daily", weekly: "Weekly", newGoal: "New goal",
-  privacy: "Your goals aren’t shared with anyone.", // the owner's mockup line overstated privacy, which the privacy audit (C9, tests/privacy-fixes) bars: the backup is in the cloud
+  privacy: "Your goals aren’t shared with anyone.", // the owner’s mockup line overstated privacy, which the privacy audit (C9, tests/privacy-fixes) bars: the backup is in the cloud
   dayName: G_DAYS, monthName: G_MON, shortDate: gShort,
   // what a goal counts
-  tasbih: "Tasbīḥ",
+  tasbih: "Tasbīh",
   fivePrayers: "Five prayers",
   fiveGoal: lvl => (lvl === "cong" ? "Five prayers in congregation" : lvl === "prayed" ? "All five prayers" : "All five prayers on time"),
   prayerGoal: (p, lvl) => (lvl === "cong" ? `${p} in congregation` : lvl === "prayed" ? p : `${p} on time`),
   src: {
     sunnah: "Sunnah prayers", witr: "Witr", nafl: "Nafl prayer", quran: "Qurʾān", durud40: "The forty durūd", read: "A reading",
     adhkar: "Morning and evening adhkār", deed: "A good deed", durud: "Durūd", makeupPrayers: "Make-up prayers", makeupFasts: "Make-up fasts",
-    fast: "Fasts", mutalaah: "Muṭālaʿah", custom: "Custom goal",
+    fast: "Fasts", mutalaah: "Mutālaʿah", custom: "Custom goal",
   },
-  unit: { pages: "pages", juz: "juzʾ", min: "min", prayers: "prayers", sunnah: "sunnah", days: "days", nights: "nights", set: "set", sets: "sets" }, // set(s): Tasbīḥ Fāṭimah said whole (goals.TB_SETS)
+  unit: { pages: "pages", juz: "juzʾ", min: "min", prayers: "prayers", sunnah: "sunnah", days: "days", nights: "nights", set: "set", sets: "sets" }, // set(s): Tasbīh Fātimah said whole (goals.TB_SETS)
   // targets
   perDay: (n, u) => `${gN(n, u)} a day`,
   perWeek: (n, u) => `${gN(n, u || (n === 1 ? "time" : "times"))} a week`,
@@ -1809,8 +1819,8 @@ export const GOALS = {
   thisWeek: "This week",
   // where it was set (the Progress list)
   from: {
-    reader: "set in the reader", durud: "set in Durūd", tasbih: "set in Tasbīḥ", progress: "", suggest: "", manual: "you add it",
-    auto: { prayers: "from your prayer log", sunnah: "from your sunnah ticks", witr: "from your prayer log", nafl: "from your nafl ticks", quran: "counted in the reader", read: "from Read", adhkar: "from Read", deed: "from your good deeds", durud: "from the durūd count", tasbih: "from the Tasbīḥ counter", makeup: "from Make-ups" },
+    reader: "set in the reader", durud: "set in Durūd", tasbih: "set in Tasbīh", progress: "", suggest: "", manual: "you add it",
+    auto: { prayers: "from your prayer log", sunnah: "from your sunnah ticks", witr: "from your prayer log", nafl: "from your nafl ticks", quran: "counted in the reader", read: "from Read", adhkar: "from Read", deed: "from your good deeds", durud: "from the durūd count", tasbih: "from the Tasbīh counter", makeup: "from Make-ups" },
   },
   // the list
   calendar: "Calendar", calendarSub: "Met, exceeded and not met, day by day",
@@ -1860,10 +1870,10 @@ export const GOALS = {
     durud: ["Durūd", "A count a day"],
     durud40: ["The forty durūd", "Every Friday, or the days you choose"],
     adhkar: ["Morning and evening adhkār", "Daily"],
-    tasbih: ["Tasbīḥ", "A count a day"],
+    tasbih: ["Tasbīh", "A count a day"],
     reading: ["A reading", "Sūrat al-Mulk, al-Kahf, the Manzil …"],
     fast: ["Fasts", "Mondays and Thursdays, or any"],
-    mutalaah: ["Muṭālaʿah", "Study pages or minutes a day"],
+    mutalaah: ["Mutālaʿah", "Study pages or minutes a day"],
     makeup: ["Make-up prayers", "A day"],
     custom: ["Custom goal", "Any number and unit"],
   },
@@ -1877,8 +1887,8 @@ export const GOALS = {
     read: "Counted when you tick it in Read or finish it in the reader.",
     adhkar: "Counted when you tick them in Read or Good deeds.",
     deed: "Counted when you tick it in Good deeds.",
-    durud: "Counted from the durūd count in Good deeds and the Tasbīḥ counter.",
-    tasbih: "Counted by the Tasbīḥ counter.",
+    durud: "Counted from the durūd count in Good deeds and the Tasbīh counter.",
+    tasbih: "Counted by the Tasbīh counter.",
     makeup: "Counted from the make-ups you mark in Make-ups.",
     fast: "Tick it on Today’s Good deeds, or later from the calendar. A make-up fast counts too.",
     mutalaah: "Add your study on Today’s Good deeds, or later from the calendar.",
@@ -1987,18 +1997,18 @@ export const RAMADAN = {
   beginsTomorrow: "Ramadan begins tomorrow",
   mayBegin: name => `Ramadan may begin tomorrow. Zad will update when ${name} announces.`,
   eidTomorrow: "Eid is tomorrow",
-  mayEid: "Eid may be tomorrow. Zad will update when it's announced.",
+  mayEid: "Eid may be tomorrow. Zad will update when it’s announced.",
   committee: "the committee",
-  suhoorEnds: "Suḥūr ends",
-  iftar: "Ifṭār",
+  suhoorEnds: "Suhūr ends",
+  iftar: "Iftār",
   followMasjid: "Follow your local masjid if its times differ.",
   preview: "Preview",
   // today's fast
-  fastHead: "Today's fast",
+  fastHead: "Today’s fast",
   fasting: "Fasting today",
   fastedToday: "Fasted today",
   notFasting: "Not fasting",
-  didYou: "Did you complete today's fast?",
+  didYou: "Did you complete today’s fast?",
   fastedBtn: "Yes, fasted",
   why: { illness: "Illness", travel: "Travelling", hayd: "Hayd or nifās", other: "Another reason" },
   notFastingWhy: w => `Not fasting · ${w}`,
@@ -2023,17 +2033,17 @@ export const RAMADAN = {
   fastsKept: (n, of) => `${n} of ${of} fasts kept`,
   fastsSoFar: n => `${n} ${n === 1 ? "fast" : "fasts"} kept`,
   toMakeUp: n => `${n} to make up`,
-  tarawihNights: n => `Tarāwīḥ ${n} ${n === 1 ? "night" : "nights"}`,
+  tarawihNights: n => `Tarāwīh ${n} ${n === 1 ? "night" : "nights"}`,
   khatm: (read, of) => `Qurʾān ${read} of ${of} pages`,
   // Make-ups
   mkFrom: (n, y) => `${n} from Ramadan ${y}`,
   mkCard: n => `You have ${n} ${n === 1 ? "fast" : "fasts"} to make up from Ramadan.`,
   hide: "Hide",
-  // Ṣadaqat al-Fiṭr (the reminder's text is in the content module)
-  fitrTitle: "Ṣadaqat al-Fiṭr",
-  fitrGiven: "I've given it",
-  fitrDone: "Ṣadaqat al-Fiṭr given",
-  // the daily card ("Ramadan · Day 12 · Blessing in suḥūr")
+  // Sadaqat al-Fitr (the reminder's text is in the content module)
+  fitrTitle: "Sadaqat al-Fitr",
+  fitrGiven: "I’ve given it",
+  fitrDone: "Sadaqat al-Fitr given",
+  // the daily card ("Ramadan · Day 12 · Blessing in suhūr")
   cardKick: n => `Ramadan · Day ${n}`,
   oddKick: n => `Odd night · ${ordinal(n)} night`,
   eidCardKick: "Eid",
@@ -2044,29 +2054,29 @@ export const RAMADAN = {
   settingsRow: "Ramadan",
   settingsLead: "Shown from the middle of Shaʿbān until Eid.",
   mode: "Ramadan on Today",
-  modeSub: "Suḥūr and ifṭār times, and today's fast",
-  // the suḥūr margin (ramadan.js suhoorEnd): Fajr itself never changes
-  suhoorMargin: "Suḥūr margin",
-  suhoorMarginOff: "End suḥūr a few minutes before Fajr",
-  suhoorMarginOn: n => `Suḥūr ends ${n} min before Fajr`,
+  modeSub: "Suhūr and iftār times, and today’s fast",
+  // the suhūr margin (ramadan.js suhoorEnd): Fajr itself never changes
+  suhoorMargin: "Suhūr margin",
+  suhoorMarginOff: "End suhūr a few minutes before Fajr",
+  suhoorMarginOn: n => `Suhūr ends ${n} min before Fajr`,
   remindersHead: "Reminders",
-  suhoorAlert: "Suḥūr ends",
+  suhoorAlert: "Suhūr ends",
   suhoorAlertSub: "30 min before Fajr",
-  suhoorAlertSubMargin: "30 min before suḥūr ends",
-  iftarAlert: "Ifṭār",
+  suhoorAlertSubMargin: "30 min before suhūr ends",
+  iftarAlert: "Iftār",
   iftarAlertSub: "At Maghrib",
   oddNightsAlert: "Odd nights of the last ten",
   oddNightsAlertSub: "After ʿIshāʾ",
   // notifications (src/notify.js); plain words only, the content module may add a line when approved
-  nSuhoorTitle: t => `Suḥūr ends at ${t}`,
+  nSuhoorTitle: t => `Suhūr ends at ${t}`,
   nSuhoorBody: "Fajr begins in 30 minutes.",
-  nSuhoorBodyMargin: "Suḥūr ends in 30 minutes.",
-  nIftarTitle: "Ifṭār time",
-  nIftarBody: "It's Maghrib. Time to break your fast.",
+  nSuhoorBodyMargin: "Suhūr ends in 30 minutes.",
+  nIftarTitle: "Iftār time",
+  nIftarBody: "It’s Maghrib. Time to break your fast.",
   nOddTitle: n => `The ${ordinal(n)} night`,
   nOddBody: "One of the odd nights of the last ten.",
-  nFitrTitle: "Ṣadaqat al-Fiṭr",
-  eveningFastBody: "Log today's fast and prayers.",
+  nFitrTitle: "Sadaqat al-Fitr",
+  eveningFastBody: "Log today’s fast and prayers.",
   // the hidden preview (Settings → About: tap the version 5 times)
   previewRow: "Ramadan preview",
   previewSub: "This app run only",
@@ -2078,7 +2088,7 @@ export const RAMADAN = {
   previewDay: n => `Day ${n}`,
   previewValue: v => (v === "eid" ? "Eid" : v === 0 ? "Day before" : `Day ${v}`),
   previewUnlocked: "Ramadan preview is in About",
-  previewNone: "The Hijri calendar isn't available on this phone.",
+  previewNone: "The Hijri calendar isn’t available on this phone.",
 };
 
 /* ---------- cloud sync: the first sync of an account on this phone, save problems (src/cloud.js, src/app.js) ---------- */
@@ -2087,26 +2097,26 @@ export const SYNC_CHOICE = {
   // this phone and the backup both have make-ups, and they differ
   firstTitle: "Which make-ups?",
   firstBody: (backup, here) => `Your backup has ${n0(backup)} make-ups left; this phone has ${n0(here)}.`,
-  useBackup: "Use the backup", keepPhone: "Keep this phone's",
+  useBackup: "Use the backup", keepPhone: "Keep this phone’s",
   firstNote: "Days logged on either are kept.",
   // this phone holds another account's data
-  switchTitle: "Another account's data",
+  switchTitle: "Another account’s data",
   switchBody: "This phone has data from another account.",
-  fresh: "Start fresh from this account", add: "Add this phone's data", cancel: "Cancel",
-  freshNote: "Start fresh replaces this phone's data with this account's backup, after saving a copy to a file.",
+  fresh: "Start fresh from this account", add: "Add this phone’s data", cancel: "Cancel",
+  freshNote: "Start fresh replaces this phone’s data with this account’s backup, after saving a copy to a file.",
   // the copy saved before Start fresh (views/sync-choice.js keepCopy): one line saying where it is
   savedTitle: "Copy saved",
-  whereDocuments: name => `This phone's old data is in Documents › ${name}`,
-  whereFiles: name => `This phone's old data is in Files › On My iPhone › Zad › ${name}`,
-  whereExternal: name => `This phone's old data is in Android › data › com.zad.app › files › ${name}`,
-  whereApp: name => `This phone's old data is saved in Zad's storage as ${name}`,
-  whereDownload: name => `This phone's old data is in your downloads: ${name}`,
-  saveFailed: "Couldn't save a copy of this phone's data, so nothing was replaced.",
+  whereDocuments: name => `This phone’s old data is in Documents › ${name}`,
+  whereFiles: name => `This phone’s old data is in Files › On My iPhone › Zad › ${name}`,
+  whereExternal: name => `This phone’s old data is in Android › data › com.zad.app › files › ${name}`,
+  whereApp: name => `This phone’s old data is saved in Zad’s storage as ${name}`,
+  whereDownload: name => `This phone’s old data is in your downloads: ${name}`,
+  saveFailed: "Couldn’t save a copy of this phone’s data, so nothing was replaced.",
 };
 export const CLOUD_NOTE = {
-  deleted: "This account's backup was deleted. Signed out · data kept on this phone",
+  deleted: "This account’s backup was deleted. Signed out · data kept on this phone",
 };
 export const SAVE_WARN = {
-  text: "Couldn't save on this phone: storage is full.",
+  text: "Couldn’t save on this phone: storage is full.",
   backup: "Back up",
 };

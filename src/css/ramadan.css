@@ -40,11 +40,11 @@
 .zt-ram-eid{font:400 var(--t-title)/1.15 var(--serif);color:var(--accent-text);margin-top:4px}
 .zt-ram-sum{font-size:var(--t-foot);color:var(--mute);margin-top:4px;line-height:1.4}
 
-/* the close ✕ on a card (Ṣadaqat al-Fiṭr, the Make-ups card) */
+/* the close ✕ on a card (Sadaqat al-Fitr, the Make-ups card) */
 .zt-x{margin-left:auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--mute);background:var(--neutral);flex:none}
 .zt-x svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 
-/* Ṣadaqat al-Fiṭr (reviewed text only) */
+/* Sadaqat al-Fitr (reviewed text only) */
 .zt-fitr{margin-top:12px;padding:12px 16px 14px}
 .zt-fitr-t{font-size:var(--t-sub);color:var(--ink);line-height:1.45;margin:6px 0 10px}
 

@@ -2,7 +2,7 @@ import WidgetKit
 import SwiftUI
 import AppIntents
 
-// The tasbīḥ widgets (W4, design-review/mockups2/redesign/tasbih-beads 12-iphone-widgets; hidden names: 11):
+// The tasbīh widgets (W4, design-review/mockups2/redesign/tasbih-beads 12-iphone-widgets; hidden names: 11):
 // small = the bead ring with the count and a +1; medium = the ring, the dhikr and its place, ⇄, Undo and +1.
 // iOS 17+: the buttons are App Intents that count without opening Zad (TasbihActions in TasbihModel.swift queue the
 // tap; the app merges it on open). iOS 16: they open the counter (zad://tasbih).
@@ -78,7 +78,7 @@ struct TasbihProvider: TimelineProvider {
         completion(entry(Date()))
     }
 
-    /// One entry now and one when the tasbīḥ day changes (the Fajr that ends it: the counts start again). The app
+    /// One entry now and one when the tasbīh day changes (the Fajr that ends it: the counts start again). The app
     /// and the intents reload the timeline whenever the counts change.
     func getTimeline(in context: Context, completion: @escaping (Timeline<TasbihEntry>) -> Void) {
         let now = Date()
@@ -103,7 +103,7 @@ struct ZadTasbihWidget: Widget {
         StaticConfiguration(kind: TasbihActions.kind, provider: TasbihProvider()) { entry in
             TasbihWidgetView(entry: entry)
         }
-        .configurationDisplayName("Zad · Tasbīḥ")
+        .configurationDisplayName("Zad · Tasbīh")
         .description("Count with +1 without opening Zad.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .zadContentMarginsDisabled()
@@ -274,7 +274,7 @@ struct TasbihSmallView: View {
     }
 }
 
-/// Medium: the ring left; the place ("Tasbīḥ Fāṭimah · 1 of 3"), the dhikr and ⇄ on the right, Undo and +1 below.
+/// Medium: the ring left; the place ("Tasbīh Fātimah · 1 of 3"), the dhikr and ⇄ on the right, Undo and +1 below.
 struct TasbihMediumView: View {
     let m: TasbihModel
     let pal: Pal

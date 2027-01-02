@@ -1,11 +1,11 @@
 /*
  * Ramadan on screen (rules: src/ramadan.js; spec docs/plan/ramadan.md, local only). Nothing shows outside Ramadan,
  * except Settings → Ramadan from the middle of Shaʿbān (to set the reminders up before) and the hidden preview.
- * - Today (views/home.js): one calm card between the prayer in the arch and the list: "Ramadan · Day 12", Suḥūr ends
- *   and Ifṭār (today's Fajr and Maghrib from the user's own prayer times; the one due next outlined in gold), the
- *   countdown ("Ifṭār in 2 h 14 min", ticked with the hero's), and today's fast (Fasting today · Not fasting; after
+ * - Today (views/home.js): one calm card between the prayer in the arch and the list: "Ramadan · Day 12", Suhūr ends
+ *   and Iftār (today's Fajr and Maghrib from the user's own prayer times; the one due next outlined in gold), the
+ *   countdown ("Iftār in 2 h 14 min", ticked with the hero's), and today's fast (Fasting today · Not fasting; after
  *   Maghrib "Did you complete today's fast?"). After Maghrib the Hijri day has turned: "Ramadan · Night 13".
- *   On Eid day: "Eid Mubārak" and the month's summary. The reviewed text (daily card, duʿās, Ṣadaqat al-Fiṭr, Eid
+ *   On Eid day: "Eid Mubārak" and the month's summary. The reviewed text (daily card, duʿās, Sadaqat al-Fitr, Eid
  *   cards) comes only from src/ramadan-content.js, which shows nothing until the scholar approves it.
  * - The fast's sheet (today, or a day from the calendar): Fasted · Not fasting with a reason (illness, travel, hayd or
  *   nifās, another reason); each reason adds one make-up fast (store.setFast). The reason is private: it shows only
@@ -85,7 +85,7 @@ function fastRow(rn, key) {
 /** The two times: today's before Maghrib, the next day's after it (and on the last day of Shaʿbān). */
 function tiles(rn, now, cd) {
   const { phase } = rn;
-  if (phase === "evening" && !rn.night) return ""; // the night before Eid: no suḥūr
+  if (phase === "evening" && !rn.night) return ""; // the night before Eid: no suhūr
   const d = phase === "evening" || phase === "eve" ? addDays(now, 1) : now;
   const t = timesFor(d, S.settings);
   // the one due next: outlined in gold, with its countdown under the time ("in 2 h 14 min")
@@ -101,7 +101,7 @@ function eidCardHTML(now) {
     <p class="zt-ram-eid">${esc(R.eidMubarak)}</p>${bits.length ? `<p class="zt-ram-sum">${esc(bits.join(" · "))}</p>` : ""}</section>`;
 }
 /**
- * The card between the arch and the list (views/home.js leadHTML), and the Ṣadaqat al-Fiṭr reminder under it
+ * The card between the arch and the list (views/home.js leadHTML), and the Sadaqat al-Fitr reminder under it
  * (reviewed text only). "" outside Ramadan.
  */
 export function ramadanLead(now = NOW(), key = todayKey()) {
@@ -271,7 +271,7 @@ export function makeupsRamadanCard(now = NOW()) {
 /* ---------- Progress: the month so far ---------- */
 /**
  * Progress → Reflections, during Ramadan and in Shawwāl: "Ramadan 1448" · 12 of 29 fasts kept · 1 to make up ·
- * Tarāwīḥ 11 nights · Qurʾān 240 of 610 pages (a Ramadan plan of the Qurʾān goal). From the day log, nothing stored.
+ * Tarāwīh 11 nights · Qurʾān 240 of 610 pages (a Ramadan plan of the Qurʾān goal). From the day log, nothing stored.
  */
 export function ramadanSummaryCard(now = NOW()) {
   if (!ramadanOn(S)) return "";
@@ -297,7 +297,7 @@ A.rmSet = (k, v) => {
   else r[k] = typeof v === "boolean" ? v : !ramadanSettings(S)[k];
   commit();
 };
-/** The suḥūr margin: no argument switches it on (SUHOOR_MARGIN_ON) or off; 5 / 10 / 15 picks the minutes. */
+/** The suhūr margin: no argument switches it on (SUHOOR_MARGIN_ON) or off; 5 / 10 / 15 picks the minutes. */
 A.rmMargin = n => {
   const r = (S.settings.ramadan ||= {});
   r.suhoorMargin = SUHOOR_MARGINS.includes(n) ? n : ramadanSettings(S).suhoorMargin ? 0 : SUHOOR_MARGIN_ON;

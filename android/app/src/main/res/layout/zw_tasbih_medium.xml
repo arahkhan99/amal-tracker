@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tasbīḥ widget (W2, 4x2; RemoteViews): the bead ring with the count, the dhikr and its step, ⇄ (next dhikr), Undo and
+<!-- Tasbīh widget (W2, 4x2; RemoteViews): the bead ring with the count, the dhikr and its step, ⇄ (next dhikr), Undo and
      +1. Filled in by widget/TasbihUpdater.java; the ring is drawn as two white bitmaps tinted here, so it follows the
      light or dark theme with the card. The sample text doubles as the widget picker's preview. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/zw_tb_root" android:layout_width="match_parent" android:layout_height="match_parent"
@@ -22,9 +22,9 @@
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
                     <TextView android:id="@+id/zw_tb_kicker" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Tasbīḥ Fāṭimah · 1 of 3" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+                        android:text="Tasbīh Fātimah · 1 of 3" android:textColor="@color/zw_ink2" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
                     <TextView android:id="@+id/zw_tb_dhikr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFamily="serif"
-                        android:text="Subḥānallāh" android:textColor="@color/zw_ink" android:textSize="21sp" android:maxLines="2" android:ellipsize="end" />
+                        android:text="Subhānallāh" android:textColor="@color/zw_ink" android:textSize="21sp" android:maxLines="2" android:ellipsize="end" />
                 </LinearLayout>
                 <ImageView android:id="@+id/zw_tb_next" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="6dp" android:padding="8dp"
                     android:background="@drawable/zw_tb_round_bg" android:src="@drawable/zw_tb_ic_swap" android:contentDescription="Next dhikr" />

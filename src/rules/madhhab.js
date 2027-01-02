@@ -38,7 +38,7 @@ export const TIERS = {
  */
 const it = (id, prayer, when, rakahs, tier, extra = {}) => ({ id, prayer, when, rakahs, tier, ...extra });
 /*
- * Tarāwīḥ (Ramadan; docs/madhhab-rules.md "Tarāwīḥ", PROPOSED and awaiting the scholar, hence review: true for every
+ * Tarāwīh (Ramadan; docs/madhhab-rules.md "Tarāwīh", PROPOSED and awaiting the scholar, hence review: true for every
  * madhhab): after ʿIshāʾ and before Witr, on Ramadan nights only (ramadan: true; sunnahFor keeps it only with
  * opts.ramadanNight, set by store.sunnahOpts from src/ramadan.js). One chip, done or not done: it shows no rakʿah
  * count (noCount), so the app takes no side on 8 or 20; the 20 is for the tier sheet only. It stays out of the daily
@@ -169,7 +169,7 @@ export const isFriday = date => !!date && date.getDay() === 5;
  * The sunnah chips for one fard, in order (before → after).
  * opts: { date?: Date, jumuah?: boolean (default true: on Friday Dhuhr uses the Jumu'ah list),
  *         ghayr?: boolean (default true), nafl?: boolean (default false),
- *         ramadanNight?: boolean (default false: Tarāwīḥ only on a Ramadan night) }
+ *         ramadanNight?: boolean (default false: Tarāwīh only on a Ramadan night) }
  * Hidden tiers are filtered out. Witr is NOT in this list (see witrRule).
  */
 export function sunnahFor(madhhab, prayer, opts = {}) {

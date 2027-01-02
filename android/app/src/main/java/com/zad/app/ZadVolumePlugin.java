@@ -8,7 +8,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
- * Count with the volume buttons (1 Jan 2027): while the tasbīḥ counter is open (src/views/tools/tasbih.js
+ * Count with the volume buttons (1 Jan 2027): while the tasbīh counter is open (src/views/tools/tasbih.js
  * volumeKeys), each press of volume up or down is sent to the app as a "press" event ({ dir: "up" | "down" }) and
  * the volume doesn't change. Everywhere else the buttons set the volume as usual.
  * - enable({ on }): the counter opened / closed (or the setting "Count with volume buttons" switched).

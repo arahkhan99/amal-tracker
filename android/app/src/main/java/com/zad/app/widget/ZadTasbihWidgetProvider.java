@@ -5,8 +5,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 
 /**
- * The tasbīḥ widget (W2, 4x2; src/tasbih-widget.js). Registered in AndroidManifest.xml with res/xml/zw_tasbih_info.xml.
- * Any update goes through WidgetUpdater, which draws it (TasbihUpdater) and keeps the boundary tick (the tasbīḥ day
+ * The tasbīh widget (W2, 4x2; src/tasbih-widget.js). Registered in AndroidManifest.xml with res/xml/zw_tasbih_info.xml.
+ * Any update goes through WidgetUpdater, which draws it (TasbihUpdater) and keeps the boundary tick (the tasbīh day
  * turns at Fajr) running while it is placed.
  */
 public class ZadTasbihWidgetProvider extends AppWidgetProvider {

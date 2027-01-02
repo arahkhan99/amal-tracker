@@ -4,7 +4,7 @@
  * - logged(): a prayer was logged. On time / made up: a light tap; congregation: a firmer one; the fifth prayer of
  *   the day prayed: a gentle "success". Missed and Clear: nothing.
  * - tick() / done(): a dhikr counter step, and reaching its count. tick(true) is the Qibla lining up.
- * - twice(): the tasbīḥ counter's end of a round (src/views/tools/tasbih.js): two firm pulses, stronger than done(),
+ * - twice(): the tasbīh counter's end of a round (src/views/tools/tasbih.js): two firm pulses, stronger than done(),
  *   so a round's end can be felt without looking.
  * - marked(): a good deed, a sunnah or Witr chip ticked (views/home.js).
  * - press(): a long-press menu opened (src/ctx-menu.js).
@@ -46,7 +46,7 @@ export function logged(S, key, status) {
   else if (f === "light") impact("Light");
 }
 
-/** One step of a counter (adhkār, after-ṣalāh), or the Qibla lining up. */
+/** One step of a counter (adhkār, after-salāh), or the Qibla lining up. */
 export function tick(ms = 10) {
   if (isNative()) impact("Light"); else buzz(ms);
 }
@@ -62,7 +62,7 @@ export function marked() { impact("Light"); }
 /** A long-press menu opened (src/ctx-menu.js): one medium tap, as the phone's own menus. Silent on the web. */
 export function press() { impact("Medium"); }
 
-/** The end of a tasbīḥ round: two firm pulses. */
+/** The end of a tasbīh round: two firm pulses. */
 export function twice() {
   if (isNative()) { impact("Heavy"); setTimeout(() => impact("Heavy"), 150); } else buzz([45, 90, 45]);
 }

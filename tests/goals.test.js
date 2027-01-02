@@ -84,7 +84,7 @@ describe("sources: each counts from the log the app already keeps", () => {
     expect(res(S, adh, k(-1))).toMatchObject({ state: "short", v: 1, n: 2 });
     expect(res(S, sad, k(-1)).state).toBe("met");
     expect(res(S, dur, k(-1))).toMatchObject({ state: "short", v: 250 });
-    S.days[k(-1)].tb = { "three.durud": 320 }; // the Tasbīḥ counter's durūd: the higher counts, never both
+    S.days[k(-1)].tb = { "three.durud": 320 }; // the Tasbīh counter's durūd: the higher counts, never both
     expect(res(S, dur, k(-1))).toMatchObject({ state: "met", v: 320 });
   });
   it("Tasbīḥ goals are named as the counter names them; Tasbīḥ Fāṭimah counts whole sets", () => {
@@ -92,13 +92,13 @@ describe("sources: each counts from the log the app already keeps", () => {
     const tb = (unit, n = 100) => add(S, { src: "tasbih", p: { unit }, n, per: "day" });
     const fat = tb("fatimah.takbir", 3), kal = tb("three.kalimah"), dur = tb("three.durud"), ist = tb("three.istighfar");
     expect(GL.goalName(S, fat)).toBe(TB.PRESETS.find(p => p.id === "fatimah").name);
-    expect(GL.goalName(S, fat)).toBe("Tasbīḥ Fāṭimah");
+    expect(GL.goalName(S, fat)).toBe("Tasbīh Fātimah");
     expect([kal, dur, ist].map(g => GL.goalName(S, g))).toEqual(["Third kalimah", "Durūd", "Istighfār"]);
     const cid = TB.addCustom(S, { name: "My dhikr", target: 33, rounds: 3 }, "kz1");
     expect(GL.goalName(S, tb(cid, 99))).toBe("My dhikr");
     // one item for the set in the units a goal can count (the set-goal sheet's chips), by the set's name, in sets
     const units = GL.tasbihUnits(S);
-    expect(units.filter(u => u.unit.startsWith("fatimah."))).toEqual([{ unit: "fatimah.takbir", name: "Tasbīḥ Fāṭimah", target: 1, sets: true }]);
+    expect(units.filter(u => u.unit.startsWith("fatimah."))).toEqual([{ unit: "fatimah.takbir", name: "Tasbīh Fātimah", target: 1, sets: true }]);
     expect(GL.TB_SETS["fatimah.takbir"].per).toBe(34); // one set: its last step's count
     // whole sets only: two sets and a half-said third is 2 of 3 sets
     S.days[k(-1)] = { prayers: {}, amal: {}, note: "", tb: { "fatimah.subhan": 99, "fatimah.hamd": 80, "fatimah.takbir": 68 } };
@@ -358,7 +358,7 @@ describe("suggestions: a week of data, a little below the best, never stored", (
     expect(up).toMatchObject({ kind: "raise", yes: { n: 4 }, no: { n: 3 } });
     expect(down.kind).toBe("lower");
     expect(down.yes.n).toBeLessThan(60);
-    expect(down.text).toBe("Muṭālaʿah was short of 60 min most days this month.");
+    expect(down.text).toBe("Mutālaʿah was short of 60 min most days this month.");
     GD.changeGoal(S, t.id, { sg: "2026-12" }, TODAY);
     expect(GL.adjustments(S, NOWD).some(x => x.g.id === t.id)).toBe(false);
   });

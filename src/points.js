@@ -18,8 +18,8 @@
  * - Readings done in Read (Hizb, al-Mulk, al-Kahf, the Manzil; readsByDay) count as good deeds, one each a
  *   day, inside the same daily cap. Al-Mulk, al-Kahf and the Manzil are recitation, so they count nothing on
  *   an excused day (Read leaves them off that day's list too); the Hizb is duʿāʾ and still counts.
- * - Tasbīḥ sets finished in the counter (src/tasbih.js setsDone: Tasbīḥ Fāṭimah, each of the three tasbīḥāt at 100,
- *   Lā ilāha illallāh at 100, a custom tasbīḥ at target × rounds) count as good deeds, one each a day, inside the
+ * - Tasbīh sets finished in the counter (src/tasbih.js setsDone: Tasbīh Fātimah, each of the three tasbīhāt at 100,
+ *   Lā ilāha illallāh at 100, a custom tasbīh at target × rounds) count as good deeds, one each a day, inside the
  *   same daily cap, on excused days too (dhikr). Owner's decision of 31 Dec 2026, approved 1 Jan 2027 (no minimum
  *   amount). The Durūd step is the Durūd good deed: with the Durūd / Salawāt deed or a durūd reading the same day it
  *   adds nothing more (one good deed for durūd a day, owner 1 Jan 2027).
@@ -41,7 +41,7 @@ export const WEIGHTS = {
     fardOntimeHomeFull: 5,                 // "Prayer at home counts in full" (sisters): on time = 5
     excused: { base: 3, remembrance: 5 },  // approved by the scholar (Nov 2026): 3 per prayer time, 5 with remembrance at prayer time
     witr: { done: 2, madeup: 1, missed: 0 },
-    sunnah: { each: 1, cap: 10 },          // sunnah muʾakkadah, ghayr, nafl, Ḍuḥā, Tahajjud, ...
+    sunnah: { each: 1, cap: 10 },          // sunnah muʾakkadah, ghayr, nafl, Duhā, Tahajjud, ...
     deeds: { each: 1, cap: 10 },           // Good Deeds ticked done
     makeups: { each: 1, cap: 5 },          // make-up prayers and fasts completed that day
     fast: null,                            // Ramadan fasts: not counted until the scholar approves FAST_PROPOSAL
@@ -49,9 +49,9 @@ export const WEIGHTS = {
 };
 /**
  * Ramadan fasts (docs/plan/ramadan.md §9, a PROPOSAL awaiting the scholar): a fast kept 5, outside the sunnah and
- * good-deeds caps (a farḍ, like a prayer); not fasting with hayḍ / nifās 5 (as excused prayers: obeying Allah by not
+ * good-deeds caps (a fard, like a prayer); not fasting with hayd / nifās 5 (as excused prayers: obeying Allah by not
  * fasting); illness, travel or another reason 0 (never negative; the make-up fast earns the usual 1 later).
- * Tarāwīḥ needs nothing new: it is a sunnah chip (1, inside the sunnah cap). Once approved, a new weights version sets
+ * Tarāwīh needs nothing new: it is a sunnah chip (1, inside the sunnah cap). Once approved, a new weights version sets
  * fast: FAST_PROPOSAL (so the whole history is counted again the same way).
  */
 export const FAST_PROPOSAL = { fasted: 5, hayd: 5, illness: 0, travel: 0, other: 0 };
@@ -102,7 +102,7 @@ export function levelFor(total) {
  * Provisions for one day record: { total, parts: [{ id, kind, n, ... }] } (drives the day breakdown).
  * opts: { w (weights object, default CURRENT), homeFull (sisters' rule), makeups (completed that day),
  *         reads (readings done that day, from readsByDay: they join the good deeds and their cap),
- *         tasbih (tasbīḥ sets finished that day, from tasbih.setsDone: they join the good deeds and their cap too),
+ *         tasbih (tasbīh sets finished that day, from tasbih.setsDone: they join the good deeds and their cap too),
  *         madhhab (for sunnah item lookup, default Hanafi), started (for today: the prayers whose time has
  *         begun; an excused prayer not in it counts nothing yet. Omit for a past day: all have begun) }
  */
@@ -139,10 +139,10 @@ export function dayProvisions(day, { w = WEIGHTS[CURRENT], homeFull = false, mak
       parts.push({ id: "fast", kind: "fast", status: k, n: Math.max(0, w.fast[k] || 0) });
     }
   }
-  // good deeds, the nafl add-on, the readings (a day with only a reading may have no day record) and the tasbīḥ sets, one cap
+  // good deeds, the nafl add-on, the readings (a day with only a reading may have no day record) and the tasbīh sets, one cap
   const rd = countedReads(day, reads);
   // Durūd is one good deed a day whichever way it was done (owner, 1 Jan 2027): the Durūd / Salawāt deed, a durūd
-  // reading, or the tasbīḥ step "three.durud" at its amount. The step counts only when neither of the others does.
+  // reading, or the tasbīh step "three.durud" at its amount. The step counts only when neither of the others does.
   const durudElse = !!day?.amal?.salawat?.done || rd.includes("durud");
   const tb = Array.isArray(tasbih) ? [...new Set(tasbih)].filter(id => !(id === "three.durud" && durudElse)) : [];
   const deeds = Object.values(day?.amal || {}).filter(a => a?.done).length + rd.length + nafl.length + tb.length;

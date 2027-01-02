@@ -297,7 +297,7 @@ describe("Tarāwīḥ", () => {
     expect(sunnahFor("hanafi", "Isha").map(x => x.id)).not.toContain("tarawih");
     const on = sunnahFor("hanafi", "Isha", { ramadanNight: true }).map(x => x.id);
     expect(on).toEqual(["isha-b4", "isha-a2", "tarawih"]);
-    expect(chipLabel(itemById("tarawih", "hanafi"))).toBe("Tarāwīḥ");
+    expect(chipLabel(itemById("tarawih", "hanafi"))).toBe("Tarāwīh");
     for (const m of ["shafii", "hanbali", "maliki"]) expect(sunnahFor(m, "Isha", { ramadanNight: true }).some(x => x.id === "tarawih")).toBe(true);
   });
   it("follows the night: the eve has it, Eid eve doesn't; Ramadan mode Off hides it", () => {
@@ -419,7 +419,7 @@ describe("reminders (src/notify.js)", () => {
     const fajr = timesFor(new Date(2027, 1, 20), S.settings).Fajr, end = new Date(+fajr - 10 * 60000);
     expect(+s[0].at).toBe(+end - 30 * 60000);
     expect(s[0].title).toBe(RAMADAN.nSuhoorTitle(fmt12(end)));
-    expect(s[0].body).toBe(line("suhoorBody") || "Suḥūr ends in 30 minutes.");
+    expect(s[0].body).toBe(line("suhoorBody") || "Suhūr ends in 30 minutes.");
     // prayer times, the prayer reminders and their ids are exactly as without the margin
     expect(list.filter(n => n.id < 8000)).toEqual(before);
     expect(+timesFor(new Date(2027, 1, 20), S.settings).Fajr).toBe(+fajr);
@@ -436,7 +436,7 @@ describe("reminders (src/notify.js)", () => {
     const S = S0(); S.settings.evening = true;
     const now = new Date(2027, 2, 5, 12); // day 26
     const ev = planNotifications(S, now).find(n => n.id === 3000);
-    expect(ev.body).toBe("Log today's fast and prayers.");
+    expect(ev.body).toBe("Log today’s fast and prayers.");
     expect(planNotifications(S, now).some(n => n.id === RAMADAN_IDS.fitr)).toBe(false);
   });
 });

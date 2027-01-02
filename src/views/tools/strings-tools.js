@@ -12,7 +12,7 @@ export const TT = {
   tag: { daily: "Daily", today: "Today", friday: "Friday" },
   arName: { adhkar: "أذكار الصباح والمساء", hizb: "الحزب الأعظم", durud: "چہل درود شریف", quran: "القرآن الكريم", manzil: "منزل", afterSalah: "أذكار بعد الصلاة" },
   /* names for the hub, Settings rows and aria labels of the two Round 2 tools (until strings.js has them) */
-  toolName: { manzil: "Manzil", afterSalah: "After Salāh" },
+  toolName: { manzil: "Manzil", afterSalah: "After salāh" },
   toolSub: { manzil: "Protective āyāt · morning and evening", afterSalah: "Adhkār after each fard, with a tasbīh counter" },
 
   /* manzil */
@@ -28,7 +28,7 @@ export const TT = {
   mzTile: { due: "due", read: "read" },
 
   /* adhkar after salah */
-  asTitle: "After Salāh",
+  asTitle: "After salāh",
   asWhich: "Which prayer",
   asShort: { Fajr: "Fajr", Dhuhr: "Zuhr", Asr: "ʿAsr", Maghrib: "Maghrib", Isha: "ʿIshāʾ" },
   asAuto: (p, at) => `After ${p} · ${at}`,
@@ -60,7 +60,20 @@ export const TT = {
   autoChosen: "Chosen by you",
   adhkarProgress: (i, n, said, total) => `${i} of ${n} · ${said}/${total} said`,
   tapCard: "Tap anywhere on the card",
-  // a card said on one's own: "✓ Done" fills it at once (adhkār, after ṣalāh); Undo in the toast puts it back
+  // The cards' headings as shown (the owner's spelling style, 2 Jan 2027): the data (tools/data/adhkar.js) keeps its own
+  // plain headings. Keys are the data's heading with its apostrophes curled (views/tools/adhkar.js cardName); a
+  // heading not listed shows as the data has it, apostrophes curled.
+  cardName: {
+    "Istighfar": "Istighfār", "Tasbih with la hawla": "Tasbīh with lā hawla", "Tahlil": "Tahlīl", "Hasbiyallah": "Hasbiyallāh",
+    "Sayyid al-Istighfar": "Sayyid al-Istighfār", "Ayat al-Kursi + Ghafir 40:1–3": "Āyat al-Kursī + Ghāfir 40:1–3",
+    "Ayat al-Kursi": "Āyat al-Kursī", "Ghafir 40:1–3": "Ghāfir 40:1–3", "Sūrat al-Ikhlas": "Sūrat al-Ikhlās", "Sūrat an-Nas": "Sūrat an-Nās",
+    "Tasbih with affirmation of Allah’s power and knowledge": "Tasbīh with affirmation of Allah’s power and knowledge",
+    "Ta’awwudh + al-Hashr 59:22–24": "Taʿawwudh + al-Hashr 59:22–24", "Ta’awwudh": "Taʿawwudh",
+    "at-Tawbah 9:129 (part), al-A’raf 7:196": "at-Tawbah 9:129 (part), al-Aʿrāf 7:196",
+    "The supplication of Abu ad-Darda'": "The supplication of Abū ad-Dardāʾ", "Ar-Rum 30:17–19": "Ar-Rūm 30:17–19",
+    "Durood Sharif": "Durūd Sharīf",
+  },
+  // a card said on one's own: "✓ Done" fills it at once (adhkār, after salāh); Undo in the toast puts it back
   cardDone: "Done",
   cardDoneLabel: (title, n) => `Mark ${title} done, all ${n}`,
   cardFilled: (title, n) => `${title} · ${n} of ${n}`,
@@ -125,7 +138,7 @@ export const TT = {
   readThisWeek: n => `${n} of 7 manzils read this week`,
   khatmOnDone: "Khatm on completion",
   resume: n => `Resume Manzil ${n}`,
-  resumeDua: (i, n, t) => `Dua ${i} of ${n}${t ? " · " + t : ""}`,
+  resumeDua: (i, n, t) => `Duʿāʾ ${i} of ${n}${t ? " · " + t : ""}`,
   resumeBtn: "Resume",
   startManzil: n => `Read Manzil ${n}`,
   thisWeek: "This week",
@@ -138,15 +151,15 @@ export const TT = {
   manzilNote: "",
   khatms: "Khatms completed",
   khatmsSub: "One khatm = all 7 manzils in a week",
-  missedTitle: day => `${day}'s manzil is still here`,
-  missedBody: "Read it now, or carry on with today's.",
+  missedTitle: day => `${day}’s manzil is still here`,
+  missedBody: "Read it now, or carry on with today’s.",
   readMissed: n => `Read Manzil ${n}`,
-  readToday: n => `Today's Manzil ${n}`,
+  readToday: n => `Today’s Manzil ${n}`,
   manzil: n => `Manzil ${n}`,
-  readerSub: (day, i, n, left) => `${day} · dua ${i} of ${n} · ~${left} min left`,
+  readerSub: (day, i, n, left) => `${day} · duʿāʾ ${i} of ${n} · ~${left} min left`,
   pickedUp: "Picked up where you left off",
   startOfManzil: "Start of manzil",
-  finishManzil: "Finish today's manzil",
+  finishManzil: "Finish today’s manzil",
   finishOther: n => `Finish Manzil ${n}`,
   savedScroll: "Saved as you scroll",
   duaOf: (i, n) => `${i} of ${n}`,
@@ -174,7 +187,7 @@ export const TT = {
   // the reader's page look (7 Dec 2026): Light is the default whatever the app theme; Paper and Night are choices
   look: "Look", lookTitle: "Page look", lookLight: "Light", lookPaper: "Paper", lookNight: "Night",
   lookLightSub: "Ivory page, dark text", lookPaperSub: "Warm paper, easy for long reading", lookNightSub: "Dark page, soft text, for a dark room",
-  nightAsk: "It's late. Switch the page to Night?", nightAskBtn: "Night",
+  nightAsk: "It’s late. Switch the page to Night?", nightAskBtn: "Night",
   continuing: n => `Continuing from page ${n}`,
   mushafBtn: "Mushaf",
   pageOf: (n, m) => `Page ${n} of ${m}`,
@@ -195,15 +208,15 @@ export const TT = {
   manzilShort: n => `Manzil ${n}`,
   pageTrans: "Pickthall translation",
 
-  /* tasbīḥ counter (views/tools/tasbih.js, src/tasbih.js). Dhikr names only; the Arabic comes from tools/data. */
+  /* tasbīh counter (views/tools/tasbih.js, src/tasbih.js). Dhikr names only; the Arabic comes from tools/data. */
   tb: {
-    chip: "Tasbīḥ", kicker: "Tasbīḥ", adhkar: "Adhkār",
+    chip: "Tasbīh", kicker: "Tasbīh", adhkar: "Adhkār",
     presets: "Presets", yours: "Yours",
-    custom: "Custom tasbīḥ",
-    foot: "Completed sets count in today's good deeds.",
+    custom: "Custom tasbīh",
+    foot: "Completed sets count in today’s good deeds.",
     lead: n => (n ? `Today · ${n} ${n === 1 ? "set" : "sets"} done` : "Today · none yet"),
     done: shape => `${shape} · done`,
-    each: t => `${t} each`, // the three tasbīḥāt, all at one number: "100 each"
+    each: t => `${t} each`, // the three tasbīhāt, all at one number: "100 each"
     threeSub: (shape, d) => `${shape} · ${d} of 3`,
     threeDone: shape => `${shape} · done`,
     ofN: (n, t) => `${n} of ${t}`,
@@ -228,9 +241,9 @@ export const TT = {
     stepDone: name => `${name} done`,
     roundDone: (r, n) => `Round ${r} of ${n} done`,
     setDone: name => `${name} done`,
-    countsDeeds: "Counts in today's good deeds",
-    eachCounts: "Each one counts in today's good deeds",
-    alreadyCounted: "Already in today's good deeds",
+    countsDeeds: "Counts in today’s good deeds",
+    eachCounts: "Each one counts in today’s good deeds",
+    alreadyCounted: "Already in today’s good deeds",
     makeGoal: "Make it a daily goal",
     goalSoon: "Goals need Progress switched on in Settings",
     again: "Again", doneBtn: "Done",
@@ -238,7 +251,7 @@ export const TT = {
     undoBtn: (a, b) => `Undo · ${a} → ${b}`,
     undoLabel: "Undo one",
     undone: (a, b) => `Undone: ${a} → ${b}`,
-    locked: "Locked", holdUnlock: "Press and hold to unlock", lockedNote: "Taps don't count while locked",
+    locked: "Locked", holdUnlock: "Press and hold to unlock", lockedNote: "Taps don’t count while locked",
     lock: "Pocket lock", unlocked: "Unlocked",
     night: "Night", nightOff: "Leave Night",
     settings: "Counter settings",
@@ -254,18 +267,18 @@ export const TT = {
     volume: "Count with volume buttons", volumeSub: "While the counter is open, even locked",
     // the daily reminder (settings.tasbih.remind; notify.js tasbihReminders)
     remind: "Daily reminder", remindOff: "Off", remindTime: "Time",
-    remindFoot: "One “Tasbīḥ” notification a day. None on a day you’ve already done a set.",
+    remindFoot: "One “Tasbīh” notification a day. None on a day you’ve already done a set.",
     remindOn: "Turn on", remindStop: "Turn off",
     remindSaved: t => `Reminder set for ${t}`, remindGone: "Reminder off", remindBad: "Choose a time",
-    hideName: "Hide the dhikr name outside the app", hideNameSub: "Widgets and notifications show “Tasbīḥ 21/33”",
+    hideName: "Hide the dhikr name outside the app", hideNameSub: "Widgets and notifications show “Tasbīh 21/33”",
     notify: "Count from the notification", notifySub: "A quiet notification with +1 and Undo while you count",
     motionNote: "",
-    // how many times (the three tasbīḥāt and Lā ilāha illallāh; Tasbīḥ Fāṭimah is fixed)
+    // how many times (the three tasbīhāt and Lā ilāha illallāh; Tasbīh Fātimah is fixed)
     howMany: "How many times",
     howManyRow: (name, n) => `${name}, ${n} times`,
     amountType: "Or type a number", amountPh: "For example, 70",
     amountDefault: t => `Default ${t}`,
-    amountFoot: t => `Default ${t}. Today's count is kept.`,
+    amountFoot: t => `Default ${t}. Today’s count is kept.`,
     amountReset: t => `Reset to ${t}`,
     amountBad: "Type a whole number from 1 to 100,000",
     amountSaved: (name, n) => `${name}: ${n} times`,
@@ -290,17 +303,24 @@ export const TT = {
     rowDone: "Done", rowAdd: "Add",
     rowDoneLabel: name => `Mark ${name} done`,
     rowAddLabel: name => `Add a number to ${name}`,
-    // the custom tasbīḥ sheet
-    customTitle: "Custom tasbīḥ", editTitle: "Edit tasbīḥ",
+    // the custom tasbīh sheet
+    customTitle: "Custom tasbīh", editTitle: "Edit tasbīh",
     name: "Name", namePh: "For example, Istighfār after ʿIshāʾ",
     arabic: "Arabic", optional: "(optional)", arabicPh: "Type or paste the Arabic",
     target: "Target", targetType: "Or type a number", targetPh: "Any number, e.g. 70", targetLabel: "Target, typed",
     rounds: "Rounds", roundsSub: (t, r, all) => `${t} × ${r} = ${all} in all`,
     fewer: "One round fewer", more: "One round more",
     customFoot: "",
-    freeFoot: "With no target it is a free count: it never ends, so it doesn't count as a set.",
-    save: "Save", del: "Delete this tasbīḥ", deleted: name => `${name} deleted`, saved: name => `${name} saved`,
+    freeFoot: "With no target it is a free count: it never ends, so it doesn’t count as a set.",
+    save: "Save", del: "Delete this tasbīh", deleted: name => `${name} deleted`, saved: name => `${name} saved`,
     needName: "Give it a name first",
-    full: "That is as many custom tasbīḥāt as the app keeps.",
+    full: "That is as many custom tasbīhāt as the app keeps.",
   },
 };
+
+/** An adhkār card’s heading, or a part’s name, as shown (TT.cardName: the spelling style; the data keeps its own). */
+export function cardName(t) {
+  if (!t) return t;
+  const c = t.replace(/(?<=\p{L})'(?=\p{L})/gu, "’");
+  return TT.cardName[c] || c;
+}

@@ -121,7 +121,7 @@ describe("gender: remembrance at prayer time", () => {
   });
   it("wording mentions wuḍūʾ and the prayer place", () => {
     expect(GENDER.remember).toBe("Remembrance at prayer time");
-    expect(GENDER.rememberSub).toMatch(/wuḍūʾ/);
+    expect(GENDER.rememberSub).toMatch(/wudūʾ/);
     expect(GENDER.rememberSub).toMatch(/prayer place/);
   });
 });
@@ -144,7 +144,7 @@ describe("excusedSoFar (Home's End and Settings → brother share it)", () => {
   const settings = { ...store.defaultState(day).settings, location: { lat: 41.88, lng: -87.63, label: "Chicago", source: "city" } };
   const t = timesFor(day, settings);
   it("today's begun prayers, minus the one still open", () => {
-    expect(excusedSoFar(new Date(+t.Asr + 60000), settings)).toEqual(["Fajr", "Dhuhr"]); // ʿAṣr is open
+    expect(excusedSoFar(new Date(+t.Asr + 60000), settings)).toEqual(["Fajr", "Dhuhr"]); // ʿAsr is open
     expect(excusedSoFar(new Date(+t.Isha + 60000), settings)).toEqual(["Fajr", "Dhuhr", "Asr", "Maghrib"]);
   });
   it("between sunrise and Dhuhr nothing is open, so Fajr counts", () => {

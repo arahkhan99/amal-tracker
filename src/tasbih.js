@@ -1,7 +1,7 @@
 /*
- * Tasbīḥ counter: the model (31 Dec 2026). Design chosen by the owner from design-review/mockups2/redesign/
- * tasbih-layouts and tasbih-beads: entries E1 (a Tasbīḥ chip in Adhkār) + E2 (the carry-on card on Read → Adhkār),
- * counter L1 (bead ring, tap pad) with L4 (Night), bead styles B1 (simple dots) and B3 (wood misbaḥa).
+ * Tasbīh counter: the model (31 Dec 2026). Design chosen by the owner from design-review/mockups2/redesign/
+ * tasbih-layouts and tasbih-beads: entries E1 (a Tasbīh chip in Adhkār) + E2 (the carry-on card on Read → Adhkār),
+ * counter L1 (bead ring, tap pad) with L4 (Night), bead styles B1 (simple dots) and B3 (wood misbaha).
  * The views are views/tools/tasbih.js; Provisions count finished sets through setsDone (points.js); the cloud merge
  * joins two phones' counts with mergeTb (store.mergeCore). The widgets and the notification "+1" (src/tasbih-widget.js,
  * native ports of its model) count the same way, through a queue the app merges with addCount.
@@ -11,22 +11,22 @@
  *
  * ---------------------------------------------------------------------------------------------------------------
  * WHAT IS COUNTED
- *   A tasbīḥ ("def") is a list of steps said in order. Each step is one dhikr (a "unit"), said `target` times a round
+ *   A tasbīh ("def") is a list of steps said in order. Each step is one dhikr (a "unit"), said `target` times a round
  *   for `rounds` rounds (presets: one round). One pass through every step is a "set".
- *     fatimah  Tasbīḥ Fāṭimah      fatimah.subhan 33 → fatimah.hamd 33 → fatimah.takbir 34
- *     three    The three tasbīḥāt  three.kalimah 100 → three.durud 100 → three.istighfar 100
+ *     fatimah  Tasbīh Fātimah      fatimah.subhan 33 → fatimah.hamd 33 → fatimah.takbir 34
+ *     three    The three tasbīhāt  three.kalimah 100 → three.durud 100 → three.istighfar 100
  *     tahlil   Lā ilāha illallāh   tahlil 100
- *     c-<id>   a custom tasbīḥ     one step; target any whole number 1–100,000 (quick picks TARGETS 33 | 100 | 500 |
+ *     c-<id>   a custom tasbīh     one step; target any whole number 1–100,000 (quick picks TARGETS 33 | 100 | 500 |
  *                                  1000) or null (a free count, no end); rounds
- *   HOW MANY (settings.tasbih.amounts, 31 Dec 2026): each step of the three tasbīḥāt and Lā ilāha illallāh can be said
+ *   HOW MANY (settings.tasbih.amounts, 31 Dec 2026): each step of the three tasbīhāt and Lā ilāha illallāh can be said
  *   a chosen number of times instead of 100 (Durūd 300, Istighfār 70, Lā ilāha illallāh 1,000), step by step.
  *   PRESETS stays the defaults; presetDefs / defOf / allDefs hand out the presets with the chosen amounts applied,
  *   so the counter, the list, shape(), the widgets (their snapshot carries each step's target), goals and Provisions
- *   all follow. Tasbīḥ Fāṭimah is fixed (fixed: true) at 33 · 33 · 34: its number is the ḥadīth's, so no amount is
+ *   all follow. Tasbīh Fātimah is fixed (fixed: true) at 33 · 33 · 34: its number is the hadīth's, so no amount is
  *   offered for it and any stored one is dropped. Changing an amount keeps the counts (where the counter stands is
  *   worked out from them) and re-counts today only: each day keeps the amounts it was said at (day.tba, below), so a
  *   past day's Provisions never change with a later amount (owner, 1 Jan 2027: "if it changes something, then let's
- *   not change it"). The same for a custom tasbīḥ's changed target or rounds.
+ *   not change it"). The same for a custom tasbīh's changed target or rounds.
  *   The Arabic, transliteration and translation are not here: src/tools/data/tasbih.js, by unit.
  *
  * WHERE THE COUNTS LIVE (the day log, so they sync with it and stay small)
@@ -35,19 +35,19 @@
  *   S.days[key].tbu = ms                when tb last changed: tb's own clock for the merge (day.u moves too, so an
  *                                       older app version, which merges whole days by u, still takes the new counts).
  *   S.days[key].tba = { "<unit>": n | [n, rounds] }   the amounts in effect that day (1 Jan 2027), for the units in
- *                                       tb only: a preset step only when not its default (Durūd 300), a custom tasbīḥ
+ *                                       tb only: a preset step only when not its default (Durūd 300), a custom tasbīh
  *                                       always (n its target, [n, rounds] with rounds over 1, 0 a free count). Written
  *                                       with every count (addCount, from the settings of the moment) and when an
  *                                       amount changes while that day is today (stampAmounts). {} = every preset at
  *                                       its default. A day from before tba (no field) goes by the current settings.
- *                                       amountsOn / defsOn: a PAST day (before today's tasbīḥ day) by its tba; today
+ *                                       amountsOn / defsOn: a PAST day (before today's tasbīh day) by its tba; today
  *                                       and later by the settings.
- *   Counts add up over the day: a second Tasbīḥ Fāṭimah takes fatimah.subhan to 66, and so on. Where the counter is
+ *   Counts add up over the day: a second Tasbīh Fātimah takes fatimah.subhan to 66, and so on. Where the counter is
  *   (which step, how far) is worked out from the counts alone (positionOf), so the counter, the list, a widget and
  *   another phone all agree without a stored position. The only stored place is settings.tasbih.last.
  *
  * THE DAY A COUNT BELONGS TO: dayKey(S, now). The calendar day, except that before Fajr it is the day before: the
- *   rule of the night readings (reading.itemDayKey). The tasbīḥ after a late ʿIshāʾ stays with that evening, and a
+ *   rule of the night readings (reading.itemDayKey). The tasbīh after a late ʿIshāʾ stays with that evening, and a
  *   counter in use at midnight doesn't drop back to 0 half way through a round.
  *
  * MERGE (mergeTb, called by store.mergeCore for each day): tb has its own stamp (tbu). Of two copies of a day's tb,
@@ -64,21 +64,21 @@
  *   { custom: [{ id, name, ar?, target, rounds, goal?, del? }],  // del: deleted, kept (no text) so history still counts
  *     style: "dots" | "wood", night: bool, vibrate: "every" | "round" | "off", sound: bool, keepAwake: bool,
  *     amounts: { "<unit>": n },                                // how many: only AMOUNT_UNITS, only if not the default
- *     hideName: bool,                                          // widgets / notifications show "Tasbīḥ 21/33"
+ *     hideName: bool,                                          // widgets / notifications show "Tasbīh 21/33"
  *     notify: bool,                                            // Android: count from an ongoing notification
  *     volume: bool,                                            // count with the volume buttons while the counter is
  *                                                              // open (on unless switched off; the app only)
- *     remind: "HH:MM" | null,                                  // a daily "Tasbīḥ" reminder (src/notify.js, ids 8000+)
+ *     remind: "HH:MM" | null,                                  // a daily "Tasbīh" reminder (src/notify.js, ids 8000+)
  *     last: { id, step } | null }                              // the counter last used; step: a step chosen by hand
  *
  * PROVISIONS (setsDone; owner agreed 31 Dec 2026 and approved it on 1 Jan 2027, with no minimum amount: a step set to
  *   any number, even 1, counts once said that many times):
- *   a finished set is one good deed, inside the good deeds' daily cap (points.js, deeds cap 10): Tasbīḥ Fāṭimah = 1;
- *   each of the three tasbīḥāt = 1 each, once said its chosen number of times (100 unless changed: Durūd at 300 counts
- *   at 300, Istighfār at 70 at 70); Lā ilāha illallāh = 1 at its chosen number (100 unless changed); a custom tasbīḥ
+ *   a finished set is one good deed, inside the good deeds' daily cap (points.js, deeds cap 10): Tasbīh Fātimah = 1;
+ *   each of the three tasbīhāt = 1 each, once said its chosen number of times (100 unless changed: Durūd at 300 counts
+ *   at 300, Istighfār at 70 at 70); Lā ilāha illallāh = 1 at its chosen number (100 unless changed); a custom tasbīh
  *   = 1 once target × rounds is reached (a free count never counts). Partial counts don't count; the same set twice a
  *   day counts once. A past day counts at its own amounts (day.tba).
- *   Counts on excused days too (dhikr). The after-ṣalāh tasbīḥ stays in After ṣalāh and is not counted here.
+ *   Counts on excused days too (dhikr). The after-salāh tasbīh stays in After salāh and is not counted here.
  * ---------------------------------------------------------------------------------------------------------------
  */
 import { timesFor } from "./times.js";
@@ -86,12 +86,12 @@ import { dkey, addDays } from "./util.js";
 
 /** The presets, in list order. counts: "set" (the whole set is one good deed) or "step" (each step is one). */
 export const PRESETS = [
-  { id: "fatimah", name: "Tasbīḥ Fāṭimah", counts: "set", fixed: true, steps: [
-    { unit: "fatimah.subhan", name: "Subḥānallāh", target: 33, rounds: 1 },
+  { id: "fatimah", name: "Tasbīh Fātimah", counts: "set", fixed: true, steps: [
+    { unit: "fatimah.subhan", name: "Subhānallāh", target: 33, rounds: 1 },
     { unit: "fatimah.hamd", name: "Alhamdulillāh", target: 33, rounds: 1 },
     { unit: "fatimah.takbir", name: "Allāhu akbar", target: 34, rounds: 1 },
   ] },
-  { id: "three", name: "The three tasbīḥāt", counts: "step", steps: [
+  { id: "three", name: "The three tasbīhāt", counts: "step", steps: [
     { unit: "three.kalimah", name: "Third kalimah", target: 100, rounds: 1 },
     { unit: "three.durud", name: "Durūd", target: 100, rounds: 1 },
     { unit: "three.istighfar", name: "Istighfār", target: 100, rounds: 1 },
@@ -103,19 +103,19 @@ export const PRESETS = [
 export const PRESET_IDS = PRESETS.map(p => p.id);
 /** Every preset unit key. */
 export const PRESET_UNITS = PRESETS.flatMap(p => p.steps.map(s => s.unit));
-/** The quick picks for a custom tasbīḥ's target (null: no target, a free count); any whole number 1–MAX_AMOUNT too. */
+/** The quick picks for a custom tasbīh's target (null: no target, a free count); any whole number 1–MAX_AMOUNT too. */
 export const TARGETS = [33, 100, 500, 1000, null];
 export const MAX_ROUNDS = 99, MAX_CUSTOM = 30, NAME_MAX = 60, AR_MAX = 400, MAX_AMOUNT = 100000;
-/** The preset steps whose number can be chosen (settings.tasbih.amounts): all but Tasbīḥ Fāṭimah's. */
+/** The preset steps whose number can be chosen (settings.tasbih.amounts): all but Tasbīh Fātimah's. */
 export const AMOUNT_UNITS = PRESETS.filter(p => !p.fixed).flatMap(p => p.steps.map(s => s.unit));
 /** The quick picks on the How many sheet. */
 export const AMOUNT_PICKS = [33, 100, 300, 500, 1000];
-/** A preset step's own number (100; Tasbīḥ Fāṭimah's 33 / 34), or null for an unknown unit. */
+/** A preset step's own number (100; Tasbīh Fātimah's 33 / 34), or null for an unknown unit. */
 export const defaultAmount = unit => PRESETS.flatMap(p => p.steps).find(s => s.unit === unit)?.target ?? null;
 /** A whole number 1–MAX_AMOUNT, or null (anything else: a fraction, 0, a string, too big). */
 export const cleanAmount = v => (Number.isInteger(v) && v >= 1 && v <= MAX_AMOUNT ? v : null);
 /** The generic name widgets and notifications use when settings.tasbih.hideName is on. */
-export const GENERIC_NAME = "Tasbīḥ";
+export const GENERIC_NAME = "Tasbīh";
 
 /* ---------- settings ---------- */
 export const DEFAULT_SETTINGS = Object.freeze({ custom: [], amounts: Object.freeze({}), style: "dots", night: false, vibrate: "every", sound: false, keepAwake: true, hideName: false, notify: false, volume: true, remind: null, last: null });
@@ -171,11 +171,11 @@ export function setSettings(S, patch) {
   S.settings.tasbih = { ...extra, ...clean };
   return clean;
 }
-/** How many times a preset step is said: the chosen number, else its own (100; Tasbīḥ Fāṭimah's stay 33 / 34). */
+/** How many times a preset step is said: the chosen number, else its own (100; Tasbīh Fātimah's stay 33 / 34). */
 export const amountOf = (S, unit) => settingsOf(S).amounts[unit] ?? defaultAmount(unit);
 /**
  * Choose how many times a preset step (AMOUNT_UNITS) is said; n null (or the default) goes back to the default.
- * Today's counts stay. opts.key: today's tasbīḥ day, whose stored amounts (day.tba) follow the change; past days keep
+ * Today's counts stay. opts.key: today's tasbīh day, whose stored amounts (day.tba) follow the change; past days keep
  * theirs. Returns the number now in force, or null for a unit that can't be changed. Caller saves.
  */
 export function setAmount(S, unit, n, { key = null, now = Date.now() } = {}) {
@@ -242,7 +242,7 @@ export function amountsSig(S) {
   const st = settingsOf(S);
   return JSON.stringify([Object.entries(st.amounts), st.custom.map(c => [c.id, c.target, c.rounds])]);
 }
-/** Whether `key` is before today's tasbīḥ day (dayKey at `now`): a past day, which goes by its own amounts. */
+/** Whether `key` is before today's tasbīh day (dayKey at `now`): a past day, which goes by its own amounts. */
 export function isPastDay(S, key, now = new Date()) {
   const d = now instanceof Date ? now : new Date(now);
   return key < dkey(addDays(d, -1)) || key < dayKey(S, d);
@@ -268,7 +268,7 @@ function withAmounts(def, a) {
   return { ...def, steps: base.steps.map(s => ({ ...s, target: cleanAmount(a[s.unit]) || s.target })) };
 }
 /**
- * Tasbīḥ `id` as day `key` counts it: a past day at its own amounts (day.tba), today at the settings' (defOf). For
+ * Tasbīh `id` as day `key` counts it: a past day at its own amounts (day.tba), today at the settings' (defOf). For
  * positionOf / setsDone on another day than today. null if unknown.
  */
 export function defOn(S, id, key, now = new Date()) {
@@ -276,23 +276,23 @@ export function defOn(S, id, key, now = new Date()) {
   return def && withAmounts(def, amountsOn(S, key, now));
 }
 
-/* ---------- the tasbīḥāt ---------- */
-/** A custom tasbīḥ as a def (one step). */
+/* ---------- the tasbīhāt ---------- */
+/** A custom tasbīh as a def (one step). */
 export function customDef(c) {
   const id = `c-${c.id}`;
   return { id, name: c.name, ar: c.ar || null, custom: true, free: !c.target, goal: !!c.goal, del: !!c.del, counts: "set",
     steps: [{ unit: id, name: c.name, target: c.target || null, rounds: c.target ? c.rounds : 1 }] };
 }
-/** The custom tasbīḥāt still in use (not deleted), as defs. */
+/** The custom tasbīhāt still in use (not deleted), as defs. */
 export const customDefs = S => settingsOf(S).custom.filter(c => !c.del).map(customDef);
 /** The presets with the person's chosen amounts applied (copies where changed; PRESETS itself stays the defaults). */
 export function presetDefs(S) {
   const a = settingsOf(S).amounts;
   return PRESETS.map(p => (p.steps.some(s => a[s.unit]) ? { ...p, steps: p.steps.map(s => (a[s.unit] ? { ...s, target: a[s.unit] } : s)) } : p));
 }
-/** Every tasbīḥ the list shows: the presets (at their chosen amounts), then the person's own. */
+/** Every tasbīh the list shows: the presets (at their chosen amounts), then the person's own. */
 export const allDefs = S => [...presetDefs(S), ...customDefs(S)];
-/** A tasbīḥ by id ("fatimah", "c-k3f9"), deleted customs included (history); null if unknown. */
+/** A tasbīh by id ("fatimah", "c-k3f9"), deleted customs included (history); null if unknown. */
 export function defOf(S, id) {
   const p = presetDefs(S).find(x => x.id === id);
   if (p) return p;
@@ -357,11 +357,11 @@ export function addCount(S, unit, delta, key, now = Date.now()) {
 const laterStamp = (prev, now) => (Number(prev) > now ? Number(prev) + 1 : now);
 
 /**
- * Where a tasbīḥ stands, from the day's counts:
+ * Where a tasbīh stands, from the day's counts:
  * { sets (whole sets finished today), step (index now), n (count in this step), total (this step's target × rounds),
  *   target (a round), round (rounds finished in this step), rounds, inRound (count in this round), stepsDone
  *   (steps finished in the set under way), free }.
- * prefer: a step chosen by hand (the three tasbīḥāt can be said in any order); used while it isn't finished.
+ * prefer: a step chosen by hand (the three tasbīhāt can be said in any order); used while it isn't finished.
  */
 export function positionOf(def, counts = {}, prefer = null) {
   const c = def.steps.map(s => cleanCount(counts[s.unit]));
@@ -386,9 +386,9 @@ export function fraction(def, counts) {
 }
 
 /**
- * One tap on tasbīḥ `id` (the counter's pad; later a widget or the notification's "+1"): adds 1 to the unit of the
+ * One tap on tasbīh `id` (the counter's pad; later a widget or the notification's "+1"): adds 1 to the unit of the
  * step under way. opts: { key (default dayKey), now (ms), prefer (a step chosen by hand) }.
- * Returns { unit, count, before, after, event } or null (unknown tasbīḥ). event:
+ * Returns { unit, count, before, after, event } or null (unknown tasbīh). event:
  *   "tick" an ordinary bead · "round" a round of a step finished · "step" a step finished (the next one starts) ·
  *   "set" the whole set finished.
  */
@@ -408,7 +408,7 @@ export function tap(S, id, { key, now = Date.now(), prefer = null } = {}) {
   return { unit, count, before, after, event };
 }
 /**
- * Undo the last bead of tasbīḥ `id`: −1 on `unit` when given (the unit last tapped, if the caller knows it), else on
+ * Undo the last bead of tasbīh `id`: −1 on `unit` when given (the unit last tapped, if the caller knows it), else on
  * the step under way, else the step before it (a step just finished). Returns { unit, from, to } or null.
  */
 export function undo(S, id, { key, now = Date.now(), prefer = null, unit = null } = {}) {
@@ -431,7 +431,7 @@ export function undo(S, id, { key, now = Date.now(), prefer = null, unit = null 
 
 /* ---------- counted on one's own (no tapping) ---------- */
 /*
- * COUNTED ON YOUR OWN (1 Jan 2027, owner's request): a tasbīḥ said on a misbaḥa or the fingers can be put in without
+ * COUNTED ON YOUR OWN (1 Jan 2027, owner's request): a tasbīh said on a misbaha or the fingers can be put in without
  * a tap per bead. Three ways, all through addCount (so Provisions, goals, widgets, sync and the before-Fajr day rule
  * follow as for taps): markDone fills one step of the set under way to its number (target × rounds), markDone with
  * all fills every step (the whole set), addTo adds a typed number to one step (partial counts, a free count). Neither
@@ -449,7 +449,7 @@ function applyTo(S, def, key, now, want, before) {
   return { changes, before, after, set: after.sets > before.sets };
 }
 /**
- * Mark tasbīḥ `id` done without tapping. opts: { key, now, step (the step to fill; default the one under way, or
+ * Mark tasbīh `id` done without tapping. opts: { key, now, step (the step to fill; default the one under way, or
  * settings' hand-chosen step via prefer), prefer, all (every step: the whole set) }. Each step is brought up to the end
  * of the set under way ((sets + 1) × its number), never lowered. A free count has no end: null. Returns
  * { changes, before, after, set (a whole set was finished) } or null when nothing changed. Caller saves.
@@ -463,8 +463,8 @@ export function markDone(S, id, { key, now = Date.now(), step = null, prefer = n
   return applyTo(S, def, key, now, steps.map(s => [s.unit, Math.max(counts[s.unit] || 0, end(s))]), before);
 }
 /**
- * Add `n` (a whole number 1–MAX_AMOUNT, as typed) to one step of tasbīḥ `id`: opts.step, else the step under way. Works
- * for a free count too. Returns as markDone, or null (a bad number, an unknown tasbīḥ). Caller saves.
+ * Add `n` (a whole number 1–MAX_AMOUNT, as typed) to one step of tasbīh `id`: opts.step, else the step under way. Works
+ * for a free count too. Returns as markDone, or null (a bad number, an unknown tasbīh). Caller saves.
  */
 export function addTo(S, id, n, { key, now = Date.now(), step = null, prefer = null } = {}) {
   const def = defOf(S, id), v = cleanAmount(n); if (!def || !v) return null;
@@ -484,7 +484,7 @@ export function restoreCounts(S, changes, { key, now = Date.now() } = {}) {
 /* ---------- Provisions ---------- */
 /**
  * The finished sets that count as good deeds on day `key` (see the header), each at most once: "fatimah",
- * "three.kalimah", "three.durud", "three.istighfar", "tahlil", "c-<id>". Deleted custom tasbīḥāt still count on the
+ * "three.kalimah", "three.durud", "three.istighfar", "tahlil", "c-<id>". Deleted custom tasbīhāt still count on the
  * days they were said. A past day counts at its own amounts (day.tba: amountsOn), today at the settings'. `now`: for
  * which day is today (default the clock). Pure otherwise.
  */
@@ -505,7 +505,7 @@ export function setsDone(S, key, now = new Date()) {
   return out;
 }
 
-/** The name of a setsDone id: "Tasbīḥ Fāṭimah", "Durūd" (a step of the three tasbīḥāt), a custom tasbīḥ's name. */
+/** The name of a setsDone id: "Tasbīh Fātimah", "Durūd" (a step of the three tasbīhāt), a custom tasbīh's name. */
 export function doneName(S, id) {
   const p = PRESETS.find(x => x.id === id);
   if (p) return p.name;
@@ -550,9 +550,9 @@ export function mergeTb(a, b) {
 export const tbChanged = (d, m) => !!m && (canon(m.tb) !== canon(isObj(d?.tb) ? d.tb : null) || m.tbu !== (Number(d?.tbu) || 0)
   || !!m.tba !== !!tbaOf(d) || canon(m.tba) !== canon(tbaOf(d)));
 
-/* ---------- custom tasbīḥāt ---------- */
+/* ---------- custom tasbīhāt ---------- */
 const newId = () => (Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).replace(/[^a-z0-9]/g, "");
-/** Add a custom tasbīḥ; returns its def id ("c-…"), or null when the list is full. Caller saves. */
+/** Add a custom tasbīh; returns its def id ("c-…"), or null when the list is full. Caller saves. */
 export function addCustom(S, { name, ar, target, rounds, goal } = {}, id = newId()) {
   const st = settingsOf(S);
   if (st.custom.filter(c => !c.del).length >= MAX_CUSTOM) return null;
@@ -562,7 +562,7 @@ export function addCustom(S, { name, ar, target, rounds, goal } = {}, id = newId
   return `c-${c.id}`;
 }
 /**
- * Change a custom tasbīḥ (by def id). A changed target or rounds re-counts today only (opts.key: today's tasbīḥ day,
+ * Change a custom tasbīh (by def id). A changed target or rounds re-counts today only (opts.key: today's tasbīh day,
  * whose stored amounts follow, as setAmount); past days keep the amounts they were said at (day.tba).
  */
 export function updateCustom(S, defId, patch, { key = null, now = Date.now() } = {}) {
@@ -573,7 +573,7 @@ export function updateCustom(S, defId, patch, { key = null, now = Date.now() } =
   if (key) stampAmounts(S, key, now);
   return custom.some(c => `c-${c.id}` === defId);
 }
-/** Delete a custom tasbīḥ: hidden everywhere, kept (name, target, rounds) so the days it was said still count. */
+/** Delete a custom tasbīh: hidden everywhere, kept (name, target, rounds) so the days it was said still count. */
 export function deleteCustom(S, defId) {
   const st = settingsOf(S);
   const last = st.last?.id === defId ? null : st.last;
@@ -581,7 +581,7 @@ export function deleteCustom(S, defId) {
 }
 
 /* ---------- the place, and what a widget shows ---------- */
-/** The tasbīḥ to carry on with: settings.tasbih.last if it still exists, else Tasbīḥ Fāṭimah. */
+/** The tasbīh to carry on with: settings.tasbih.last if it still exists, else Tasbīh Fātimah. */
 export function lastOf(S) {
   const l = settingsOf(S).last, def = l && defOf(S, l.id);
   return def && !def.del ? { id: def.id, step: l.step } : { id: "fatimah", step: null, none: !l };

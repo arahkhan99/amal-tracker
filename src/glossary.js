@@ -25,7 +25,7 @@ export const GLOSSARY = {
   adhkar: { term: "Adhkār", ar: "أذكار", meaning: "Words of remembrance of Allah from the Qurʾān and Sunnah, such as the set read each morning and evening.", draft: false },
   durud: { term: "Durūd", ar: "درود", meaning: "Sending blessings and peace on the Prophet ﷺ (salawāt). Encouraged daily, and especially on Friday.", draft: false },
   salawat: { term: "Salawāt", ar: "صلوات", meaning: "Blessings on the Prophet ﷺ, the same act as durūd. Count as many as you like.", draft: false },
-  hizb: { term: "Hizb al-Aʿzam", ar: "الحزب الأعظم", meaning: "A collection of duʿāʾs from the Qurʾān and hadith by Mulla ʿAli al-Qari, divided into 7 daily portions (manzils), starting on Saturday.", draft: false },
+  hizb: { term: "Hizb al-Aʿzam", ar: "الحزب الأعظم", meaning: "A collection of duʿāʾs from the Qurʾān and hadith by Mulla ʿAlī al-Qārī, divided into 7 daily portions (manzils), starting on Saturday.", draft: false },
   manzil: { term: "Manzil", ar: "منزل", meaning: "A daily portion of a longer reading. The Hizb al-Aʿzam has 7, one for each day of the week.", draft: false },
   para: { term: "Juzʾ / para", ar: "جزء / پاره", meaning: "One of the 30 equal parts of the Qurʾān. Zad calls it a juzʾ; with IndoPak mushafs it is often called a para.", draft: false },
   mushaf: { term: "Mushaf", ar: "مصحف", meaning: "A printed copy of the Qurʾān. Its script and page layout differ by style, such as 15-line IndoPak or Uthmani.", draft: false },
@@ -35,7 +35,7 @@ export const GLOSSARY = {
   rakah: { term: "Rakʿah", ar: "ركعة", meaning: "One unit of prayer: standing, bowing and two prostrations. A prayer is counted in rakʿahs, such as 2 before Fajr.", draft: false },
   zad: { term: "Zād", ar: "زاد", meaning: "Provision for a journey. The Qurʾān says the best provision is taqwā (2:197).", draft: false },
   dua: { term: "Duʿāʾ", ar: "دعاء", meaning: "Calling on Allah: asking Him for anything, in any language, at any time.", draft: false },
-  istighfar: { term: "Istighfār", ar: "استغفار", meaning: "Seeking Allah's forgiveness, for example by saying \"Astaghfirullah\".", draft: false },
+  istighfar: { term: "Istighfār", ar: "استغفار", meaning: "Seeking Allah’s forgiveness, for example by saying \"Astaghfirullah\".", draft: false },
   sadaqah: { term: "Sadaqah", ar: "صدقة", meaning: "Voluntary charity of any kind or amount, even a smile or a kind word.", draft: false },
 };
 

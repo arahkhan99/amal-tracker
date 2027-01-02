@@ -25,7 +25,7 @@ export function itemId(kind, id, sub) {
 /**
  * The Qurʾān page being reported: { id, kind, page, short, title }. On a tablet's two-page spread the sheet
  * lets the user pick which of the two pages (views/feedback.js), and this is built again for that page.
- * opts: { surah (the name on screen), mushafLabel (the muṣḥaf's name) }
+ * opts: { surah (the name on screen), mushafLabel (the mushaf's name) }
  */
 export function quranItem(mushaf, page, { surah = "", mushafLabel = "" } = {}) {
   const short = `${F.kind.quran} · ${F.page(page)}`;

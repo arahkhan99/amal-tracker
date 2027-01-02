@@ -1,4 +1,4 @@
-/* Tasbīḥ counter (views/tools/tasbih.js; mockups design-review/mockups2/redesign/tasbih-layouts + tasbih-beads):
+/* Tasbīh counter (views/tools/tasbih.js; mockups design-review/mockups2/redesign/tasbih-layouts + tasbih-beads):
    the list and carry-on card (E1, E2), the counter (L1) and Night (L4), the bead styles (B1 dots, B3 wood), the
    round-end / set-done / lock / undo states, and its three sheets. Theme tokens only (css/theme.css), light and dark;
    motion only where it helps and none with Reduce motion. */
@@ -198,7 +198,7 @@
   .tb-hold.holding .pr{transition:none}
 }
 
-/* ---------- sheets: Change dhikr, Counter, Custom tasbīḥ ---------- */
+/* ---------- sheets: Change dhikr, Counter, Custom tasbīh ---------- */
 .tb-sh .tb-lsec{display:block;font-size:var(--t-foot);font-weight:600;color:var(--mute);margin:20px 16px 8px}
 .tb-sh .tb-lsec span{font-weight:400}
 .tb-sh .z-lhd + .tb-lsec{margin-top:16px}

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Goals widget, medium (4x2; RemoteViews): "Goals · 2 of 5 done" and up to six of today's goals in two columns (one
-     column for three or fewer), each with its ring (a ProgressBar drawn by zw_gl_ring) or its met / exceeded mark, its
+     column of three for three or fewer, or when a goal is entered by hand: its +1 / ✓ leaves no room for a second column), each with its ring (a ProgressBar drawn by zw_gl_ring) or its met / exceeded mark, its
      name and its amount, and a +1 / ✓ (zw_gl_btn) on a goal entered by hand (GoalsActionReceiver). A row opens that goal,
      the rest Progress → Goals. Filled in by widget/GoalsUpdater.java; six identical slots zw_gl_row0..5. The sample text doubles as the widget picker's preview. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/zw_gl_root" android:layout_width="match_parent" android:layout_height="match_parent"

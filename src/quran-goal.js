@@ -9,7 +9,7 @@
  *   { type: "khatm", mushaf, total, start, startKey, endKey?, days? }                 "Finish the Qurʾān"
  *     start: the first page still to read (1 = from the beginning, or the reader's page then); days: "in N days"
  *     (the end moves later by the excused days in the plan, the goal pauses), endKey: "by a date" (fixed).
- *     ramadan: true for "Start on 1 Ramaḍān, finish by Eid" (ramadanRange); until startKey it is scheduled.
+ *     ramadan: true for "Start on 1 Ramadan, finish by Eid" (ramadanRange); until startKey it is scheduled.
  *     times: 2 or 3 for the Ramadan preset's "twice" / "three times" by Eid (khatmPages; absent = once).
  *
  * What was read, per day in the day log (day.quran; it syncs with the day, and mergeQuranDay joins two copies):
@@ -180,7 +180,7 @@ const keysFrom = (a, b) => { const out = []; for (let d = parseKey(a); dkey(d) <
 export function planStatus(S, g, now = new Date()) {
   const today = dkey(now);
   const total = g.total || pagesIn(g.mushaf), toRead = khatmPages(g);
-  // a plan that starts later (a Ramaḍān plan before 1 Ramaḍān): scheduled, nothing to read yet, nothing counted
+  // a plan that starts later (a Ramadan plan before 1 Ramadan): scheduled, nothing to read yet, nothing counted
   if (g.startKey > today) {
     const endKey = g.endKey || dkey(addDays(parseKey(g.startKey), Math.max(1, g.days || 30) - 1));
     const planned = Math.max(1, g.days || keysFrom(g.startKey, endKey < g.startKey ? g.startKey : endKey).length);
@@ -259,7 +259,7 @@ export function readingSeries(S, from, to) {
   return out;
 }
 
-/** The day before the next 1 Shawwāl (Eid al-Fiṭr) from `now`, via hijriParts; "" if the calendar isn't there. */
+/** The day before the next 1 Shawwāl (Eid al-Fitr) from `now`, via hijriParts; "" if the calendar isn't there. */
 export function eidEve(now, hijriParts) {
   try {
     for (let i = 1; i < 400; i++) {
@@ -271,9 +271,9 @@ export function eidEve(now, hijriParts) {
 }
 
 /**
- * "Start on 1 Ramaḍān, finish by Eid" (19 Nov 2026): { startKey, endKey } of the Ramaḍān holding `now`, or of the
+ * "Start on 1 Ramadan, finish by Eid" (19 Nov 2026): { startKey, endKey } of the Ramadan holding `now`, or of the
  * next one, from the Hijri calendar (hijriParts: the user's method, committee and adjustment apply). startKey is
- * 1 Ramaḍān, endKey the day before 1 Shawwāl (Eid al-Fiṭr). Null when the Hijri calendar isn't there.
+ * 1 Ramadan, endKey the day before 1 Shawwāl (Eid al-Fitr). Null when the Hijri calendar isn't there.
  */
 export function ramadanRange(now, hijriParts) {
   try {
@@ -282,12 +282,12 @@ export function ramadanRange(now, hijriParts) {
     if (p?.m === 9) start = addDays(now, -(p.d - 1));
     else for (let i = 1; i < 400 && !start; i++) { const d = addDays(now, i), x = hijriParts(d); if (x?.m === 9 && x.d === 1) start = d; }
     if (!start) return null;
-    const end = eidEve(addDays(start, 27), hijriParts); // Ramaḍān has 29 or 30 days: look from day 29 on
+    const end = eidEve(addDays(start, 27), hijriParts); // Ramadan has 29 or 30 days: look from day 29 on
     return end ? { startKey: dkey(start), endKey: end } : null;
   } catch (e) { return null; }
 }
 /**
- * A "Finish the Qurʾān" plan over Ramaḍān (ramadanRange): scheduled until 1 Ramaḍān, then a plan by a date.
+ * A "Finish the Qurʾān" plan over Ramadan (ramadanRange): scheduled until 1 Ramadan, then a plan by a date.
  * times: the Ramadan preset's 1, 2 or 3 khatms by Eid (kept on the goal only when more than one).
  */
 export function ramadanGoal({ mushaf = "indopak15", total = pagesIn(mushaf), start = 1, range, times = 1 }) {

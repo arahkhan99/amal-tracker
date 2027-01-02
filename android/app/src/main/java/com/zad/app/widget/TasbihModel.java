@@ -15,7 +15,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * The tasbīḥ +1 outside the app: a line-by-line port of src/tasbih-widget.js (tbState, tasbihWidgetModel, tbTapEntry,
+ * The tasbīh +1 outside the app: a line-by-line port of src/tasbih-widget.js (tbState, tasbihWidgetModel, tbTapEntry,
  * tbUndoEntry, tbSwitchEntry, tbRing) and of positionOf in src/tasbih.js. tests/tasbih-widget.test.js specifies them.
  * It reads snapshot.tasbih (the app writes it with the prayer snapshot) and lays the unmerged queue
  * (WidgetStore "tasbihQueue") over it, so a +1 shows at once without the app.
@@ -57,7 +57,7 @@ final class TasbihModel {
 
     static final Map<String, String> DEFAULT_LABELS = new HashMap<>();
     static {
-        DEFAULT_LABELS.put("generic", "Tasbīḥ");
+        DEFAULT_LABELS.put("generic", "Tasbīh");
         DEFAULT_LABELS.put("of", "of {t}");
         DEFAULT_LABELS.put("ofRound", "of {t} · round {r} of {rs}");
         DEFAULT_LABELS.put("counted", "counted");
@@ -112,7 +112,7 @@ final class TasbihModel {
                     d.steps.add(x);
                 }
                 if (d.id.isEmpty() || d.steps.isEmpty()) continue;
-                // A step without a positive target: the whole tasbīḥ counts freely on its first step (as the app sends it
+                // A step without a positive target: the whole tasbīh counts freely on its first step (as the app sends it
                 // and iOS reads it), not dropped
                 if (!d.free) for (Step x : d.steps) if (x.target <= 0) d.free = true;
                 s.defs.add(d);
@@ -182,7 +182,7 @@ final class TasbihModel {
         return !unit.isEmpty() && unit.length() <= 40 && (delta == 1 || delta == -1) && e.optString("day", "").matches("\\d{4}-\\d{2}-\\d{2}");
     }
 
-    /** tbWindow: the first tasbīḥ day not over yet, else (stale, no counts) tbFallback. */
+    /** tbWindow: the first tasbīh day not over yet, else (stale, no counts) tbFallback. */
     static Window window(Snap s, long now) {
         for (Window w : s.days) if (now < w.until) return w;
         Window w = new Window();
@@ -383,7 +383,7 @@ final class TasbihModel {
         return null;
     }
 
-    /** tbSwitchEntry: the next tasbīḥ in list order. */
+    /** tbSwitchEntry: the next tasbīh in list order. */
     static JSONObject switchEntry(Snap s, JSONArray queue, long now, String src) {
         if (s == null || s.defs.isEmpty()) return null;
         State st = state(s, queue, now);

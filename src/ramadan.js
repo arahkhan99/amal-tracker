@@ -5,12 +5,12 @@
  * the hidden preview's shift (hijri.setHijriPreview; src/views/ramadan.js).
  *
  * Day and night: the app's Hijri date changes at midnight, but an Islamic night begins at Maghrib. So the Ramadan
- * NIGHT of an evening is the Hijri date of the next day: Tarāwīḥ 1 is on the evening before fast 1, night 21 (the
+ * NIGHT of an evening is the Hijri date of the next day: Tarāwīh 1 is on the evening before fast 1, night 21 (the
  * first odd night of the last ten) is the evening before day 21, and the night before Eid is no Ramadan night.
- * Everything that belongs to the night (the Tarāwīḥ chip, the odd nights) reads `night`, never `day`.
+ * Everything that belongs to the night (the Tarāwīh chip, the odd nights) reads `night`, never `day`.
  *
  * A committee that hasn't announced yet (hijriParts' "fallback": the calculation plus the cached offset):
- *   - evening of 29 Shaʿbān: startMaybe ("Ramadan may begin tomorrow"), and no night 1 yet (no Tarāwīḥ chip);
+ *   - evening of 29 Shaʿbān: startMaybe ("Ramadan may begin tomorrow"), and no night 1 yet (no Tarāwīh chip);
  *   - evening of 29 Ramadan: eidMaybe ("Eid may be tomorrow"); eidTomorrow only once it is known.
  * "Known" means the committee has published that month's start (or the user follows no committee, or the committee
  * has no data on this phone at all: then nothing will arrive and the calculation is the answer).
@@ -18,12 +18,12 @@
  * Stored on the day (it syncs with the day, store.mergeStates):
  *   day.fast = "fasted" | "notFasting"      (absent: not logged)   store.setFast
  *   day.fastWhy = "illness" | "travel" | "hayd" | "other"  (only with notFasting; hayd is never shown outside the app)
- *   day.fitr = true                          Ṣadaqat al-Fiṭr given (that day)
+ *   day.fitr = true                          Sadaqat al-Fitr given (that day)
  * Settings: S.settings.ramadan = { mode: "auto" | "off", suhoorAlert, iftarAlert, oddNights, suhoorMargin, dismissed: [] }.
  *
- * Suḥūr margin (the owner, 2 Jan 2027; Settings → Ramadan, off by default): suhoorMargin 5 | 10 | 15 shows suḥūr
- * ending that many minutes before Fajr: the card's "Suḥūr ends" time and its countdown (ramadanNow's margin) and the
- * suḥūr reminder (notify.js ramadanReminders) use suhoorEnd. Fajr itself never moves (prayer times, prayer reminders).
+ * Suhūr margin (the owner, 2 Jan 2027; Settings → Ramadan, off by default): suhoorMargin 5 | 10 | 15 shows suhūr
+ * ending that many minutes before Fajr: the card's "Suhūr ends" time and its countdown (ramadanNow's margin) and the
+ * suhūr reminder (notify.js ramadanReminders) use suhoorEnd. Fajr itself never moves (prayer times, prayer reminders).
  */
 import { hijriParts, currentHijri, normalizeHijri } from "./hijri.js";
 import { committeeData, monthId } from "./hijri-committees.js";
@@ -132,7 +132,7 @@ function infoOf(d, st) {
   };
 }
 
-/** 1 Shawwāl (Eid al-Fiṭr). */
+/** 1 Shawwāl (Eid al-Fitr). */
 export function isEid(date, st = currentHijri()) {
   const p = parts(toDate(date), st);
   return p?.m === 10 && p.d === 1;
@@ -145,11 +145,11 @@ export function shawwalDay(date, st = currentHijri()) {
 
 /** Ramadan mode is on (Settings → Ramadan: Automatic, the default; Off hides every Ramadan screen, data stays). */
 export const ramadanOn = S => S?.settings?.ramadan?.mode !== "off";
-/** The suḥūr margin's choices in minutes (0: off, suḥūr ends at Fajr). */
+/** The suhūr margin's choices in minutes (0: off, suhūr ends at Fajr). */
 export const SUHOOR_MARGINS = [5, 10, 15];
 /** The choice when the margin is switched on. */
 export const SUHOOR_MARGIN_ON = 10;
-/** Ramadan mode's settings with their defaults (reminders: ifṭār and the odd nights on, suḥūr off; no suḥūr margin). */
+/** Ramadan mode's settings with their defaults (reminders: iftār and the odd nights on, suhūr off; no suhūr margin). */
 export function ramadanSettings(S) {
   const r = S?.settings?.ramadan || {};
   return {
@@ -157,7 +157,7 @@ export function ramadanSettings(S) {
     suhoorMargin: SUHOOR_MARGINS.includes(r.suhoorMargin) ? r.suhoorMargin : 0, dismissed: Array.isArray(r.dismissed) ? r.dismissed : [],
   };
 }
-/** When suḥūr ends for a day whose Fajr is `fajr`: Fajr, or Fajr minus the margin (Fajr itself never changes). */
+/** When suhūr ends for a day whose Fajr is `fajr`: Fajr, or Fajr minus the margin (Fajr itself never changes). */
 export const suhoorEnd = (fajr, S) => new Date(fajr.getTime() - ramadanSettings(S).suhoorMargin * 60000);
 
 /**
@@ -171,10 +171,10 @@ export function inSeason(date, st = currentHijri()) {
 
 /**
  * Where `now` is in a Ramadan day. `times` = { fajr, maghrib } (today's) and nextFajr (tomorrow's), all Dates, and
- * margin: the suḥūr margin in minutes (0 or absent: suḥūr ends at Fajr).
+ * margin: the suhūr margin in minutes (0 or absent: suhūr ends at Fajr).
  * Returns null outside Ramadan, else {
  *   info,         ramadanInfo(now)
- *   phase,        "suhoor" (midnight to the end of suḥūr on a fast day: Fajr, less the margin), "fast" (from then to
+ *   phase,        "suhoor" (midnight to the end of suhūr on a fast day: Fajr, less the margin), "fast" (from then to
  *                 Maghrib), "evening" (after Maghrib), "eve" (the last day of Shaʿbān, before Maghrib)
  *   night,        the Ramadan night we are in or that starts tonight: before Fajr the night of today's fast (it began
  *                 last evening), after Maghrib info.night; null in the daytime
@@ -200,7 +200,7 @@ export function ramadanNow(now, { fajr, maghrib, nextFajr, margin = 0 }, st = cu
  * The daily card for now (pure; the text itself is in the content module, src/ramadan-content.js):
  * { kind: "day", n } R-H{n}; after Maghrib on an odd night of the last ten { kind: "oddNight", night };
  * the evening before day 21 { kind: "day", n: 21 } (the last ten begin). A 29-day month shows R-H30
- * (Ṣadaqat al-Fiṭr and Eid) on day 29 once Eid is known to be tomorrow. Null outside Ramadan.
+ * (Sadaqat al-Fitr and Eid) on day 29 once Eid is known to be tomorrow. Null outside Ramadan.
  */
 export function dailyCard(rn) {
   if (!rn?.info) return null;
@@ -213,7 +213,7 @@ export function dailyCard(rn) {
   return { kind: "day", n: Math.min(30, info.day) };
 }
 
-/** The Ṣadaqat al-Fiṭr reminder shows from day 27 until Eid day (before the Eid prayer; the card is dismissed by hand). */
+/** The Sadaqat al-Fitr reminder shows from day 27 until Eid day (before the Eid prayer; the card is dismissed by hand). */
 export function fitrDue(date, st = currentHijri()) {
   const p = parts(toDate(date), st);
   return !!p && ((p.m === 9 && p.d >= 27) || (p.m === 10 && p.d === 1));
@@ -249,7 +249,7 @@ export function fastsSummary(S, keys) {
     else out.unlogged++;
     if (d?.fitr) out.fitr = true;
   }
-  // Tarāwīḥ is logged on the day of the evening it was prayed: the evening before day 1 up to the evening of the last-but-one day
+  // Tarāwīh is logged on the day of the evening it was prayed: the evening before day 1 up to the evening of the last-but-one day
   if (first) {
     const nights = [dkey(addDays(parseKey(first), -1)), ...keys.slice(0, -1)];
     for (const k of nights) if (S.days?.[k]?.sunnah?.tarawih) out.tarawih++;

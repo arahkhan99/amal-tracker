@@ -6,7 +6,7 @@
  *   The snapshot (widgets.js buildSnapshot) carries the one-tap fields too: gender, excused, showTimesOnly,
  *   ongoingNow, lockDots (from S.profile.gender and S.settings.showTimesOnly / ongoingNow / lockDots).
  * - addTile(): the system prompt to add the Quick Settings tile (Android 13+).
- * - The tasbīḥ +1 outside the app (src/tasbih-widget.js): the snapshot carries `tasbih` (with the counting session and
+ * - The tasbīh +1 outside the app (src/tasbih-widget.js): the snapshot carries `tasbih` (with the counting session and
  *   the queue ids just merged); nudgeWidgets() after a tap in the counter (saved without a redraw); a nudge still
  *   waiting is sent at once when Zad goes to the background (flushWidgets). The Goals widget's +1 / ✓ likewise: the
  *   snapshot's goals part carries the goals queue ids just merged (src/goals-widget.js).
@@ -73,15 +73,15 @@ function syncShortcuts(now, input) {
 function schedule() { if (!timer) timer = setTimeout(pushSnapshot, 400); }
 
 /**
- * A change saved without a redraw that the widgets show: the tasbīḥ counter counts with persist(), not commit(), so
- * it asks for the (coalesced) write itself, keeping the tasbīḥ widgets and notification in step while counting.
+ * A change saved without a redraw that the widgets show: the tasbīh counter counts with persist(), not commit(), so
+ * it asks for the (coalesced) write itself, keeping the tasbīh widgets and notification in step while counting.
  */
 export function nudgeWidgets() { if (isNative()) schedule(); }
 
 /**
  * Write a waiting (coalesced) snapshot now. Called as Zad leaves the screen (the page hidden, Capacitor App "pause"):
  * the last taps in the counter are only a nudge away from the widgets, and the WebView may be frozen before the 400 ms
- * timer fires, which would leave the tasbīḥ widget and notification behind until the app is opened again.
+ * timer fires, which would leave the tasbīh widget and notification behind until the app is opened again.
  */
 export function flushWidgets() {
   if (!timer) return Promise.resolve();
@@ -140,7 +140,7 @@ function handleUrl(url) {
     return;
   }
   if (link.kind === "tasbih") {
-    // The tasbīḥ widgets: the counter on the tasbīḥ in use (Today when the Adhkār tool is hidden)
+    // The tasbīh widgets: the counter on the tasbīh in use (Today when the Adhkār tool is hidden)
     if (toolVisible(S, "adhkar") && A.tbOpen) A.tbOpen(lastOf(S).id); else go("home");
     return;
   }

@@ -7,9 +7,9 @@
  * THE +1 / ✓ (owner, 2 Jan 2027; the medium widgets only, iPhone from iOS 17): a goal entered by hand ("You add it":
  * GL.isManual, its numbers in day.g) has a button on its row: "+1" (the Good deeds sheet's quick step, views/goals.js
  * addBtn: +1, +10 or +100 by the target's size, +15 for minutes) or "✓" for a done-or-not goal. ✓ only ticks: it shows
- * until the day is done, and a tick is taken back in the app. Goals worked out from other logs (prayers, tasbīḥ, Qurʾān,
+ * until the day is done, and a tick is taken back in the app. Goals worked out from other logs (prayers, tasbīh, Qurʾān,
  * readings, deeds ...) have no button: a tap on them opens the app, as before. Only the app can work goals out (from the
- * whole log, src/goals.js), so, like the tasbīḥ +1 (src/tasbih-widget.js):
+ * whole log, src/goals.js), so, like the tasbīh +1 (src/tasbih-widget.js):
  *   1. snapshot.goals carries, for each hand-entered goal, what the widget needs to redraw its row (item.hand).
  *   2. A tap appends an entry to the goals queue ("goalsQueue", next to "pendingLogs" and "tasbihQueue") and the widget
  *      redraws at once from the snapshot with the queue laid over it (goalsWidgetModel's `queue`).
@@ -17,7 +17,7 @@
  *      as a tap in the app would (GD.setManual: day.gu and day.u only move forward), commits, pushes a snapshot whose
  *      goals.merged lists the ids it applied (the native side drops those from its queue as it stores the snapshot, so
  *      nothing is counted twice on the widget), then clears them (ZadWidgets.clearPending clears all three queues).
- * A goal's day is the calendar day (todayGoals, the app's todayKey; not the tasbīḥ's before-Fajr day): an entry takes
+ * A goal's day is the calendar day (todayGoals, the app's todayKey; not the tasbīh's before-Fajr day): an entry takes
  * the local date of the tap, and the widget lays over today's row only the entries of today.
  *
  * The native side can't run src/goals.js, so the app works each day out and the widget only picks today's:
@@ -29,8 +29,8 @@
  *     days: [{ date, done, of, items: [{ id, name, amt, state, frac, line, hand? }] }]   today and the next 2 days
  *                            (GOALS_DAYS), as Progress → Goals would show each if nothing more is logged; items: at most
  *                            GOALS_MAX, the daily goals due that day first, then the weekly ones (this week so far)
- *       name   the goal's name ("Fajr on time", "Istighfār"); a Tasbīḥ goal says only "Tasbīḥ" with the counter's
- *              "Hide the dhikr name" (settings.tasbih.hideName), as the Tasbīḥ widget does
+ *       name   the goal's name ("Fajr on time", "Istighfār"); a Tasbīh goal says only "Tasbīh" with the counter's
+ *              "Hide the dhikr name" (settings.tasbih.hideName), as the Tasbīh widget does
  *       amt    "40/100", "2/3" (a weekly goal's week), "" (done-or-not goals: the mark says it)
  *       state  "met" | "ex" (exceeded) | "open" (not yet)      frac  0–1, the ring
  *       line   the words for a screen reader ("40 of 100", "Done", "Not yet today", "2 of 3 nights")

@@ -32,7 +32,7 @@
  *   del?: ms,                                   deleted outright (made by mistake the same day): a tombstone for the merge
  *   u: ms,                                      last change, for the merge
  * }
- * Hand-entered numbers ("You add it": muṭālaʿah minutes, fasts, a custom count) live in the day log, so they sync with
+ * Hand-entered numbers ("You add it": mutālaʿah minutes, fasts, a custom count) live in the day log, so they sync with
  * the day and are cut into the year documents with it:
  *   S.days[key].g  = { [goalId]: n }            small integers; a number put back to 0 stays as 0, so a merge can't revive it
  *   S.days[key].gu = ms                         when g last changed: g's own clock for the merge (mergeDayG)
@@ -113,7 +113,7 @@ function cleanGoal(id, x) {
   if (out.end !== undefined && !isKey(out.end)) delete out.end;
   if (out.rem !== undefined && !/^\d{2}:\d{2}$/.test(out.rem)) delete out.rem;
   if (out.p !== undefined && !isObj(out.p)) delete out.p;
-  // (Tasbīḥ Fāṭimah goals are made in whole sets by the set-goal sheet, views/goals.js openSetGoal. Their targets are kept
+  // (Tasbīh Fātimah goals are made in whole sets by the set-goal sheet, views/goals.js openSetGoal. Their targets are kept
   // as stored: no build that made them in counts ever reached anyone, so nothing is converted on load or merge.)
   return out;
 }

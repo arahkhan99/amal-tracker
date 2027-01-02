@@ -197,7 +197,7 @@ A.asTap = n => {
     $("#screen").scrollTop = next ? Math.max(0, topIn(next, $("#screen")) - 70) : y;
   }
 };
-/** "✓ Done" on card n: fills it at once (the tasbīḥ card: all four, 33 · 33 · 33 · 1); Undo puts its counts back. */
+/** "✓ Done" on card n: fills it at once (the tasbīh card: all four, 33 · 33 · 33 · 1); Undo puts its counts back. */
 A.asFill = n => {
   const it = AFTER_SALAH.find(x => x.n === n); if (!it) return;
   const { prayer, key } = slot(NOW());

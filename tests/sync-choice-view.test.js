@@ -20,7 +20,7 @@ describe("the first-sync question", () => {
     const html = syncChoiceHtml({ uid: "u1", kind: "first", here: 0, backup: 1200, hasBackup: true });
     expect(html).toContain("Your backup has 1,200 make-ups left; this phone has 0.");
     expect(html).toContain(`A.syncPick('remote')">${SYNC_CHOICE.useBackup}`);
-    expect(html).toContain(`A.syncPick('local')">Keep this phone&#39;s`);
+    expect(html).toContain(`A.syncPick('local')">Keep this phone’s`);
   });
   it("another account's data: Start fresh only when this account has a backup; Add and Cancel always", () => {
     const withBackup = syncChoiceHtml({ uid: "u2", kind: "switch", hasBackup: true });
@@ -69,10 +69,10 @@ describe("the first-sync question", () => {
   });
   it("where the copy is, in each platform's words", () => {
     const n = "zad-backup-2027-01-02-1432.json";
-    expect(whereLine("documents", n, "android")).toBe(`This phone's old data is in Documents › ${n}`);
-    expect(whereLine("documents", n, "ios")).toBe(`This phone's old data is in Files › On My iPhone › Zad › ${n}`);
+    expect(whereLine("documents", n, "android")).toBe(`This phone’s old data is in Documents › ${n}`);
+    expect(whereLine("documents", n, "ios")).toBe(`This phone’s old data is in Files › On My iPhone › Zad › ${n}`);
     expect(whereLine("external", n, "android")).toContain("Android › data › com.zad.app › files");
-    expect(whereLine("data", n, "android")).toContain("Zad's storage");
+    expect(whereLine("data", n, "android")).toContain("Zad’s storage");
     expect(whereLine("download", n, "web")).toContain("downloads");
   });
 });

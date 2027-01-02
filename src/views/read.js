@@ -9,7 +9,7 @@
  *   With a Qurʾān goal (views/quran-goal.js) the recitation row shows its progress ("3 of 5 pages today" and a bar),
  *   opens the reader when tapped, and has "I read…" for reading in your own mushaf.
  * - Qurʾān: continue reading, the reading goal's card, al-Kahf, al-Mulk, Manzil, all sūrahs and juzʾ.
- * - Adhkār: the tasbīḥ counter's carry-on card (views/tools/tasbih.js), morning, evening, after ṣalāh, Hizb al-Aʿzam,
+ * - Adhkār: the tasbīh counter's carry-on card (views/tools/tasbih.js), morning, evening, after salāh, Hizb al-Aʿzam,
  *   durūd, and tips.
  * Each item follows Settings → Features (tools); a chapter with nothing in it is left out.
  */
@@ -338,7 +338,7 @@ function adhkarCh(now) {
   if (toolVisible(S, "afterSalah")) rows.push(linkRow("afterSalah", READ.afterSalah, READ.afterSalahSub, "A.toolsOpen('afterSalah')"));
   if (toolVisible(S, "hizb")) rows.push(linkRow("hizb", READ.item.hizb, READ.hizbRowSub(manzilToday(now)), "A.toolsOpen('hizb')", { done: isReadDone(S, "hizb", now) }));
   if (toolVisible(S, "durud")) { const dd = isReadDone(S, "durud", now); rows.push(linkRow("durud", READ.durudRow, READ.durudRowSub, "A.toolsOpen('durud')", { done: dd, sub2: extraLine("durud", now, dd) })); }
-  // the tasbīḥ counter's carry-on card first (E2; views/tools/tasbih.js; "" with the Adhkār tool hidden)
+  // the tasbīh counter's carry-on card first (E2; views/tools/tasbih.js; "" with the Adhkār tool hidden)
   return `${tasbihCard()}${rows.length ? `<div class="zt-card list rd-list">${rows.join("")}</div>` : ""}
     <div class="zt-card list rd-list"><button type="button" class="rd-row link" onclick="A.readTips()">${tile("info")}<span class="t"><b>${esc(READ.tips)}</b>${READ.tipsSub ? `<small>${esc(READ.tipsSub)}</small>` : ""}</span>${chev}</button></div>`;
 }

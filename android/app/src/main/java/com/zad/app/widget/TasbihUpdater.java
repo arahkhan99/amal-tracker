@@ -24,15 +24,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Draws the tasbīḥ widget (W2) and the counting notification (W6) from snapshot.tasbih with the tasbīḥ queue laid
+ * Draws the tasbīh widget (W2) and the counting notification (W6) from snapshot.tasbih with the tasbīh queue laid
  * over it (TasbihModel, the port of src/tasbih-widget.js). Called by WidgetUpdater.updateAll (a new snapshot, the
- * boundary tick: the tasbīḥ day turns at Fajr) and by TasbihActionReceiver after each tap (only the tasbīḥ surfaces).
+ * boundary tick: the tasbīh day turns at Fajr) and by TasbihActionReceiver after each tap (only the tasbīh surfaces).
  *
  * The notification (off by default; the switch "Count from the notification" in the counter's settings): an ongoing,
- * silent notification (no sound, vibration or heads-up; see ensureChannel for why it isn't low-importance) "Subḥānallāh · 21 / 33" with "Tasbīḥ Fāṭimah · 1 of 3", a progress bar and
+ * silent notification (no sound, vibration or heads-up; see ensureChannel for why it isn't low-importance) "Subhānallāh · 21 / 33" with "Tasbīh Fātimah · 1 of 3", a progress bar and
  * +1 / Undo / Stop. It shows while counting (TasbihModel.notify: switched on, the app counted today, not stopped since)
  * and goes when the set is finished, on Stop, or when swiped away (its delete intent is Stop). With "Hide the dhikr
- * name" it says only "Tasbīḥ · 21 / 33" (and "1 of 3"). It is public on the lock screen and its buttons need no
+ * name" it says only "Tasbīh · 21 / 33" (and "1 of 3"). It is public on the lock screen and its buttons need no
  * unlock (they only queue a count, like the Now notification's): counting with the phone locked is the point.
  */
 public final class TasbihUpdater {
@@ -54,7 +54,7 @@ public final class TasbihUpdater {
         }
     }
 
-    /** Whether anything tasbīḥ needs the boundary tick (a widget placed, or the notification showing). */
+    /** Whether anything tasbīh needs the boundary tick (a widget placed, or the notification showing). */
     static boolean active(Context c) {
         if (widgetIds(c).length > 0) return true;
         try {
@@ -194,7 +194,7 @@ public final class TasbihUpdater {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(WidgetRenderer.link(c, "zad://tasbih"))
             .setDeleteIntent(TasbihActionReceiver.pending(c, TasbihActionReceiver.STOP, "ongoing"));
-        if (!m.hidden) b.setSubText(m.snap.label("generic")); // "Zad · Tasbīḥ" (hidden: the title already says it)
+        if (!m.hidden) b.setSubText(m.snap.label("generic")); // "Zad · Tasbīh" (hidden: the title already says it)
         String text = m.full ? m.snap.label("full") : m.kicker; // full: taps are refused until Zad merges the queue
         if (text != null) b.setContentText(text);
         if (!m.free) b.setProgress(m.target, m.count, false);

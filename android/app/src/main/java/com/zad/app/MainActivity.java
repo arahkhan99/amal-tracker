@@ -12,7 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ZadWidgetsPlugin.class);
         // Local plugin: the phone's text size for Text size → Match phone (and the WebView's text zoom held at 100 %)
         registerPlugin(ZadTextPlugin.class);
-        // Local plugin: the volume buttons count in the tasbīḥ counter, only while it is open (dispatchKeyEvent)
+        // Local plugin: the volume buttons count in the tasbīh counter, only while it is open (dispatchKeyEvent)
         registerPlugin(ZadVolumePlugin.class);
         // Local plugin: the age range Google Play holds (Play Age Signals), for src/age.js
         registerPlugin(ZadAgePlugin.class);
@@ -20,7 +20,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
     }
 
-    /** The volume buttons go to the tasbīḥ counter while it has asked for them (ZadVolumePlugin), else as usual. */
+    /** The volume buttons go to the tasbīh counter while it has asked for them (ZadVolumePlugin), else as usual. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (ZadVolumePlugin.handle(event)) return true;

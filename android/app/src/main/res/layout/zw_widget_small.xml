@@ -7,9 +7,9 @@
             <ImageView android:id="@+id/zw_tag_dot" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/zw_dot_now" android:importantForAccessibility="no" />
             <TextView android:id="@+id/zw_tag" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
                 android:text="Now" android:textColor="@color/zw_ink2" android:textSize="13sp" android:maxLines="1" />
-            <!-- The Hijri date, short ("15 Jumada II") -->
+            <!-- The Hijri date, short ("15 Jumādā II") -->
             <TextView android:id="@+id/zw_date" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:gravity="end"
-                android:text="15 Jumada II" android:textColor="@color/zw_ink2" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"
+                android:text="15 Jumādā II" android:textColor="@color/zw_ink2" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"
  />
         </LinearLayout>
         <TextView android:id="@+id/zw_name" android:layout_width="match_parent" android:layout_height="wrap_content"

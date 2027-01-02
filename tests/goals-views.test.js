@@ -67,7 +67,7 @@ describe("Progress → Goals", () => {
     expect(h).toContain(G.daily);
     expect(h).toContain(G.weekly);
     expect(h).toContain("A.glOpen('gf')");
-    expect(h).toContain("set in Tasbīḥ");
+    expect(h).toContain("set in Tasbīh");
     expect(h).toContain("Congregation · Done");
     expect(h).toContain('class="gm"'); // the marks (shape-first SVG)
     expect(h).not.toMatch(/streak/i);
@@ -105,7 +105,7 @@ describe("making a goal", () => {
     const g = GD.allGoals(S)[0];
     expect(g).toMatchObject({ src: "mutalaah", from: "progress" });
     expect(g.t[0]).toMatchObject({ f: KEY, n: 15, per: "day" });
-    expect(toasts.at(-1)[0]).toBe(G.added("Muṭālaʿah"));
+    expect(toasts.at(-1)[0]).toBe(G.added("Mutālaʿah"));
   });
   it("the extras: days of the week, You add it, excused days not counted, a reminder; editing adds a dated target", () => {
     S.settings.excusedDays = true;
@@ -136,7 +136,7 @@ describe("making a goal", () => {
   });
   it("Tasbīḥ Fāṭimah from the set-done screen: named as the set, counted in whole sets (its last step's 34 is one set)", () => {
     A.openSetGoal({ source: "tasbih", unit: "fatimah.takbir", target: 34, from: "tasbih" });
-    expect(last()).toContain("<h3>Tasbīḥ Fāṭimah</h3>");
+    expect(last()).toContain("<h3>Tasbīh Fātimah</h3>");
     expect(last()).not.toContain("Allāhu akbar"); // neither the title nor a chip names its last step
     expect(last()).toContain('id="glN"');
     expect(last()).toMatch(/value="1"/);
@@ -145,11 +145,11 @@ describe("making a goal", () => {
     const g = GD.allGoals(S)[0];
     expect(g).toMatchObject({ src: "tasbih", p: { unit: "fatimah.takbir" }, from: "tasbih" });
     expect(g.t[0].n).toBe(1);
-    expect(toasts.at(-1)[0]).toBe(G.added("Tasbīḥ Fāṭimah"));
+    expect(toasts.at(-1)[0]).toBe(G.added("Tasbīh Fātimah"));
     expect(V.goalLineFor(S, g)).toBe("0 of 1 set");
     S.days[KEY] = { prayers: {}, amal: {}, note: "", tb: { "fatimah.subhan": 33, "fatimah.hamd": 33, "fatimah.takbir": 34 } };
     expect(V.goalLineFor(S, g)).toBe("1 of 1 set");
-    expect(V.goalsChapter()).toContain("Tasbīḥ Fāṭimah");
+    expect(V.goalsChapter()).toContain("Tasbīh Fātimah");
     expect(V.goalsChapter()).not.toContain("Allāhu akbar");
   });
   it("the Qurʾān goal goes through the reader's setGoal (one goal), with a stretch", () => {

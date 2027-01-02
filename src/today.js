@@ -111,11 +111,11 @@ export function guideLineDue(S) {
  * sheet's "Made up later": changing Missed to Made up takes it off the make-ups again, store.setPrayer). "Not
  * now" (in the row's options sheet) hides it for that prayer today. It follows the make-up nudge setting
  * (settings.makeupNudge) and the Make-ups feature, and isn't shown on an excused day, before the first log ever,
- * or during the three times no ṣalāh is prayed.
+ * or during the three times no salāh is prayed.
  */
 
 /**
- * The times no ṣalāh is prayed, in minutes. This follows the app's Hanafi default (makrūh taḥrīmī: sunrise,
+ * The times no salāh is prayed, in minutes. This follows the app's Hanafi default (makrūh tahrīmī: sunrise,
  * zawāl, sunset); other madhhabs use the same windows to keep it simple. Making up a fard after Fajr and after
  * ʿAsr is allowed (Hanafi), so those periods are not blocked.
  */
@@ -260,7 +260,7 @@ export function rowState(S, row, now = new Date(), focus = todayFocus(S, now), {
 /* ---------- the nafl add-on in the Good deeds sheet ---------- */
 /**
  * The nafl add-on items the user chose to show (settings.naflShow), in order: [{ key, id, item }]. With a day
- * `key`: none on an excused day (no ṣalāh is prayed then; store.setSunnah refuses them too).
+ * `key`: none on an excused day (no salāh is prayed then; store.setSunnah refuses them too).
  */
 export function naflShown(S, key = "") {
   if (key && store.isExcusedDay(S, key)) return [];

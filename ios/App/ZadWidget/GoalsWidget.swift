@@ -378,7 +378,7 @@ struct ZadGoalsWidget: Widget {
             GoalsWidgetView(entry: entry)
         }
         .configurationDisplayName("Zad · Goals")
-        .description("Today's goals, each with its ring or tick.")
+        .description("Today’s goals, each with its ring or tick.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .zadContentMarginsDisabled()
     }
@@ -516,10 +516,16 @@ struct GoalButton: View {
     }
 }
 
-/// Medium: "Goals · 2 of 5 done", then up to six goals in two columns (one column for three or fewer).
+/// Medium: "Goals · 2 of 5 done", then up to six goals in two columns (one column for three or fewer). A goal entered
+/// by hand (its +1 / ✓) keeps one column too, so no name is cut beside a button: the first three show and the rest are
+/// "+N more" (Android GoalsUpdater.renderMedium the same).
 struct GoalsMediumView: View {
     let m: GoalsModel
     let pal: Pal
+
+    private var oneColumn: Bool { m.items.count <= 3 || m.items.contains { $0.hand != nil } }
+    private var shown: [GoalItem] { oneColumn ? Array(m.items.prefix(3)) : m.items }
+    private var more: Int { m.more + (m.items.count - shown.count) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -527,7 +533,7 @@ struct GoalsMediumView: View {
                 Text(m.title).font(Z.serif(17)).foregroundColor(pal.ink)
                 Spacer(minLength: 6)
                 if m.message == nil {
-                    Text(m.more > 0 ? "\(m.head) · \(m.label("more").replacingOccurrences(of: "{n}", with: String(m.more)))" : m.head)
+                    Text(more > 0 ? "\(m.head) · \(m.label("more").replacingOccurrences(of: "{n}", with: String(more)))" : m.head)
                         .font(Z.sans(12)).foregroundColor(pal.ink2).lineLimit(1)
                 }
             }
@@ -536,7 +542,7 @@ struct GoalsMediumView: View {
                 Text(msg).font(Z.sans(14)).foregroundColor(pal.ink2).lineLimit(2)
                 Spacer(minLength: 0)
             } else {
-                let left = Array(m.items.prefix(3)), right = Array(m.items.dropFirst(3))
+                let left = Array(shown.prefix(3)), right = Array(shown.dropFirst(3))
                 HStack(alignment: .top, spacing: 14) {
                     column(left)
                     if !right.isEmpty { column(right) }

@@ -311,9 +311,9 @@ describe("settings, places and what a widget shows", () => {
     tb.setLast(S, "fatimah");
     taps(S, "fatimah", 54);
     const s = tb.snapshot(S, new Date(2026, 10, 19, 15), { key: KEY });
-    expect(s).toMatchObject({ id: "fatimah", name: "Tasbīḥ Fāṭimah", dhikr: "Alhamdulillāh", step: 1, steps: 3, count: 21, target: 33, hidden: false });
+    expect(s).toMatchObject({ id: "fatimah", name: "Tasbīh Fātimah", dhikr: "Alhamdulillāh", step: 1, steps: 3, count: 21, target: 33, hidden: false });
     tb.setSettings(S, { hideName: true });
-    expect(tb.snapshot(S, new Date(2026, 10, 19, 15), { key: KEY })).toMatchObject({ name: "Tasbīḥ", dhikr: null, count: 21, target: 33, hidden: true });
+    expect(tb.snapshot(S, new Date(2026, 10, 19, 15), { key: KEY })).toMatchObject({ name: "Tasbīh", dhikr: null, count: 21, target: 33, hidden: true });
   });
   it("custom list: full at 30, names and Arabic trimmed and capped, edits re-count (pure)", () => {
     const S = fresh();

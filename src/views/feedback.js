@@ -247,7 +247,7 @@ A.fbAaRow = tool => {
 };
 A.fbReportTool = tool => { const it = lastReader[tool] || readerItem(tool); if (it) A.feedback(it); };
 
-/** The Qurʾān page menu's Report button: the page and muṣḥaf on screen. */
+/** The Qurʾān page menu's Report button: the page and mushaf on screen. */
 /** On a tablet's two-page spread both pages are on screen: the sheet asks which one (A.fbPage), the page the reader is on first. */
 A.fbReportQuran = () => {
   const m = quranMushaf(), ps = quranShown(), p = ps.includes(T.page) ? T.page : ps[0] || 1;

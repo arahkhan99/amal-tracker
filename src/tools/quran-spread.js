@@ -1,7 +1,7 @@
-// Two-page spreads for the muṣḥaf reader on tablets in landscape (docs/build/tablet.md).
+// Two-page spreads for the mushaf reader on tablets in landscape (docs/build/tablet.md).
 //
-// A printed muṣḥaf opens right to left: the right-hand page is the earlier one. In every layout Zad ships,
-// pages 1 and 2 are the two ornamented opening pages (al-Fātiḥah | start of al-Baqarah) and face each
+// A printed mushaf opens right to left: the right-hand page is the earlier one. In every layout Zad ships,
+// pages 1 and 2 are the two ornamented opening pages (al-Fātihah | start of al-Baqarah) and face each
 // other, so spreads are 1|2, 3|4, 5|6 … (the odd page on the right). A mushaf index may override this with
 // `spreadFirst` (the right-hand page of the first full spread; pages before it stand alone). A mushaf with an
 // odd page count ends on a single page.

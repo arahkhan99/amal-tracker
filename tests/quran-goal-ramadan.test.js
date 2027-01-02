@@ -55,7 +55,7 @@ describe("the Ramaḍān range", () => {
     expect(G.ramadanRange(new Date(2027, 1, 20), fake)).toEqual({ startKey: R0, endKey: "2027-03-08" });
   });
   it("from the app's own Hijri calendar (Umm al-Qura by default), and null without one", () => {
-    expect(G.ramadanRange(new Date(2026, 10, 19), d => hijriParts(d))).toEqual({ startKey: R0, endKey: "2027-03-08" }); // Umm al-Qura: 1 Ramaḍān 1448 = 8 Feb 2027
+    expect(G.ramadanRange(new Date(2026, 10, 19), d => hijriParts(d))).toEqual({ startKey: R0, endKey: "2027-03-08" }); // Umm al-Qura: 1 Ramadan 1448 = 8 Feb 2027
     // a +1 adjustment (Settings → Hijri date) moves it a day earlier
     expect(G.ramadanRange(new Date(2026, 10, 19), d => hijriParts(d, { method: "umalqura", adjust: 1 })).startKey).toBe("2027-02-07");
     expect(G.ramadanRange(new Date(2026, 10, 19), () => null)).toBe(null);
@@ -89,7 +89,7 @@ describe("a scheduled plan before 1 Ramaḍān", () => {
   });
   it("from 1 Ramaḍān it is an ordinary plan by Eid: reading counts from the 1st", () => {
     G.setGoal(S, g());
-    clock.now = new Date(2027, 1, 10, 12); // 3 Ramaḍān
+    clock.now = new Date(2027, 1, 10, 12); // 3 Ramadan
     G.addManual(S, "2027-02-08", { unit: "pages", n: 21 }, new Date(2027, 1, 8, 12));
     G.addManual(S, "2027-02-09", { unit: "pages", n: 21 }, new Date(2027, 1, 9, 12));
     const p = G.planStatus(S, S.settings.quranGoal, clock.now);

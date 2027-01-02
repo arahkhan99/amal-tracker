@@ -32,10 +32,10 @@ import org.json.JSONObject;
  *   make-up nudge (extra.pub: its neutral lock-screen version).
  * - Event "pendingChanged": a one-tap log was queued while the app runs (pendingChanged()), so it merges at once.
  * - getPending() → { logs: [...], tasbih: [...], goals: [...] }: the one-tap queue the widgets, tile and notification
- *   wrote, the tasbīḥ queue (the tasbīḥ widget and the counting notification: widget/TasbihActionReceiver) and the goals
+ *   wrote, the tasbīh queue (the tasbīh widget and the counting notification: widget/TasbihActionReceiver) and the goals
  *   queue (the Goals widget's +1 / ✓: widget/GoalsActionReceiver).
  * - clearPending({ ids: [...] }): remove the entries the app has handled (and anything malformed) from the three queues,
- *   then redraw. setSnapshot drops the tasbīḥ and goals entries its snapshot's tasbih.merged / goals.merged list
+ *   then redraw. setSnapshot drops the tasbīh and goals entries its snapshot's tasbih.merged / goals.merged list
  *   (WidgetStore.write).
  * - setShortcuts({ items: [{ id, short, long, url, icon }] }): the app-icon shortcuts (src/shortcuts.js), published as
  *   dynamic shortcuts by widget/ZadShortcuts, which keeps the first one ("Log ʿAsr") right at prayer boundaries.
@@ -147,7 +147,7 @@ public class ZadWidgetsPlugin extends Plugin {
             JSONObject e = all.optJSONObject(i);
             if (e != null) logs.put(e);
         }
-        // The tasbīḥ +1 / Undo / ⇄ queue (src/tasbih-widget.js applyTasbihQueue)
+        // The tasbīh +1 / Undo / ⇄ queue (src/tasbih-widget.js applyTasbihQueue)
         JSONArray tb = WidgetStore.tasbihQueue(getContext());
         JSArray tasbih = new JSArray();
         for (int i = 0; i < tb.length(); i++) {

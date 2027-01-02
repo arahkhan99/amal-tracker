@@ -41,7 +41,7 @@ export function markNotesSeen(S) {
   if (S?.profile && compareVersions(S.profile.notesSeen, NOTES_VERSION) < 0) S.profile.notesSeen = NOTES_VERSION;
 }
 
-// one small outline icon per highlight: the tab bar, the tasbīḥ beads, a goal, the Jumuʿah tile, the crescent
+// one small outline icon per highlight: the tab bar, the tasbīh beads, a goal, the Jumuʿah tile, the crescent
 const NOTE_ICON = [
   '<rect x="3" y="15" width="18" height="6" rx="3"/><path d="M8 18h.01M12 18h.01M16 18h.01"/>',
   '<circle cx="12" cy="5" r="2"/><circle cx="6.5" cy="9" r="2"/><circle cx="17.5" cy="9" r="2"/><circle cx="8" cy="15.5" r="2"/><circle cx="16" cy="15.5" r="2"/><path d="M12 19.5v2"/>',

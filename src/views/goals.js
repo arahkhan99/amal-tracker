@@ -5,7 +5,7 @@
  * extras inside a goal (x-options) and Pause (x-pause). Rules: src/goals.js; data: src/goals-data.js. Styles: css/goals.css.
  *
  * ---------------------------------------------------------------------------------------------------------------
- * API FOR OTHER FEATURES (Tasbīḥ, the readers, later a teacher's checklist)
+ * API FOR OTHER FEATURES (Tasbīh, the readers, later a teacher's checklist)
  *   A.openSetGoal(opts)   (also exported as openSetGoal) opens the set-goal sheet, filled in, over whatever is on screen.
  *                         If a goal for the same thing already runs, its own sheet opens to change it.
  *     opts: { source, ...settings, target?, stretch?, per?, dw?, from? }
@@ -595,7 +595,7 @@ export function openSetGoal(opts = {}) {
   for (const k of ["unit", "id", "k", "lvl", "which"]) if (opts[k] !== undefined && p[k] === undefined) p[k] = opts[k];
   if (opts.prayer && p.p === undefined) p.p = opts.prayer;
   if (src === "prayers" && !p.lvl) p.lvl = "ontime";
-  // Tasbīḥ Fāṭimah counts whole sets (goals.TB_SETS): the set-done screen's 34 (its last step) is one set
+  // Tasbīh Fātimah counts whole sets (goals.TB_SETS): the set-done screen's 34 (its last step) is one set
   const set = src === "tasbih" ? GL.TB_SETS[p.unit] : null;
   if (set && opts.target >= set.per) opts = { ...opts, target: Math.max(1, Math.round(opts.target / set.per)) };
   const cands = GL.templates(S).flatMap(x => x.items).filter(x => x.spec.src === src);

@@ -199,7 +199,7 @@ final class WidgetRenderer {
         v.setInt(R.id.zw_root, "setBackgroundResource", bg);
     }
 
-    /** The day, quiet, at the top: "Wed 25 Nov · 15 Jumada al-Akhirah 1448" (shorter as the widget narrows). */
+    /** The day, quiet, at the top: "Wed 25 Nov · 15 Jumādā al-Ākhirah 1448" (shorter as the widget narrows). */
     private static void date(RemoteViews v, WidgetModel m, String hijri, boolean withDay) {
         String h = hijri == null ? "" : hijri;
         String t = withDay && m.dateLabel != null ? (h.isEmpty() ? m.dateLabel : m.dateLabel + " · " + h) : h;

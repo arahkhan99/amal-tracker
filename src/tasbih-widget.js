@@ -1,10 +1,10 @@
 /*
- * The tasbīḥ "+1" outside the app (31 Dec 2026; owner's choices from design-review/mockups2/redesign/tasbih-beads):
- *   W2 Android medium widget (4×2): bead ring, dhikr, "21 of 33", "Tasbīḥ Fāṭimah · 1 of 3", +1, Undo, ⇄.
- *   W6 Android ongoing notification while counting (off by default, settings.tasbih.notify): "Subḥānallāh · 21 / 33",
+ * The tasbīh "+1" outside the app (31 Dec 2026; owner's choices from design-review/mockups2/redesign/tasbih-beads):
+ *   W2 Android medium widget (4×2): bead ring, dhikr, "21 of 33", "Tasbīh Fātimah · 1 of 3", +1, Undo, ⇄.
+ *   W6 Android ongoing notification while counting (off by default, settings.tasbih.notify): "Subhānallāh · 21 / 33",
  *      a progress bar, +1 / Undo / Stop; silent; works on the lock screen; goes at the end of the set or on Stop.
  *   W4 iPhone small (ring, count, +1) and medium (ring, name, ⇄, Undo, +1) widgets, iOS 17 App Intents.
- * With settings.tasbih.hideName every one of them says only "Tasbīḥ" (no dhikr or tasbīḥ name).
+ * With settings.tasbih.hideName every one of them says only "Tasbīh" (no dhikr or tasbīh name).
  *
  * The native side can't run JS, so (like the prayer one-tap queue, src/pending.js):
  *   1. The app puts `tasbih` (buildTasbihSnapshot) in the widget snapshot (src/widgets.js buildSnapshot).
@@ -20,16 +20,16 @@
  *   { v: 1,
  *     cur: "fatimah", step: null | int,          // the counter in use (settings.tasbih.last; step: chosen by hand)
  *     defs: [{ id, name, free, steps: [{ unit, name, target, rounds }] }],   // presets then the person's own, in
- *                                                 // list order (⇄ cycles them). Hidden names: name "Tasbīḥ", step
+ *                                                 // list order (⇄ cycles them). Hidden names: name "Tasbīh", step
  *                                                 // names null.
- *     days: [{ key, until, counts: { unit: n } }] // the tasbīḥ day (tasbih.dayKey: before Fajr it is the day before)
+ *     days: [{ key, until, counts: { unit: n } }] // the tasbīh day (tasbih.dayKey: before Fajr it is the day before)
  *                                                 // now and the next ones (TB_DAYS in all): `key` applies until `until`
  *                                                 // (epoch ms, the Fajr that ends it). Past the last one (the app not
  *                                                 // opened for a week): still the day before until Fajr, by the last
  *                                                 // known Fajr's time of day (tbFallback), no counts.
  *     hidden, vibrate: "every" | "round" | "off",
  *     notify: bool (Android notification switched on), session: ms (last counted in the app; 0: not counting),
- *     sessionKey: the tasbīḥ day of that session,
+ *     sessionKey: the tasbīh day of that session,
  *     merged: [ids]                               // queue ids already in `days[].counts` (see 3)
  *     labels: { ... } }                           // English words, so the native code types none
  *
@@ -43,7 +43,7 @@
  *   counting" (labels.full) until the app has merged the queue.
  *
  * THE NOTIFICATION shows while notify && session > 0 && the native "stopped" stamp < session && sessionKey is
- *   today's tasbīḥ day. The app stamps session on every tap in the counter (markCounting) and sets it to 0 when a set is
+ *   today's tasbīh day. The app stamps session on every tap in the counter (markCounting) and sets it to 0 when a set is
  *   finished there; the native side stamps "stopped" on Stop and when its own +1 finishes a set.
  *
  * Pure apart from the small localStorage helpers at the end (storage injectable for tests).
@@ -54,21 +54,21 @@ import { dkey, addDays, parseKey } from "./util.js";
 
 export const TB_SNAPSHOT_VERSION = 1;
 /**
- * How many tasbīḥ days the snapshot covers (now and the next ones): a week and a day, so a widget counting night after
+ * How many tasbīh days the snapshot covers (now and the next ones): a week and a day, so a widget counting night after
  * night without the app opened still has each day's real Fajr (past them: tbFallback). About 60 bytes a day.
  */
 export const TB_DAYS = 8;
 /**
- * The most entries the native tasbīḥ queue holds (Android WidgetStore.MAX_TB, iOS TasbihQueue.maxEntries: keep the
+ * The most entries the native tasbīh queue holds (Android WidgetStore.MAX_TB, iOS TasbihQueue.maxEntries: keep the
  * three the same). About 160 bytes each, so a full queue is about 320 KB of JSON: two sets of 1,000, or twenty
- * Tasbīḥ Fāṭimah, without opening Zad (the app merges the queue whenever it opens). 10,000 until 1 Jan 2027: 1.6 MB
+ * Tasbīh Fātimah, without opening Zad (the app merges the queue whenever it opens). 10,000 until 1 Jan 2027: 1.6 MB
  * rewritten on every tap was too much for an iPhone widget (review D). When full, a tap is refused and the widget
  * says labels.full; nothing already counted is ever dropped.
  */
 export const TB_QUEUE_MAX = 2000;
 export const TB_SOURCES = ["widget", "ongoing"];
 
-/** English words for the tasbīḥ widgets and notification ({t} a target, {r} a round, {a}/{b} numbers, {name} a name). */
+/** English words for the tasbīh widgets and notification ({t} a target, {r} a round, {a}/{b} numbers, {name} a name). */
 export const TB_LABELS = {
   generic: GENERIC_NAME,
   of: "of {t}",
@@ -92,7 +92,7 @@ const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /* ---------- the snapshot (app → native) ---------- */
 
-/** The Fajr that ends tasbīḥ day `key` (the next morning's), or the next midnight when there are no times. */
+/** The Fajr that ends tasbīh day `key` (the next morning's), or the next midnight when there are no times. */
 function dayEnd(S, key) {
   const next = addDays(parseKey(key), 1);
   try {
@@ -109,7 +109,7 @@ function dayEnd(S, key) {
 export function buildTasbihSnapshot(S, now = new Date(), { session = null, merged = [], visible = true } = {}) {
   if (!visible) return null;
   const st = settingsOf(S), l = lastOf(S), hidden = st.hideName;
-  // A step without a whole target above 0 can't be counted to an end: the whole tasbīḥ is then sent as free (it counts
+  // A step without a whole target above 0 can't be counted to an end: the whole tasbīh is then sent as free (it counts
   // on its first step), the same on all three platforms (review E: Java dropped it, Swift counted freely, JS gave NaN)
   const okTarget = s => Number.isInteger(s.target) && s.target > 0;
   const defs = allDefs(S).map(d => ({
@@ -145,14 +145,14 @@ export function validTbEntry(e) {
 }
 const byTime = (a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** The tasbīḥ day at nowMs: the first window not over yet, else (stale) tbFallback with no counts. */
+/** The tasbīh day at nowMs: the first window not over yet, else (stale) tbFallback with no counts. */
 export function tbWindow(tb, nowMs) {
   const days = (Array.isArray(tb?.days) ? tb.days : []).filter(w => w && KEY_RE.test(w.key));
   for (const w of days) if (nowMs < w.until) return w;
   return { ...tbFallback(days, nowMs), counts: {}, stale: true };
 }
 /**
- * Past the snapshot's last tasbīḥ day: { key, until } by the before-Fajr rule, with Fajr taken at the time of day of
+ * Past the snapshot's last tasbīh day: { key, until } by the before-Fajr rule, with Fajr taken at the time of day of
  * the last known one (the last window's `until`), so a count at 3 am still goes to the day before. Without a window
  * (or from a snapshot made without prayer times, whose days end at midnight) it is simply the calendar day.
  * until: the next such Fajr (when the widget redraws). The native ports copy this.
@@ -207,15 +207,15 @@ const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => (o[k] != null ?
 const num = n => Number(n).toLocaleString("en-US");
 
 /**
- * What the tasbīḥ widgets and the notification show at nowMs (null without a usable snapshot: "Open Zad").
+ * What the tasbīh widgets and the notification show at nowMs (null without a usable snapshot: "Open Zad").
  * opts.stoppedAt: the native "stopped" stamp (Stop, or a set finished from the widget / notification).
  * { key, id, name, dhikr, kicker, count, target, countLabel, title, n, total, step, steps, round, rounds, sets,
  *   free, hidden, ring: { n, on, seps }, progress (0..1, this round), notify, vibrate, full, labels }
  *   full: the queue is full (tbQueueFull): taps are refused, the widget / notification show labels.full.
- *   name: the tasbīḥ ("Tasbīḥ Fāṭimah"); dhikr: the step said now ("Subḥānallāh"); both "Tasbīḥ" when hidden.
- *   kicker: "Tasbīḥ Fāṭimah · 1 of 3" (several steps; hidden: "1 of 3"), "Round 2 of 3" (several rounds), else null.
+ *   name: the tasbīh ("Tasbīh Fātimah"); dhikr: the step said now ("Subhānallāh"); both "Tasbīh" when hidden.
+ *   kicker: "Tasbīh Fātimah · 1 of 3" (several steps; hidden: "1 of 3"), "Round 2 of 3" (several rounds), else null.
  *   countLabel: "of 33" | "of 1,000 · round 2 of 3" | "counted" (a free count).
- *   title: the notification's "Subḥānallāh · 21 / 33" ("Tasbīḥ · 21 / 33"; a free count "Subḥānallāh · 21").
+ *   title: the notification's "Subhānallāh · 21 / 33" ("Tasbīh · 21 / 33"; a free count "Subhānallāh · 21").
  */
 export function tasbihWidgetModel(tb, queue = [], nowMs = Date.now(), { stoppedAt = 0 } = {}) {
   if (!isObj(tb) || tb.v !== TB_SNAPSHOT_VERSION || !Array.isArray(tb.defs) || !tb.defs.length) return null;
@@ -275,7 +275,7 @@ export function tbUndoEntry(tb, queue, nowMs, { id, src = "widget" } = {}) {
   return null;
 }
 
-/** A native ⇄ (reference): the next tasbīḥ in list order (after the last, the first). */
+/** A native ⇄ (reference): the next tasbīh in list order (after the last, the first). */
 export function tbSwitchEntry(tb, queue, nowMs, { id, src = "widget" } = {}) {
   if (tbQueueFull(queue) || !tasbihWidgetModel(tb, queue, nowMs)) return null;
   const s = tbState(tb, queue, nowMs), i = tb.defs.findIndex(d => d.id === s.def.id);
@@ -290,10 +290,10 @@ export const TB_SEEN_MAX = 12000;
 export const TB_SEEN_KEY = "zad-tb-seen";
 
 /**
- * Apply tasbīḥ queue entries to S (pure apart from S). seen: [[id, seenAt]] from earlier merges (never applied twice).
+ * Apply tasbīh queue entries to S (pure apart from S). seen: [[id, seenAt]] from earlier merges (never applied twice).
  * Each +1 / Undo goes to its own unit on its own day (addCount: never below 0), stamped now (the counts change now:
  * the cloud merge goes by tbu); a "tbsel" sets the counter in use; a +1 that finishes the step chosen by hand forgets
- * the choice, as the counter's tap does. Refused (and cleared): malformed, an unknown tasbīḥ or a unit not its own, a
+ * the choice, as the counter's tap does. Refused (and cleared): malformed, an unknown tasbīh or a unit not its own, a
  * day in the future.
  * Returns { processed (ids to clear), applied, refused: [{ id, reason }], changed, seen }.
  */
